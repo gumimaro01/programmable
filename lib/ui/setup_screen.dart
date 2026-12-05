@@ -1,0 +1,184 @@
+import 'package:flutter/material.dart';
+
+import '../battle/hardware.dart';
+import '../battle/presets.dart';
+import '../battle/program.dart';
+import 'battle_screen.dart';
+import 'widgets.dart';
+
+/// Prototype-only screen: pick a program file and CPU speed, then start.
+class SetupScreen extends StatefulWidget {
+  const SetupScreen({super.key});
+
+  @override
+  State<SetupScreen> createState() => _SetupScreenState();
+}
+
+class _SetupScreenState extends State<SetupScreen> {
+  int _selected = 0;
+  double _cpu = Hardware.initial.cpuSpeed;
+
+  /// Debug-only CPU choices so the speed formula can be checked by eye.
+  static const _cpuChoices = [1.0, 1.2, 1.5, 2.0];
+
+  Hardware get _hardware => Hardware(
+    cpuSpeed: _cpu,
+    ramGb: Hardware.initial.ramGb,
+    ssdSlots: Hardware.initial.ssdSlots,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final hw = _hardware;
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Center(
+              child: Text(
+                'PROGRAMMABLE',
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+              ),
+            ),
+            const Center(
+              child: Text(
+                'バトルループ プロトタイプ',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'CPU 処理速度（デバッグ用）',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final c in _cpuChoices)
+                        ChoiceChip(
+                          label: Text('${c.toStringAsFixed(1)}x'),
+                          showCheckmark: false,
+                          selectedColor: ink,
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: ink),
+                          labelStyle: TextStyle(
+                            color: _cpu == c ? Colors.white : ink,
+                          ),
+                          selected: _cpu == c,
+                          onSelected: (_) => setState(() => _cpu = c),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'RAM ${hw.ramGb.first.toStringAsFixed(0)}GB ×${hw.ramCount}枚 ・ SSD ${hw.ssdSlots}個',
+                    style: const TextStyle(fontSize: 12, color: muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              '実行するファイル',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < presetPrograms.length; i++) ...[
+              _FileTile(
+                file: presetPrograms[i],
+                hardware: hw,
+                selected: i == _selected,
+                onTap: () => setState(() => _selected = i),
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 8),
+            FilledButton(
+              style: primaryButton(),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => BattleScreen(
+                      hardware: hw,
+                      files: [presetPrograms[_selected]],
+                    ),
+                  ),
+                );
+              },
+              child: const Text('バトル開始'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FileTile extends StatelessWidget {
+  const _FileTile({
+    required this.file,
+    required this.hardware,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ProgramFile file;
+  final Hardware hardware;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final errors = file.validate(
+      ssdSlots: hardware.ssdSlots,
+      ramGb: hardware.ramGb.first,
+    );
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFF2F2F2) : null,
+          border: Border.all(color: ink, width: selected ? 2.5 : 1),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  file.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const Spacer(),
+                Text(
+                  '${file.blocks.length}/${hardware.ssdSlots}個 ・ '
+                  '${file.totalCostGb.toStringAsFixed(0)}/${hardware.ramGb.first.toStringAsFixed(0)}GB',
+                  style: const TextStyle(fontSize: 11, color: muted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              file.blocks.map((b) => b.label).join(' → '),
+              style: const TextStyle(fontSize: 12),
+            ),
+            if (errors.isNotEmpty)
+              Text(
+                errors.join(' / '),
+                style: const TextStyle(fontSize: 11, color: Colors.red),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
