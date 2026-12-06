@@ -25,10 +25,4 @@ List<String> programSource(String fileName, List<BlockType> blocks) => [
   ...programFooter,
 ];
 
-String _statement(BlockType b) => switch (b) {
-  BlockType.normalAttack => 'attack(${b.power});',
-  BlockType.heavyAttack => 'heavy(${b.power});',
-  BlockType.boost => 'boost.next();',
-  BlockType.clockUp => 'clock.up();',
-  BlockType.loop => 'repeat(prev);',
-};
+String _statement(BlockType b) => b.code;

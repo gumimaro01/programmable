@@ -6,7 +6,7 @@ import 'package:programmable/battle/hardware.dart';
 import 'package:programmable/battle/program.dart';
 
 BattleEngine engine(List<BlockType> blocks, {double cpu = 1.0}) => BattleEngine(
-  hardware: Hardware(cpuSpeed: cpu),
+  hardware: Hardware(cpuSpeed: cpu, ramGb: const [16], ssdSlots: 10),
   files: [ProgramFile('t.prg', blocks)],
 );
 
@@ -17,42 +17,53 @@ List<int> damages(List<BattleEvent> events) => [
 
 void main() {
   group('processing time', () {
-    test('normal block takes 0.5s at CPU 1.0x', () {
-      expect(ProgramRunner.blockSeconds(BlockType.normalAttack, 1.0), 0.5);
-    });
-
-    test('heavy attack (weight 2) takes 2x', () {
-      expect(ProgramRunner.blockSeconds(BlockType.heavyAttack, 1.0), 1.0);
+    test('every block takes 0.5s at CPU 1.0x', () {
+      expect(ProgramRunner.blockSeconds(1.0), 0.5);
     });
 
     test('CPU speed divides the time', () {
-      expect(ProgramRunner.blockSeconds(BlockType.heavyAttack, 2.0), 0.5);
-      expect(ProgramRunner.blockSeconds(BlockType.normalAttack, 1.25), 0.4);
+      expect(ProgramRunner.blockSeconds(2.0), 0.25);
+      expect(ProgramRunner.blockSeconds(1.25), 0.4);
     });
 
-    test('clock-up makes the next block 30% faster', () {
+    test('speed bonus shortens and speed penalty lengthens', () {
       expect(
-        ProgramRunner.blockSeconds(BlockType.heavyAttack, 1.0, clockUp: true),
-        closeTo(1.0 / 1.3, 1e-9),
+        ProgramRunner.blockSeconds(1.0, speedBonus: 0.3),
+        closeTo(0.5 / 1.3, 1e-9),
       );
+      expect(ProgramRunner.blockSeconds(1.0, speedBonus: -0.2), 0.625);
+      // Penalties cannot slow a block below 20% speed.
+      expect(ProgramRunner.blockSeconds(1.0, speedBonus: -5), 2.5);
     });
   });
 
   group('execution order', () {
     test('blocks run top to bottom and loop back to the start', () {
       final e = engine([BlockType.normalAttack, BlockType.heavyAttack]);
-      // 0.5s: normal hits. 1.5s: heavy hits. 2.0s: normal again.
+      // 0.5s: normal hits. 1.0s: heavy hits. 1.5s: normal again.
       expect(damages(e.tick(0.49)), isEmpty);
       expect(damages(e.tick(0.01)), [15]);
-      expect(damages(e.tick(0.99)), isEmpty);
+      expect(damages(e.tick(0.49)), isEmpty);
       expect(damages(e.tick(0.01)), [40]);
       expect(damages(e.tick(0.5)), [15]);
       expect(e.runners.single.index, 1);
     });
 
+    test('heavy attack takes the same time as a normal attack', () {
+      final e = engine([BlockType.heavyAttack]);
+      expect(damages(e.tick(1.0)), [40, 40]);
+    });
+
     test('one big tick equals many small ticks', () {
-      final a = engine([BlockType.normalAttack, BlockType.heavyAttack]);
-      final b = engine([BlockType.normalAttack, BlockType.heavyAttack]);
+      final files = [
+        BlockType.normalAttack,
+        BlockType.overload,
+        BlockType.virus,
+        BlockType.rapidShot,
+        BlockType.execute,
+      ];
+      final a = engine(files);
+      final b = engine(files);
       final big = damages(a.tick(10));
       final small = <int>[];
       for (var i = 0; i < 1000; i++) {
@@ -65,7 +76,7 @@ void main() {
 
     test('boost doubles the next block', () {
       final e = engine([BlockType.boost, BlockType.heavyAttack]);
-      expect(damages(e.tick(1.5)), [80]);
+      expect(damages(e.tick(1.0)), [80]);
     });
 
     test('boost is used up by the next block only', () {
@@ -77,18 +88,193 @@ void main() {
       expect(damages(e.tick(1.5)), [30, 15]);
     });
 
-    test('loop re-runs the previous block with its timing', () {
+    test('chained boosts add up: +100% each', () {
+      final e = engine([
+        BlockType.boost,
+        BlockType.boost,
+        BlockType.heavyAttack,
+      ], cpu: 1.0);
+      expect(damages(e.tick(1.5)), [120]);
+    });
+
+    test('loop re-runs the previous block', () {
       final e = engine([BlockType.heavyAttack, BlockType.loop]);
-      expect(damages(e.tick(1.0)), [40]);
-      expect(damages(e.tick(0.99)), isEmpty);
+      expect(damages(e.tick(0.5)), [40]);
+      expect(damages(e.tick(0.49)), isEmpty);
       expect(damages(e.tick(0.01)), [40]);
     });
 
-    test('clock-up shortens the next block', () {
+    test('loop of a boost stacks another +100%', () {
+      final e = engine([
+        BlockType.boost,
+        BlockType.loop,
+        BlockType.normalAttack,
+      ]);
+      expect(damages(e.tick(1.5)), [45]);
+    });
+
+    test('clock-up shortens the next attack', () {
       final e = engine([BlockType.clockUp, BlockType.heavyAttack]);
-      // 0.5 + 1/1.3 ≈ 1.269s
-      expect(damages(e.tick(1.26)), isEmpty);
+      // 0.5 + 0.5/1.3 ≈ 0.885s
+      expect(damages(e.tick(0.88)), isEmpty);
       expect(damages(e.tick(0.01)), [40]);
+    });
+
+    test('bonuses carry over MOD blocks to the next attack', () {
+      // clock-up, then boost, then heavy: heavy is boosted and faster.
+      final e = engine([
+        BlockType.clockUp,
+        BlockType.boost,
+        BlockType.heavyAttack,
+      ]);
+      expect(damages(e.tick(1.0 + 0.5 / 1.3 - 0.01)), isEmpty);
+      expect(damages(e.tick(0.02)), [80]);
+    });
+  });
+
+  group('MOD speed trades', () {
+    test('overload: +50% power, 20% slower', () {
+      final e = engine([BlockType.overload, BlockType.heavyAttack]);
+      // 0.5 + 0.5/0.8 = 1.125s
+      expect(damages(e.tick(1.12)), isEmpty);
+      expect(damages(e.tick(0.01)), [60]);
+    });
+
+    test('heavy charge: +200% power, 40% slower', () {
+      final e = engine([BlockType.heavyCharge, BlockType.heavyAttack]);
+      // 0.5 + 0.5/0.6 ≈ 1.333s
+      expect(damages(e.tick(1.33)), isEmpty);
+      expect(damages(e.tick(0.01)), [120]);
+    });
+
+    test('lightweight: 60% faster, -30% power', () {
+      final e = engine([BlockType.lightweight, BlockType.heavyAttack]);
+      // 0.5 + 0.5/1.6 = 0.8125s
+      expect(damages(e.tick(0.81)), isEmpty);
+      expect(damages(e.tick(0.01)), [28]);
+    });
+
+    test('turbo and optimize', () {
+      final t = engine([BlockType.turbo, BlockType.heavyAttack]);
+      expect(damages(t.tick(0.75)), [28]);
+      final o = engine([BlockType.optimize, BlockType.heavyAttack]);
+      expect(damages(o.tick(0.5 + 0.5 / 1.3 + 0.001)), [52]);
+    });
+
+    test('warm-up speeds up the whole file until the floor changes', () {
+      final e = engine([BlockType.warmUp, BlockType.jab]);
+      e.tick(0.5); // warm-up +10%
+      final r = e.runners.single;
+      expect(r.warmUp, closeTo(0.1, 1e-9));
+      expect(r.duration, closeTo(0.5 / 1.1, 1e-9));
+    });
+  });
+
+  group('attack effects', () {
+    test('rapid shot hits 3 times', () {
+      final e = engine([BlockType.rapidShot]);
+      expect(damages(e.tick(0.5)), [7, 7, 7]);
+    });
+
+    test('chain adds a hit', () {
+      final e = engine([BlockType.chain, BlockType.heavyAttack]);
+      expect(damages(e.tick(1.0)), [40, 40]);
+    });
+
+    test('double strike hits twice and both hits are boosted', () {
+      final e = BattleEngine(
+        hardware: const Hardware(ramGb: [8]),
+        files: const [
+          ProgramFile('d', [BlockType.boost, BlockType.doubleStrike]),
+        ],
+      );
+      expect(damages(e.tick(1.0)), [70, 70]);
+    });
+
+    test('first strike is x4 only on the first hit of a floor', () {
+      final e = engine([BlockType.firstStrike]);
+      expect(damages(e.tick(0.5)), [80]); // 1F (60 HP) cleared
+      expect(e.floor, 2);
+      expect(damages(e.tick(0.5)), [80]);
+    });
+
+    test('execute is x3 at 30% HP or less', () {
+      final e = BattleEngine(
+        hardware: const Hardware(ramGb: [8]),
+        files: const [
+          ProgramFile('x', [BlockType.heavyAttack, BlockType.execute]),
+        ],
+      );
+      // 1F has 60 HP: heavy leaves 20 (33%), so execute is not boosted.
+      expect(damages(e.tick(1.0)), [40, 25]);
+      final f2 = enemyHpForFloor(2);
+      e.tick(0.5); // heavy on 2F
+      expect(e.enemyHp, f2 - 40);
+      final boosted = e.enemyHp <= f2 * executeHpRatio;
+      expect(damages(e.tick(0.5)), [boosted ? 75 : 25]);
+    });
+
+    test('sniper is x2 against bosses', () {
+      final e = engine([BlockType.sniper]);
+      const run = ActionRun(
+        block: BlockType.sniper,
+        viaLoop: false,
+        powerFactor: 1,
+        hits: 1,
+        basePower: 25,
+      );
+      expect(e.damageOf(run), 25);
+      e.floor = 10;
+      expect(e.damageOf(run), 50);
+    });
+
+    test('combo grows with the attacks run since the last combo', () {
+      final e = BattleEngine(
+        hardware: const Hardware(ramGb: [8]),
+        files: const [
+          ProgramFile('c', [
+            BlockType.jab,
+            BlockType.jab,
+            BlockType.jab,
+            BlockType.combo,
+          ]),
+        ],
+      );
+      expect(damages(e.tick(2.0)), [10, 10, 10, 48]);
+    });
+
+    test('finale scales with the number of blocks in the file', () {
+      final e = BattleEngine(
+        hardware: const Hardware(ramGb: [8]),
+        files: const [
+          ProgramFile('f', [
+            BlockType.jab,
+            BlockType.jab,
+            BlockType.jab,
+            BlockType.finale,
+          ]),
+        ],
+      );
+      expect(damages(e.tick(2.0)).last, 60);
+    });
+
+    test('overflow is stronger with more time left', () {
+      final e = engine([BlockType.overflow]);
+      // 29.5s left -> 10 + 3 x 29 = 97
+      expect(damages(e.tick(0.5)), [97]);
+    });
+
+    test('virus deals damage every second, 5 times, and stacks', () {
+      final e = BattleEngine(
+        hardware: const Hardware(ramGb: [4]),
+        files: const [
+          ProgramFile('v', [BlockType.virus, BlockType.focus]),
+        ],
+      );
+      // Virus at 0.5s, ticks at 1.5, 2.5, ... ; second virus at 1.5s
+      // (boosted +40% by focus: 17 per tick).
+      expect(damages(e.tick(1.5)), [12]);
+      expect(damages(e.tick(1.0)), [12, 17]);
     });
   });
 
@@ -99,7 +285,7 @@ void main() {
         final e = engine([BlockType.heavyAttack]);
         expect(e.enemyHp, enemyHpForFloor(1));
         final hitsNeeded = (enemyHpForFloor(1) / 40).ceil();
-        final events = e.tick(hitsNeeded * 1.0);
+        final events = e.tick(hitsNeeded * 0.5);
         expect(events.map((x) => x.message), contains('1F 撃破'));
         expect(e.floor, 2);
         expect(e.enemyHp, enemyHpForFloor(2));

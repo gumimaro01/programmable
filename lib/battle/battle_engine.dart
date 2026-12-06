@@ -14,10 +14,37 @@ class BattleEvent {
   String toString() => message;
 }
 
+/// An attack or special block that just finished processing. The engine
+/// turns it into damage, because damage can depend on the enemy.
+class ActionRun {
+  const ActionRun({
+    required this.block,
+    required this.viaLoop,
+    required this.powerFactor,
+    required this.hits,
+    required this.basePower,
+  });
+
+  final BlockType block;
+  final bool viaLoop;
+
+  /// 1 + the summed power bonuses of the MOD blocks before it.
+  final double powerFactor;
+  final int hits;
+
+  /// Power per hit before enemy-dependent multipliers (コンボ and フィナーレ
+  /// are worked out by the runner).
+  final int basePower;
+}
+
 /// Runs one program file on one RAM stick.
 ///
-/// A block's effect fires when its processing time finishes. Processing time
-/// is `0.5s x weight / cpuSpeed`, divided by 1.3 if クロックアップ ran just before.
+/// A block's effect fires when its processing time finishes. Every block
+/// takes `0.5s / cpuSpeed`. MOD blocks collect power, speed and hit bonuses
+/// that the next attack or special block uses up: bonuses add together, the
+/// power bonus multiplies that block's damage and the speed bonus shortens
+/// (or lengthens) its processing time. ウォームアップ speeds up every block of
+/// the file until the floor changes.
 class ProgramRunner {
   ProgramRunner(this.file, this.cpuSpeed) : assert(file.blocks.isNotEmpty) {
     _startBlock();
@@ -35,18 +62,32 @@ class ProgramRunner {
   /// Total processing time of the current block.
   double duration = 0;
 
-  // Modifiers waiting for the next block.
-  double _pendingPower = 1.0;
-  bool _pendingClockUp = false;
+  // MOD bonuses waiting for the next attack or special block.
+  double _pendingPower = 0;
+  double _pendingSpeed = 0;
+  int _pendingHits = 0;
 
-  // Modifiers locked in for the block currently being processed.
-  double _currentPower = 1.0;
+  // Bonuses locked in for the block being processed.
+  double _currentPower = 0;
+  int _currentHits = 0;
+
+  /// ウォームアップ speed bonus for this floor.
+  double warmUp = 0;
+
+  /// Attacks and specials run since the last コンボ.
+  int comboStreak = 0;
 
   BlockType get current => file.blocks[index];
 
   double get remaining => duration - elapsed;
 
   double get progress => duration <= 0 ? 1 : (elapsed / duration).clamp(0, 1);
+
+  /// Power bonus waiting for the next attack (+1.0 = +100%).
+  double get pendingPower => _pendingPower;
+
+  /// Speed bonus waiting for the next attack.
+  double get pendingSpeed => _pendingSpeed;
 
   /// The block a ループ at [i] re-runs: the previous block in the file,
   /// wrapping to the last block. Returns null if that is also a loop.
@@ -55,66 +96,95 @@ class ProgramRunner {
     return prev == BlockType.loop ? null : prev;
   }
 
-  /// The block whose weight/effect the current slot actually uses.
+  /// The block whose effect the current slot actually uses.
   BlockType? get _effective =>
       current == BlockType.loop ? loopTarget(index) : current;
 
-  /// Processing time for [block] at this CPU, with optional clock-up.
-  static double blockSeconds(
-    BlockType block,
-    double cpuSpeed, {
-    bool clockUp = false,
-  }) {
-    final speed = cpuSpeed * (clockUp ? 1 + clockUpSpeedBonus : 1);
-    return baseBlockSeconds * block.weight / speed;
+  /// Processing time of one block at [cpuSpeed] with a summed speed bonus
+  /// (+0.3 = 30% faster, -0.2 = 20% slower).
+  static double blockSeconds(double cpuSpeed, {double speedBonus = 0}) {
+    final factor = math.max(minSpeedFactor, 1 + speedBonus);
+    return baseBlockSeconds / (cpuSpeed * factor);
   }
 
   void _startBlock() {
-    final eff = _effective ?? BlockType.loop;
-    duration = blockSeconds(eff, cpuSpeed, clockUp: _pendingClockUp);
-    _pendingClockUp = false;
-    _currentPower = _pendingPower;
-    _pendingPower = 1.0;
+    final eff = _effective;
+    var speed = 0.0;
+    if (eff != null && eff.isAction) {
+      speed = _pendingSpeed;
+      _currentPower = _pendingPower;
+      _currentHits = _pendingHits;
+      _pendingPower = 0;
+      _pendingSpeed = 0;
+      _pendingHits = 0;
+    }
+    final warm = 1 + warmUp;
+    duration = blockSeconds(cpuSpeed * warm, speedBonus: speed);
     elapsed = 0;
   }
 
-  /// Advances by [dt], which must not exceed [remaining]. Returns the event
-  /// if the current block finished.
-  BattleEvent? advance(double dt) {
+  /// Called by the engine when a new floor starts.
+  void enterFloor() {
+    warmUp = 0;
+  }
+
+  /// Advances by [dt], which must not exceed [remaining]. Returns what the
+  /// finished block did, if it finished: a [BattleEvent] for a MOD block or
+  /// an [ActionRun] for an attack or special block.
+  Object? advance(double dt) {
     elapsed += dt;
     if (remaining > 1e-9) return null;
-    final event = _finishBlock();
+    final result = _finishBlock();
     index = (index + 1) % file.blocks.length;
     _startBlock();
-    return event;
+    return result;
   }
 
-  BattleEvent _finishBlock() {
+  Object _finishBlock() {
     final eff = _effective;
-    final prefix = current == BlockType.loop ? 'ループ→' : '';
+    final viaLoop = current == BlockType.loop;
+    final prefix = viaLoop ? 'ループ→' : '';
     if (eff == null) return const BattleEvent('ループ（対象なし）');
-    switch (eff) {
-      case BlockType.boost:
-        _pendingPower *= boostMultiplier;
-        return BattleEvent('$prefix増幅：次のブロック威力x$boostMultiplier');
-      case BlockType.clockUp:
-        _pendingClockUp = true;
-        return BattleEvent('$prefixクロックアップ：次のブロック処理+30%');
-      case BlockType.normalAttack:
-      case BlockType.heavyAttack:
-        final dmg = (eff.power * _currentPower).round();
-        final boosted = _currentPower > 1 ? ' x${_fmt(_currentPower)}（増幅）' : '';
-        return BattleEvent(
-          '$prefix${eff.label}$boosted → $dmg DMG',
-          damage: dmg,
-        );
-      case BlockType.loop:
-        return const BattleEvent('ループ（対象なし）');
+    if (eff.isAction) {
+      final base = switch (eff.effect) {
+        BlockEffect.combo => eff.power * (1 + comboStreak),
+        BlockEffect.finale => eff.power * file.blocks.length,
+        _ => eff.power,
+      };
+      comboStreak = eff.effect == BlockEffect.combo ? 0 : comboStreak + 1;
+      return ActionRun(
+        block: eff,
+        viaLoop: viaLoop,
+        powerFactor: math.max(minPowerFactor, 1 + _currentPower),
+        hits: eff.hits + _currentHits,
+        basePower: base,
+      );
     }
+    if (eff.effect == BlockEffect.warmUp) {
+      warmUp = math.min(warmUpMax, warmUp + warmUpStep);
+      return BattleEvent('$prefix${eff.label}：処理速度+${_pct(warmUp)}（この階層）');
+    }
+    _pendingPower += eff.powerBonus;
+    _pendingSpeed += eff.speedBonus;
+    _pendingHits += eff.extraHits;
+    final parts = [
+      if (eff.powerBonus != 0) '威力${_signed(eff.powerBonus)}',
+      if (eff.speedBonus != 0) '処理速度${_signed(eff.speedBonus)}',
+      if (eff.extraHits != 0) 'ヒット+${eff.extraHits}',
+    ];
+    return BattleEvent('$prefix${eff.label}：次の攻撃 ${parts.join('、')}');
   }
 
-  static String _fmt(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  static String _pct(double v) => '${(v * 100).round()}%';
+  static String _signed(double v) => v >= 0 ? '+${_pct(v)}' : '-${_pct(-v)}';
+}
+
+/// Damage over time from ウイルス on the current enemy.
+class _Dot {
+  _Dot(this.damage);
+  final int damage;
+  int ticksLeft = virusTicks;
+  double nextIn = virusInterval;
 }
 
 enum BattleState { running, timeOver, retreated, cleared }
@@ -167,11 +237,22 @@ class BattleEngine {
   /// Highest floor fully cleared.
   int get floorsCleared => state == BattleState.cleared ? maxFloor : floor - 1;
 
+  /// ウイルス damage ticking on the current enemy.
+  final List<_Dot> _dots = [];
+
+  /// True until the first hit lands on this floor (for 先制).
+  bool _firstHitPending = true;
+
   void _enterFloor(int f) {
     floor = f;
     enemyMaxHp = enemyHpForFloor(f);
     enemyHp = enemyMaxHp;
     timeLeft = floorTimeLimit;
+    _dots.clear();
+    _firstHitPending = true;
+    for (final r in runners) {
+      r.enterFloor();
+    }
   }
 
   void retreat() {
@@ -185,17 +266,34 @@ class BattleEngine {
     final events = <BattleEvent>[];
     var left = dt;
     while (left > 1e-12 && state == BattleState.running) {
-      final nextBlock = runners.map((r) => r.remaining).reduce(math.min);
-      final step = math.min(left, math.min(nextBlock, timeLeft));
+      var next = runners.map((r) => r.remaining).reduce(math.min);
+      for (final d in _dots) {
+        next = math.min(next, d.nextIn);
+      }
+      final step = math.min(left, math.min(next, timeLeft));
       left -= step;
       timeLeft -= step;
       totalTime += step;
+      final dots = [..._dots];
+      for (final d in dots) {
+        d.nextIn -= step;
+      }
 
       for (final r in runners) {
-        final event = r.advance(math.min(step, r.remaining));
-        if (event == null) continue;
-        events.add(event);
-        if (event.damage > 0) _hit(event.damage, events);
+        final result = r.advance(math.min(step, r.remaining));
+        if (result is BattleEvent) events.add(result);
+        if (result is ActionRun) _act(result, events);
+        if (state != BattleState.running) return events;
+      }
+
+      // Dots from a floor that was cleared during this step are gone.
+      for (final d in dots) {
+        if (!_dots.contains(d) || d.nextIn > 1e-9) continue;
+        d.ticksLeft--;
+        d.nextIn = virusInterval;
+        if (d.ticksLeft <= 0) _dots.remove(d);
+        events.add(BattleEvent('ウイルス → ${d.damage} DMG', damage: d.damage));
+        _hit(d.damage, events);
         if (state != BattleState.running) return events;
       }
 
@@ -208,7 +306,58 @@ class BattleEngine {
     return events;
   }
 
+  /// Damage of one hit of [run] against the current enemy.
+  int damageOf(ActionRun run) {
+    final b = run.block;
+    var power = run.basePower.toDouble();
+    switch (b.effect) {
+      case BlockEffect.sniper:
+        if (rank != EnemyRank.normal) power *= sniperBossMultiplier;
+      case BlockEffect.execute:
+        if (enemyHp <= enemyMaxHp * executeHpRatio) power *= executeMultiplier;
+      case BlockEffect.firstStrike:
+        if (_firstHitPending) power *= firstStrikeMultiplier;
+      case BlockEffect.overflow:
+        power += overflowPerSecond * timeLeft.floor();
+      default:
+        break;
+    }
+    return (power * run.powerFactor).round();
+  }
+
+  void _act(ActionRun run, List<BattleEvent> events) {
+    final prefix = run.viaLoop ? 'ループ→' : '';
+    final bonus = run.powerFactor != 1 ? ' x${_fmt(run.powerFactor)}' : '';
+    if (run.block.effect == BlockEffect.virus) {
+      final dmg = math.max(1, (run.basePower * run.powerFactor).round());
+      for (var i = 0; i < run.hits; i++) {
+        _dots.add(_Dot(dmg));
+      }
+      final n = run.hits > 1 ? ' x${run.hits}' : '';
+      events.add(
+        BattleEvent('$prefix${run.block.label}$bonus$n：毎秒$dmg DMG×$virusTicks'),
+      );
+      return;
+    }
+    for (var i = 0; i < run.hits; i++) {
+      final dmg = damageOf(run);
+      final n = run.hits > 1 ? ' (${i + 1}/${run.hits})' : '';
+      events.add(
+        BattleEvent(
+          '$prefix${run.block.label}$bonus$n → $dmg DMG',
+          damage: dmg,
+        ),
+      );
+      _hit(dmg, events);
+      if (state != BattleState.running) return;
+    }
+  }
+
+  static String _fmt(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
   void _hit(int damage, List<BattleEvent> events) {
+    _firstHitPending = false;
     enemyHp = math.max(0, enemyHp - damage);
     if (enemyHp > 0) return;
     events.add(BattleEvent('${floor}F 撃破'));

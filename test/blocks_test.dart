@@ -1,0 +1,43 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:programmable/battle/blocks.dart';
+import 'package:programmable/game/game_state.dart';
+import 'package:programmable/game/parts.dart';
+
+void main() {
+  test('every block has a clear GB cost in 0.5GB steps', () {
+    for (final b in BlockType.values) {
+      expect(b.costGb, greaterThan(0), reason: b.label);
+      expect((b.costGb * 2) % 1, 0, reason: b.label);
+    }
+  });
+
+  test('attack and special blocks deal damage and never change speed', () {
+    for (final b in BlockType.values.where((b) => b.isAction)) {
+      expect(b.power, greaterThan(0), reason: b.label);
+      expect(b.speedBonus, 0, reason: b.label);
+      expect(b.powerBonus, 0, reason: b.label);
+    }
+  });
+
+  test('MOD blocks deal no damage themselves', () {
+    for (final b in BlockType.values.where((b) => !b.isAction)) {
+      expect(b.power, 0, reason: b.label);
+    }
+  });
+
+  test('labels and code statements are unique', () {
+    final labels = {for (final b in BlockType.values) b.label};
+    final codes = {for (final b in BlockType.values) b.code};
+    expect(labels.length, BlockType.values.length);
+    expect(codes.length, BlockType.values.length);
+  });
+
+  test('every rarity has blocks, so data mining uses all rates', () {
+    expect(GameState.effectiveRates.keys.toSet(), Rarity.values.toSet());
+  });
+
+  test('every shop part id is unique', () {
+    final ids = [for (final p in shopParts) p.id];
+    expect(ids.toSet().length, ids.length);
+  });
+}

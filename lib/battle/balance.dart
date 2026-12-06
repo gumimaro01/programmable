@@ -49,22 +49,28 @@ EnemyRank rankForFloor(int floor) {
 /// Enemy HP of a normal enemy on floor 1.
 const double enemyHpBase = 60;
 
-/// Enemy HP grows as `floor ^ enemyHpExponent`.
+/// Enemy HP grows as `enemyHpBase + enemyHpScale x (floor - 1) ^
+/// enemyHpExponent`.
 ///
-/// Tuned so the best gear in the shop (Lv3 board, CPU 1.5x, 4 x RAM 4GB,
-/// each running 増幅 → 重撃, 320 DMG/s) clears all 1000 floors, and a run
-/// started at 990F clears 1000F in about 60 seconds. If stronger parts are
-/// added to the shop, retune this with test/floor_curve_test.dart.
-const double enemyHpExponent = 0.4;
+/// Tuned with test/floor_curve_test.dart so that:
+/// - the best gear in the shop (Lv5 board, CPU 3.0x, RAM 16GB + 5 x 4GB,
+///   running MOD combos) clears all 1000 floors, and a run that enters 990F
+///   clears 1000F in about 60 seconds;
+/// - the starting gear (CPU 1.0x, one RAM 4GB running 増幅 → 重撃) stops at
+///   the 100F boss.
+/// If stronger parts or blocks are added, retune these with that test.
+const double enemyHpScale = 2.7;
+const double enemyHpExponent = 1.2;
 
 /// Mid-boss and big-boss HP multipliers.
 const double midBossHpMultiplier = 3.0;
 const double bossHpMultiplier = 8.0;
 
-/// Enemy HP for a floor: 60 x floor^0.4, x3 for mid-bosses and x8 for big
-/// bosses. Examples: 1F 60, 100F boss 3,029, 995F 949, 1000F boss 7,607.
+/// Enemy HP for a floor, x3 for mid-bosses and x8 for big bosses.
+/// Examples: 1F 60, 10F 293, 100F boss 5,841, 995F 10,732, 1000F boss 86,368.
 int enemyHpForFloor(int floor) {
-  final base = enemyHpBase * math.pow(floor, enemyHpExponent);
+  final base =
+      enemyHpBase + enemyHpScale * math.pow(floor - 1, enemyHpExponent);
   final mult = switch (rankForFloor(floor)) {
     EnemyRank.normal => 1.0,
     EnemyRank.midBoss => midBossHpMultiplier,

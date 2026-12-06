@@ -1,6 +1,7 @@
-// Checks the enemy HP curve against two targets:
-// - the best gear in the shop clears all 1000 floors, and
-// - from 990F, that gear clears 1000F in about one minute.
+// Checks the enemy HP curve against three targets:
+// - the best gear in the shop clears all 1000 floors,
+// - from 990F, that gear clears 1000F in about one minute, and
+// - the starting gear stops at the 100F boss.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/balance.dart';
 import 'package:programmable/battle/battle_engine.dart';
@@ -11,29 +12,45 @@ import 'package:programmable/game/parts.dart';
 
 PartSpec shop(String id) => shopParts.firstWhere((p) => p.id == id);
 
-/// Best loadout the shop sells today: max board, fastest CPU, as many
-/// RAM 4GB sticks as fit. Built through [Rig.fit] so it stays legal.
+/// Best loadout the shop sells today: Lv5 board, CPU 3.0x, SSD 6 and
+/// RAM 16GB + 5 x 4GB (the hard cost limit allows only one 16GB stick next
+/// to five 4GB ones). Built through [Rig.fit] so it stays legal.
 Hardware bestHardware() {
   final rig = Rig(boardIndex: boardLevels.length - 1);
   OwnedPart fitted(PartKind k) => rig.fitted(k).first;
   expect(
-    rig.fit(rig.add(shop('cpu_1_5')), replacing: fitted(PartKind.cpu)),
+    rig.fit(rig.add(shop('cpu_3_0')), replacing: fitted(PartKind.cpu)),
     isNull,
   );
   expect(
     rig.fit(rig.add(shop('ssd_6')), replacing: fitted(PartKind.ssd)),
     isNull,
   );
+  expect(
+    rig.fit(rig.add(shop('ram_16')), replacing: fitted(PartKind.ram)),
+    isNull,
+  );
   while (rig.fitted(PartKind.ram).length < rig.board.ramSlots) {
     expect(rig.fit(rig.add(shop('ram_4'))), isNull);
   }
+  expect(rig.hardCost, lessThanOrEqualTo(rig.board.costLimit));
   return rig.hardware;
 }
 
-/// 増幅 → 重撃 is the strongest 4GB file (80 DMG per 1.5s at CPU 1.0x).
+/// Strongest files found for each RAM size (searched offline over every
+/// 1-3 block file and every MOD chain of up to 5 blocks before one attack).
+const bigFile = ProgramFile('big.prg', [
+  BlockType.warmUp,
+  BlockType.boost,
+  BlockType.heavyCharge,
+  BlockType.chain,
+  BlockType.loop,
+  BlockType.finale,
+]);
+const smallFile = ProgramFile('small.prg', [BlockType.crusher]);
+
 List<ProgramFile> bestFiles(Hardware h) => [
-  for (var i = 0; i < h.ramCount; i++)
-    ProgramFile('best$i.prg', const [BlockType.boost, BlockType.heavyAttack]),
+  for (final gb in h.ramGb) gb >= 16 ? bigFile : smallFile,
 ];
 
 /// Runs until the battle ends. Returns the total time when each floor was
@@ -52,16 +69,18 @@ Map<int, double> runAll(BattleEngine e) {
 void main() {
   test('HP curve values', () {
     expect(enemyHpForFloor(1), 60);
-    expect(enemyHpForFloor(10), 452);
-    expect(enemyHpForFloor(100), 3029);
-    expect(enemyHpForFloor(995), 949);
-    expect(enemyHpForFloor(1000), 7607);
+    expect(enemyHpForFloor(10), 293);
+    expect(enemyHpForFloor(90), 1949);
+    expect(enemyHpForFloor(100), 5841);
+    expect(enemyHpForFloor(995), 10732);
+    expect(enemyHpForFloor(1000), 86368);
   });
 
   test('best gear is the expected loadout', () {
     final h = bestHardware();
-    expect(h.cpuSpeed, 1.5);
-    expect(h.ramGb, [4.0, 4.0, 4.0, 4.0]);
+    expect(h.cpuSpeed, 3.0);
+    expect(h.ramGb, [16.0, 4.0, 4.0, 4.0, 4.0, 4.0]);
+    expect(h.ssdSlots, 6);
   });
 
   test('best gear clears all 1000 floors; 990F to 1000F takes about 60s', () {
@@ -82,8 +101,7 @@ void main() {
     if (lastFloor > slowest) slowest = lastFloor;
     expect(slowest, lessThan(floorTimeLimit));
 
-    // With all four files in step, every hit lands on a whole second, so
-    // entering 990F mid-run is the same as starting a run there.
+    // Measured inside the full run.
     final from990 = e.totalTime - entered[990]!;
     expect(from990, inInclusiveRange(55, 65));
     // The final boss is the hardest floor but still fits in the limit.
