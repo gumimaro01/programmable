@@ -1,5 +1,5 @@
 // Checks the enemy HP curve against these targets:
-// - the best gear in the shop, running SSR-or-lower blocks fused to +10,
+// - the best gear in the shop, running SSR-or-lower blocks fused to +5,
 //   clears all 1000 floors,
 // - from 990F, that build clears 1000F in about one minute,
 // - the same build without fusion does not reach 1000F, and
@@ -40,30 +40,33 @@ Hardware bestHardware() {
 }
 
 /// Strongest files of SSR-or-lower blocks for each RAM size, found by
-/// `tool/balance_search.dart files <gb> 9 --max=ssr --level=10`.
+/// `tool/balance_search.dart files <gb> 9 --max=ssr --level=5`.
 const bigBlocks = [
+  BlockType.fullThrottle,
+  BlockType.heavyCharge,
+  BlockType.pipeline,
+  BlockType.backtrack,
+  BlockType.pipeline,
+  BlockType.loop,
   BlockType.chain,
   BlockType.heavyCharge,
-  BlockType.pipeline,
-  BlockType.compile,
-  BlockType.heavyCharge,
-  BlockType.heavyCharge,
-  BlockType.pipeline,
   BlockType.megaton,
 ];
 const midBlocks = [
   BlockType.heavyCharge,
   BlockType.pipeline,
-  BlockType.pipeline,
-  BlockType.overflow,
+  BlockType.megaton,
 ];
-const smallBlocks = [BlockType.boost, BlockType.overflow];
+const smallBlocks = [BlockType.meteor];
 
 ProgramFile leveled(String name, List<BlockType> blocks, int level) =>
     ProgramFile(name, blocks, levels: List.filled(blocks.length, level));
 
+/// Fusion level the SSR build is tuned for.
+const int targetLevel = 5;
+
 /// The SSR build with every block at fusion [level].
-List<ProgramFile> bestFiles(Hardware h, {int level = maxBlockLevel}) => [
+List<ProgramFile> bestFiles(Hardware h, {int level = targetLevel}) => [
   for (final gb in h.ramGb)
     gb >= 24
         ? leveled('big.prg', bigBlocks, level)
@@ -89,10 +92,10 @@ void main() {
   test('HP curve values', () {
     expect(enemyHpForFloor(1), 60);
     expect(enemyHpForFloor(10), 247);
-    expect(enemyHpForFloor(90), 1928);
-    expect(enemyHpForFloor(100), 5919);
-    expect(enemyHpForFloor(995), 45844);
-    expect(enemyHpForFloor(1000), 371649);
+    expect(enemyHpForFloor(90), 1919);
+    expect(enemyHpForFloor(100), 5884);
+    expect(enemyHpForFloor(995), 35305);
+    expect(enemyHpForFloor(1000), 285884);
   });
 
   test('best gear is the expected loadout', () {
@@ -112,7 +115,7 @@ void main() {
     }
   });
 
-  test('SSR +10 clears all 1000 floors; 990F to 1000F takes about 60s', () {
+  test('SSR +5 clears all 1000 floors; 990F to 1000F takes about 60s', () {
     final h = bestHardware();
     final e = BattleEngine(hardware: h, files: bestFiles(h));
     final entered = runAll(e);

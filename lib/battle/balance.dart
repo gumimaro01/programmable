@@ -54,8 +54,8 @@ const double enemyHpBase = 60;
 ///
 /// Tuned with test/floor_curve_test.dart so that:
 /// - the best gear in the shop (Lv5 board, CPU 3.5x, RAM 24GB + 10GB + 6GB),
-///   running the best files of SSR-or-lower blocks fused to +10 (found by
-///   tool/balance_search.dart --max=ssr --level=10), clears all 1000 floors,
+///   running the best files of SSR-or-lower blocks fused to +5 (found by
+///   tool/balance_search.dart --max=ssr --level=5), clears all 1000 floors,
 ///   and a run that enters 990F clears 1000F in about 60 seconds;
 /// - the same files without fusion (+0) do not reach 1000F;
 /// - the starting gear (CPU 1.0x, one RAM 4GB running 増幅 → 重撃) stops at
@@ -67,8 +67,8 @@ const double enemyHpExponent = 1.42;
 /// Late floors get extra HP on top of that curve, so 1000F needs fused
 /// (強化合成) blocks: x(1 + [enemyHpLateBoost] x t ^ [enemyHpLateExponent]),
 /// where t goes from 0 at 1F to 1 at 1000F. Early floors barely change
-/// (100F: about +2%, 500F: +40%, 1000F: x2.6).
-const double enemyHpLateBoost = 1.6;
+/// (100F: about +1%, 500F: +25%, 1000F: x2).
+const double enemyHpLateBoost = 1.0;
 const double enemyHpLateExponent = 2;
 
 /// Mid-boss and big-boss HP multipliers.
@@ -76,8 +76,8 @@ const double midBossHpMultiplier = 3.0;
 const double bossHpMultiplier = 8.0;
 
 /// Enemy HP for a floor, x3 for mid-bosses and x8 for big bosses.
-/// Examples: 1F 60, 10F 247, 100F boss 5,919, 995F 45,844,
-/// 1000F boss 371,649.
+/// Examples: 1F 60, 10F 247, 100F boss 5,884, 995F 35,305,
+/// 1000F boss 285,884.
 int enemyHpForFloor(int floor) {
   final late =
       1 +
