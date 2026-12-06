@@ -165,14 +165,20 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final t in BlockType.values)
-                        if (_filter.matches(t) && game.ownedCount(t) > 0)
+                      // Each fusion level is its own card.
+                      for (final c in game.cardKinds)
+                        if (_filter.matches(c.type))
                           _OwnedChip(
-                            type: t,
-                            free: game.freeCount(t),
-                            owned: game.ownedCount(t),
+                            type: c.type,
+                            level: c.level,
+                            free: game.freeCountAt(c.type, c.level),
+                            owned: game.ownedCountAt(c.type, c.level),
                             onTap: () {
-                              final err = game.addBlock(file, t);
+                              final err = game.addBlock(
+                                file,
+                                c.type,
+                                level: c.level,
+                              );
                               if (err != null) _toast(err);
                             },
                           ),
@@ -327,12 +333,14 @@ class _BlockRow extends StatelessWidget {
 class _OwnedChip extends StatelessWidget {
   const _OwnedChip({
     required this.type,
+    this.level = 0,
     required this.free,
     required this.owned,
     required this.onTap,
   });
 
   final BlockType type;
+  final int level;
   final int free;
   final int owned;
   final VoidCallback onTap;
@@ -360,7 +368,7 @@ class _OwnedChip extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      type.label,
+                      blockName(type, level),
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,

@@ -6,8 +6,9 @@ import '../game/game_state.dart';
 import 'program_edit_screen.dart';
 import 'widgets.dart';
 
-/// 04 コード一覧: every owned block type with count, rarity and detail.
-/// Fusion (強化合成) happens here: a spare duplicate gives a card +1.
+/// 04 コード一覧: every owned card with count, rarity and detail. Each
+/// block and fusion level is its own card (重撃 and 重撃 +3 are listed
+/// apart). Fusion (強化合成) happens here: a spare duplicate gives a card +1.
 class CodeListScreen extends StatefulWidget {
   const CodeListScreen({super.key});
 
@@ -17,14 +18,14 @@ class CodeListScreen extends StatefulWidget {
 
 class _CodeListScreenState extends State<CodeListScreen> {
   BlockFilter _filter = BlockFilter.all;
-  BlockType? _selected;
+  CardKind? _selected;
 
   @override
   Widget build(BuildContext context) {
     final game = GameScope.of(context);
-    final types = [
-      for (final t in BlockType.values)
-        if (_filter.matches(t) && game.ownedCount(t) > 0) t,
+    final cards = [
+      for (final c in game.cardKinds)
+        if (_filter.matches(c.type)) c,
     ];
     final selected = _selected;
     return Column(
@@ -40,7 +41,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
           ),
         ),
         Expanded(
-          child: types.isEmpty
+          child: cards.isEmpty
               ? const Center(
                   child: Text('コードブロックがありません', style: TextStyle(color: muted)),
                 )
@@ -51,21 +52,38 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   crossAxisSpacing: 8,
                   childAspectRatio: 0.85,
                   children: [
-                    for (final t in types)
+                    for (final c in cards)
                       _CodeCard(
-                        type: t,
-                        owned: game.ownedCount(t),
-                        level: game.bestLevel(t),
-                        selected: t == selected,
-                        onTap: () => setState(() => _selected = t),
+                        type: c.type,
+                        owned: game.ownedCountAt(c.type, c.level),
+                        level: c.level,
+                        selected: c == selected,
+                        onTap: () => setState(() => _selected = c),
                       ),
                   ],
                 ),
         ),
-        if (selected != null && game.ownedCount(selected) > 0)
+        if (selected != null &&
+            game.ownedCountAt(selected.type, selected.level) > 0)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: _Detail(type: selected, game: game),
+            child: _Detail(
+              type: selected.type,
+              level: selected.level,
+              game: game,
+              // The fused copy is now a +1 card, so follow it there.
+              onFuse: () {
+                final err = game.fuseCard(selected.type, selected.level);
+                if (err == null) {
+                  setState(
+                    () => _selected = (
+                      type: selected.type,
+                      level: selected.level + 1,
+                    ),
+                  );
+                }
+              },
+            ),
           ),
       ],
     );
@@ -146,24 +164,34 @@ class _CodeCard extends StatelessWidget {
 }
 
 class _Detail extends StatelessWidget {
-  const _Detail({required this.type, required this.game});
+  const _Detail({
+    required this.type,
+    required this.level,
+    required this.game,
+    required this.onFuse,
+  });
   final BlockType type;
+  final int level;
   final GameState game;
+  final VoidCallback onFuse;
 
   @override
   Widget build(BuildContext context) {
-    final owned = game.ownedCount(type);
-    final usedBy = {
-      for (final b in game.inventory)
-        if (b.type == type) game.fileUsing(b.id)?.name,
-    }.whereType<String>().toList();
-    final copies = game.copiesOf(type);
-    final target = game.fusionTarget(type);
+    final copies = game.copiesAt(type, level);
+    final usedBy = {for (final b in copies) game.fileUsing(b.id)?.name}
+        .whereType<String>()
+        .toList();
+    final others = [
+      for (final c in game.cardKinds)
+        if (c.type == type && c.level != level)
+          '+${c.level} x${game.ownedCountAt(type, c.level)}',
+    ];
+    final target = game.cardFusionTarget(type, level);
     final material = target == null ? null : game.fusionMaterial(type, target);
     final fuseError = target == null
-        ? '最大強化値（+$maxBlockLevel）です'
+        ? '${blockName(type, level)}を持っていません'
         : game.fuseError(target, material);
-    final best = game.bestLevel(type);
+    final maxed = level >= maxBlockLevel;
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,7 +199,7 @@ class _Detail extends StatelessWidget {
           Row(
             children: [
               Text(
-                blockName(type, best),
+                blockName(type, level),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const Spacer(),
@@ -187,30 +215,28 @@ class _Detail extends StatelessWidget {
             style: const TextStyle(fontSize: 12),
           ),
           Text(
-            '所持 $owned ・ 空き ${game.freeCount(type)}'
+            '所持 ${copies.length} ・ 空き ${game.freeCountAt(type, level)}'
             '${usedBy.isEmpty ? '' : '（使用中: ${usedBy.join(', ')}）'}',
             style: const TextStyle(fontSize: 11, color: muted),
           ),
           Text(
-            'カード: ${copies.map((b) => '+${b.level}').join(' / ')}'
-            '　強化で効果数値 x${_factor(best)}'
-            '（+$maxBlockLevelで x${_factor(maxBlockLevel)}）',
+            '効果数値 x${_factor(level)}'
+            '（+$maxBlockLevelで x${_factor(maxBlockLevel)}）'
+            '${others.isEmpty ? '' : '　他の強化値: ${others.join(' / ')}'}',
             style: const TextStyle(fontSize: 11, color: muted),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
             style: secondaryButton(),
-            onPressed: fuseError == null
-                ? () => game.fuse(target!, material)
-                : null,
+            onPressed: fuseError == null ? onFuse : null,
             child: Text(
-              target == null
+              maxed
                   ? '強化合成（最大 +$maxBlockLevel）'
-                  : '強化合成 +${target.level} → +${target.level + 1}'
-                        '（重複1枚を消費）',
+                  : '強化合成 +$level → +${level + 1}'
+                        '（${material == null ? '重複' : '+${material.level}'}を1枚消費）',
             ),
           ),
-          if (fuseError != null && target != null)
+          if (fuseError != null && !maxed)
             Text(fuseError, style: const TextStyle(fontSize: 11, color: muted)),
         ],
       ),

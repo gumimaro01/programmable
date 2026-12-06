@@ -139,11 +139,32 @@ void main() {
     await openTab(tester, 'コード一覧');
     await tester.tap(find.text('通常攻撃'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('強化合成 +0 → +1（重複1枚を消費）'));
+    await tester.tap(find.text('強化合成 +0 → +1（+0を1枚消費）'));
     await tester.pumpAndSettle();
     expect(state.bestLevel(BlockType.normalAttack), 1);
     expect(state.ownedCount(BlockType.normalAttack), 2);
+    // The detail follows the fused card to its new level.
     expect(find.text('通常攻撃 +1'), findsOneWidget);
+  });
+
+  testWidgets('each fusion level is its own card in the code list', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final state = GameState(
+      inventory: List.filled(4, BlockType.normalAttack),
+      files: [],
+    );
+    state.fuseType(BlockType.normalAttack); // +1, +0, +0
+    await tester.pumpWidget(ProgrammableApp(state: state));
+    await openTab(tester, 'コード一覧');
+    // Two cards: 通常攻撃 +1 (x1) and 通常攻撃 +0 (x2).
+    expect(find.text('通常攻撃'), findsNWidgets(2));
+    expect(find.text('+1'), findsOneWidget);
+    expect(find.text('x1'), findsOneWidget);
+    expect(find.text('x2'), findsOneWidget);
   });
 
   testWidgets('owned blocks show their GB cost next to the name', (

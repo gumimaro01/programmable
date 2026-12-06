@@ -22,6 +22,10 @@ class OwnedBlock {
   bool get isMaxLevel => level >= maxBlockLevel;
 }
 
+/// A card kind: one block at one fusion level. Copies of the same block at
+/// different levels are different cards.
+typedef CardKind = ({BlockType type, int level});
+
 /// A saved program file: an ordered list of owned block ids.
 class SavedFile {
   SavedFile({required this.name, this.note = '', List<int>? blockIds})
@@ -179,6 +183,31 @@ class GameState extends ChangeNotifier {
       .where((b) => b.type == t)
       .fold(0, (m, b) => math.max(m, b.level));
 
+  // ---- cards (one per block and fusion level) --------------------------------
+
+  /// Each block and fusion level that is owned counts as its own card:
+  /// 重撃 +0 and 重撃 +3 are listed apart. Block order, then highest level
+  /// first.
+  List<CardKind> get cardKinds {
+    final kinds = {for (final b in inventory) (type: b.type, level: b.level)};
+    return kinds.toList()..sort((a, b) {
+      final byType = a.type.index.compareTo(b.type.index);
+      return byType != 0 ? byType : b.level.compareTo(a.level);
+    });
+  }
+
+  /// Copies of [t] at fusion level [level].
+  List<OwnedBlock> copiesAt(BlockType t, int level) => [
+    for (final b in inventory)
+      if (b.type == t && b.level == level) b,
+  ];
+
+  int ownedCountAt(BlockType t, int level) => copiesAt(t, level).length;
+
+  /// Copies of [t] at [level] not placed in any file.
+  int freeCountAt(BlockType t, int level) =>
+      copiesAt(t, level).where((b) => fileUsing(b.id) == null).length;
+
   // ---- 強化合成 (fusion) -------------------------------------------------------
 
   /// The copy of [t] that fusion raises: the highest level one below
@@ -222,6 +251,25 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
+  /// The copy that fusing the card [t] +[level] raises: one in a file if
+  /// any (so the file gets stronger), else any copy at that level.
+  OwnedBlock? cardFusionTarget(BlockType t, int level) {
+    final copies = copiesAt(t, level);
+    if (copies.isEmpty) return null;
+    return copies.firstWhere(
+      (b) => fileUsing(b.id) != null,
+      orElse: () => copies.first,
+    );
+  }
+
+  /// Fuses the card [t] +[level] once: one copy at that level gets +1 and
+  /// a spare duplicate (picked as [fusionMaterial] does) is used up.
+  String? fuseCard(BlockType t, int level) {
+    final target = cardFusionTarget(t, level);
+    if (target == null) return '${blockName(t, level)}を持っていません';
+    return fuse(target, fusionMaterial(t, target));
+  }
+
   /// Fuses [t] once, picking the target and material as
   /// [fusionTarget] and [fusionMaterial] do.
   String? fuseType(BlockType t) {
@@ -256,8 +304,13 @@ class GameState extends ChangeNotifier {
   }
 
   /// Why [t] cannot be added to [f], or null if it can.
-  String? addBlockError(SavedFile f, BlockType t) {
-    if (freeCount(t) == 0) return '${t.label}の空きがありません（他のファイルで使用中）';
+  /// With [level], only copies at that fusion level count.
+  String? addBlockError(SavedFile f, BlockType t, {int? level}) {
+    final free = level == null ? freeCount(t) : freeCountAt(t, level);
+    if (free == 0) {
+      final name = level == null ? t.label : blockName(t, level);
+      return '$nameの空きがありません（他のファイルで使用中）';
+    }
     if (f.blockIds.length >= hardware.ssdBlocks) {
       return 'SSDがいっぱいです（ブロック容量 ${hardware.ssdBlocks}ブロックまで）';
     }
@@ -267,12 +320,14 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
-  /// Appends a free copy of [t] to [f]. Returns an error message on failure.
-  String? addBlock(SavedFile f, BlockType t) {
-    final error = addBlockError(f, t);
+  /// Appends a free copy of [t] to [f]: one at [level] if given, else the
+  /// strongest free copy. Returns an error message on failure.
+  String? addBlock(SavedFile f, BlockType t, {int? level}) {
+    final error = addBlockError(f, t, level: level);
     if (error != null) return error;
-    // The strongest free copy goes in first.
-    final free = copiesOf(t).firstWhere((b) => fileUsing(b.id) == null);
+    final free = copiesOf(t).firstWhere(
+      (b) => fileUsing(b.id) == null && (level == null || b.level == level),
+    );
     f.blockIds.add(free.id);
     notifyListeners();
     return null;
