@@ -15,6 +15,21 @@ const double floorTimeLimit = 30.0;
 /// Highest floor (spec: 1000).
 const int maxFloor = 1000;
 
+/// Start floors unlock in steps of this many floors.
+const int startFloorStep = 10;
+
+/// Floors a run can start from: 1F always, and each multiple of
+/// [startFloorStep] once the player has gone past it (reached a higher floor).
+List<int> startFloorOptionsFor(int bestFloor) => [
+  1,
+  for (
+    var f = startFloorStep;
+    f < maxFloor && f < bestFloor;
+    f += startFloorStep
+  )
+    f,
+];
+
 enum EnemyRank {
   normal(''),
   midBoss('中ボス'),

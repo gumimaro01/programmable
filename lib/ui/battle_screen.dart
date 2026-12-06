@@ -15,11 +15,15 @@ class BattleScreen extends StatefulWidget {
     super.key,
     required this.hardware,
     required this.files,
+    this.startFloor = 1,
     this.onRunEnd,
   });
 
   final Hardware hardware;
   final List<ProgramFile> files;
+
+  /// Floor the run starts on.
+  final int startFloor;
 
   /// Called once with the floor reached when the run ends; returns the gold
   /// earned. Null for debug runs, which give no reward.
@@ -44,7 +48,11 @@ class _BattleScreenState extends State<BattleScreen>
   @override
   void initState() {
     super.initState();
-    _engine = BattleEngine(hardware: widget.hardware, files: widget.files);
+    _engine = BattleEngine(
+      hardware: widget.hardware,
+      files: widget.files,
+      startFloor: widget.startFloor,
+    );
     _ticker = createTicker(_onTick)..start();
   }
 
@@ -77,6 +85,7 @@ class _BattleScreenState extends State<BattleScreen>
           state: _engine.state,
           hardware: widget.hardware,
           files: widget.files,
+          startFloor: widget.startFloor,
           goldEarned: gold,
           onRunEnd: widget.onRunEnd,
         ),

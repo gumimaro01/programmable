@@ -121,11 +121,14 @@ enum BattleState { running, timeOver, retreated, cleared }
 
 /// The whole battle: floors, enemy HP, timer and all running programs.
 class BattleEngine {
-  BattleEngine({required this.hardware, required List<ProgramFile> files})
-    : runners = [
-        for (final f in files.take(hardware.ramCount))
-          ProgramRunner(f, hardware.cpuSpeed),
-      ] {
+  BattleEngine({
+    required this.hardware,
+    required List<ProgramFile> files,
+    this.startFloor = 1,
+  }) : runners = [
+         for (final f in files.take(hardware.ramCount))
+           ProgramRunner(f, hardware.cpuSpeed),
+       ] {
     if (runners.isEmpty) {
       throw ArgumentError('実行するプログラムファイルがありません');
     }
@@ -138,10 +141,16 @@ class BattleEngine {
         throw ArgumentError('${runners[i].file.name}: ${errors.join(', ')}');
       }
     }
-    _enterFloor(1);
+    if (startFloor < 1 || startFloor > maxFloor) {
+      throw ArgumentError.value(startFloor, 'startFloor');
+    }
+    _enterFloor(startFloor);
   }
 
   final Hardware hardware;
+
+  /// Floor the run starts on.
+  final int startFloor;
   final List<ProgramRunner> runners;
 
   int floor = 1;
