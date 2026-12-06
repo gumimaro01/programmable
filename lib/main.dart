@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 
 import 'game/game_state.dart';
+import 'game/save_store.dart';
 import 'ui/home_shell.dart';
 
-void main() => runApp(ProgrammableApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = PrefsSaveStore();
+  final state = await loadGame(store);
+  GameAutosave(state, store);
+  runApp(ProgrammableApp(state: state));
+}
 
 class ProgrammableApp extends StatelessWidget {
   ProgrammableApp({super.key, GameState? state}) : state = state ?? GameState();

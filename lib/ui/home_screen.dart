@@ -84,6 +84,16 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
+              Center(
+                child: TextButton(
+                  onPressed: () => _confirmReset(context, game),
+                  child: const Text(
+                    'セーブデータを消去（テスト用）',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -128,6 +138,30 @@ class HomeScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  static Future<void> _confirmReset(
+    BuildContext context,
+    GameState game,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('セーブデータを消去'),
+        content: const Text('所持品・ゴールド・到達階・ファイルがすべて初期状態に戻ります。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('消去する'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) game.reset();
   }
 
   static Widget _row(String label, String value) => Padding(
