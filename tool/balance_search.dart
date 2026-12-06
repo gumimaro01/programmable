@@ -5,6 +5,11 @@
 //   dart run tool/balance_search.dart files <ramGb> <ssdBlocks> [beamWidth]
 //   dart run tool/balance_search.dart table
 //
+// Options (after the other arguments):
+//   --max=<rarity>  only use blocks up to this rarity (c, uc, r, sr, ssr,
+//                   lr, xr)
+//   --level=<n>     every block is at fusion level +n (0-10)
+//
 // A file's score is the enemy HP it removes in [simSeconds] starting at
 // [startFloor] on CPU 1.0x, with six RAM sticks all running that file (so
 // blocks that scale with the number of files are counted fairly), divided
@@ -23,8 +28,16 @@ const int startFloor = 951;
 const double simSeconds = 12;
 const int copies = 6;
 
+/// Highest rarity used, and the fusion level of every block (see options).
+Rarity maxRarity = Rarity.values.last;
+int level = 0;
+
 double score(List<BlockType> blocks, double ramGb, int ssd, {double cpu = 1}) {
-  final file = ProgramFile('f', blocks);
+  final file = ProgramFile(
+    'f',
+    blocks,
+    levels: List.filled(blocks.length, level),
+  );
   final e = BattleEngine(
     hardware: Hardware(
       cpuSpeed: cpu,
@@ -56,7 +69,9 @@ class Found {
 }
 
 List<Found> searchFiles(double ramGb, int ssd, {int width = 30}) {
-  final all = BlockType.values.where((b) => b.costGb <= ramGb).toList();
+  final all = BlockType.values
+      .where((b) => b.costGb <= ramGb && b.rarity.index <= maxRarity.index)
+      .toList();
   final actions = all.where((b) => b.isAction).toList();
   final best = <Found>[];
   void record(List<BlockType> b) {
@@ -115,7 +130,17 @@ List<Found> searchFiles(double ramGb, int ssd, {int width = 30}) {
   return unique;
 }
 
-void main(List<String> args) {
+void main(List<String> allArgs) {
+  final args = <String>[];
+  for (final a in allArgs) {
+    if (a.startsWith('--max=')) {
+      maxRarity = Rarity.values.byName(a.substring(6));
+    } else if (a.startsWith('--level=')) {
+      level = int.parse(a.substring(8));
+    } else {
+      args.add(a);
+    }
+  }
   if (args.isNotEmpty && args.first == 'files') {
     final gb = double.parse(args[1]);
     final ssd = int.parse(args[2]);

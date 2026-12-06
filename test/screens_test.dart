@@ -130,6 +130,22 @@ void main() {
     expect(find.text('コード一覧'), findsNWidgets(2)); // tab + header
   });
 
+  testWidgets('fusion from the code list gives a card +1', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final state = GameState();
+    await tester.pumpWidget(ProgrammableApp(state: state));
+    await openTab(tester, 'コード一覧');
+    await tester.tap(find.text('通常攻撃'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('強化合成 +0 → +1（重複1枚を消費）'));
+    await tester.pumpAndSettle();
+    expect(state.bestLevel(BlockType.normalAttack), 1);
+    expect(state.ownedCount(BlockType.normalAttack), 2);
+    expect(find.text('通常攻撃 +1'), findsOneWidget);
+  });
+
   testWidgets('owned blocks show their GB cost next to the name', (
     tester,
   ) async {

@@ -9,11 +9,17 @@ import '../battle/program.dart';
 import 'catalog.dart';
 import 'parts.dart';
 
-/// One owned copy of a code block. Each copy can sit in at most one file.
+/// One owned copy of a code block (a card). Each copy can sit in at most
+/// one file.
 class OwnedBlock {
-  const OwnedBlock(this.id, this.type);
+  OwnedBlock(this.id, this.type, {this.level = 0});
   final int id;
   final BlockType type;
+
+  /// Fusion level (強化値), 0 to [maxBlockLevel].
+  int level;
+
+  bool get isMaxLevel => level >= maxBlockLevel;
 }
 
 /// A saved program file: an ordered list of owned block ids.
@@ -32,11 +38,16 @@ const int gachaTenPrice = 4500;
 
 /// Drop rates per rarity for data mining. PLACEHOLDERS. Rarities with no
 /// blocks yet are left out and the rest are re-weighted.
+/// Weights add up to 1000 (C 50%, UC 25%, R 13%, SR 7%, SSR 3.5%, LR 1.2%,
+/// XR 0.3%).
 const gachaRates = <Rarity, int>{
-  Rarity.n: 60,
-  Rarity.r: 30,
-  Rarity.sr: 9,
-  Rarity.ssr: 1,
+  Rarity.c: 500,
+  Rarity.uc: 250,
+  Rarity.r: 130,
+  Rarity.sr: 70,
+  Rarity.ssr: 35,
+  Rarity.lr: 12,
+  Rarity.xr: 3,
 };
 
 /// Gold earned at the end of a run. PLACEHOLDER: 10G per floor reached.
@@ -152,8 +163,76 @@ class GameState extends ChangeNotifier {
   int freeCount(BlockType t) =>
       inventory.where((b) => b.type == t && fileUsing(b.id) == null).length;
 
-  ProgramFile toProgram(SavedFile f) =>
-      ProgramFile(f.name, [for (final id in f.blockIds) block(id).type]);
+  ProgramFile toProgram(SavedFile f) => ProgramFile(
+    f.name,
+    [for (final id in f.blockIds) block(id).type],
+    levels: [for (final id in f.blockIds) block(id).level],
+  );
+
+  /// Copies of [t], highest fusion level first.
+  List<OwnedBlock> copiesOf(BlockType t) =>
+      inventory.where((b) => b.type == t).toList()
+        ..sort((a, b) => b.level.compareTo(a.level));
+
+  /// Highest fusion level among the copies of [t] (0 if none).
+  int bestLevel(BlockType t) => inventory
+      .where((b) => b.type == t)
+      .fold(0, (m, b) => math.max(m, b.level));
+
+  // ---- 強化合成 (fusion) -------------------------------------------------------
+
+  /// The copy of [t] that fusion raises: the highest level one below
+  /// [maxBlockLevel], or null.
+  OwnedBlock? fusionTarget(BlockType t) {
+    for (final b in copiesOf(t)) {
+      if (!b.isMaxLevel) return b;
+    }
+    return null;
+  }
+
+  /// The copy of [t] that fusion uses up: a lowest-level copy that is not
+  /// [target], not in a file and not above [target]'s level, or null.
+  OwnedBlock? fusionMaterial(BlockType t, OwnedBlock target) {
+    final spares = copiesOf(t).reversed.where(
+      (b) => b != target && fileUsing(b.id) == null && b.level <= target.level,
+    );
+    return spares.isEmpty ? null : spares.first;
+  }
+
+  /// Why [target] cannot be fused with [material], or null if it can.
+  String? fuseError(OwnedBlock target, OwnedBlock? material) {
+    if (target.isMaxLevel) return '最大強化値（+$maxBlockLevel）です';
+    if (material == null || material == target) {
+      return '素材にできる${target.type.label}がありません（空きの重複カードが必要）';
+    }
+    if (material.type != target.type) return '同じコードブロックしか素材にできません';
+    if (material.level > target.level) return '強化値の高いカードは素材にできません';
+    if (fileUsing(material.id) != null) return '素材がファイルで使用中です';
+    return null;
+  }
+
+  /// Uses up [material] (a duplicate of [target] not in any file) to give
+  /// [target] +1. Returns an error message on failure.
+  String? fuse(OwnedBlock target, OwnedBlock? material) {
+    final error = fuseError(target, material);
+    if (error != null) return error;
+    inventory.remove(material);
+    target.level++;
+    notifyListeners();
+    return null;
+  }
+
+  /// Fuses [t] once, picking the target and material as
+  /// [fusionTarget] and [fusionMaterial] do.
+  String? fuseType(BlockType t) {
+    final target = fusionTarget(t);
+    if (target == null) {
+      return inventory.any((b) => b.type == t)
+          ? '最大強化値（+$maxBlockLevel）です'
+          : '${t.label}を持っていません';
+    }
+    return fuse(target, fusionMaterial(t, target));
+  }
 
   double costOf(SavedFile f) => toProgram(f).totalCostGb;
 
@@ -192,9 +271,8 @@ class GameState extends ChangeNotifier {
   String? addBlock(SavedFile f, BlockType t) {
     final error = addBlockError(f, t);
     if (error != null) return error;
-    final free = inventory.firstWhere(
-      (b) => b.type == t && fileUsing(b.id) == null,
-    );
+    // The strongest free copy goes in first.
+    final free = copiesOf(t).firstWhere((b) => fileUsing(b.id) == null);
     f.blockIds.add(free.id);
     notifyListeners();
     return null;
@@ -290,7 +368,8 @@ class GameState extends ChangeNotifier {
     'startFloor': startFloor,
     'nextBlockId': _nextId,
     'blocks': [
-      for (final b in inventory) {'id': b.id, 'type': b.type.name},
+      for (final b in inventory)
+        {'id': b.id, 'type': b.type.name, if (b.level > 0) 'level': b.level},
     ],
     'files': [
       for (final f in files)
@@ -317,7 +396,13 @@ class GameState extends ChangeNotifier {
     final types = BlockType.values.asNameMap();
     final blocks = <OwnedBlock>[
       for (final e in (json['blocks'] as List).cast<Map>())
-        if (types[e['type']] case final t?) OwnedBlock(e['id'] as int, t),
+        if (types[e['type']] case final t?)
+          OwnedBlock(
+            e['id'] as int,
+            t,
+            // Older saves have no level.
+            level: ((e['level'] as int?) ?? 0).clamp(0, maxBlockLevel),
+          ),
     ];
     final ids = {for (final b in blocks) b.id};
     final used = <int>{};

@@ -7,6 +7,7 @@ import 'program_edit_screen.dart';
 import 'widgets.dart';
 
 /// 04 コード一覧: every owned block type with count, rarity and detail.
+/// Fusion (強化合成) happens here: a spare duplicate gives a card +1.
 class CodeListScreen extends StatefulWidget {
   const CodeListScreen({super.key});
 
@@ -54,6 +55,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                       _CodeCard(
                         type: t,
                         owned: game.ownedCount(t),
+                        level: game.bestLevel(t),
                         selected: t == selected,
                         onTap: () => setState(() => _selected = t),
                       ),
@@ -74,12 +76,14 @@ class _CodeCard extends StatelessWidget {
   const _CodeCard({
     required this.type,
     required this.owned,
+    this.level = 0,
     required this.selected,
     required this.onTap,
   });
 
   final BlockType type;
   final int owned;
+  final int level;
   final bool selected;
   final VoidCallback onTap;
 
@@ -116,6 +120,14 @@ class _CodeCard extends StatelessWidget {
               type.label,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             ),
+            if (level > 0)
+              Text(
+                '+$level',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             Row(
               children: [
                 Text(
@@ -145,6 +157,13 @@ class _Detail extends StatelessWidget {
       for (final b in game.inventory)
         if (b.type == type) game.fileUsing(b.id)?.name,
     }.whereType<String>().toList();
+    final copies = game.copiesOf(type);
+    final target = game.fusionTarget(type);
+    final material = target == null ? null : game.fusionMaterial(type, target);
+    final fuseError = target == null
+        ? '最大強化値（+$maxBlockLevel）です'
+        : game.fuseError(target, material);
+    final best = game.bestLevel(type);
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -152,7 +171,7 @@ class _Detail extends StatelessWidget {
           Row(
             children: [
               Text(
-                type.label,
+                blockName(type, best),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const Spacer(),
@@ -172,14 +191,34 @@ class _Detail extends StatelessWidget {
             '${usedBy.isEmpty ? '' : '（使用中: ${usedBy.join(', ')}）'}',
             style: const TextStyle(fontSize: 11, color: muted),
           ),
+          Text(
+            'カード: ${copies.map((b) => '+${b.level}').join(' / ')}'
+            '　強化で効果数値 x${_factor(best)}'
+            '（+$maxBlockLevelで x${_factor(maxBlockLevel)}）',
+            style: const TextStyle(fontSize: 11, color: muted),
+          ),
           const SizedBox(height: 8),
           OutlinedButton(
             style: secondaryButton(),
-            onPressed: null,
-            child: const Text('合成でLvUP（準備中）'),
+            onPressed: fuseError == null
+                ? () => game.fuse(target!, material)
+                : null,
+            child: Text(
+              target == null
+                  ? '強化合成（最大 +$maxBlockLevel）'
+                  : '強化合成 +${target.level} → +${target.level + 1}'
+                        '（重複1枚を消費）',
+            ),
           ),
+          if (fuseError != null && target != null)
+            Text(fuseError, style: const TextStyle(fontSize: 11, color: muted)),
         ],
       ),
     );
   }
+}
+
+String _factor(int level) {
+  final v = levelFactor(level);
+  return v.toStringAsFixed(1);
 }
