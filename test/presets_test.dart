@@ -7,7 +7,7 @@ void main() {
     const hw = Hardware.initial;
     for (final p in presetPrograms) {
       expect(
-        p.validate(ssdSlots: hw.ssdSlots, ramGb: hw.ramGb.first),
+        p.validate(ssdBlocks: hw.ssdBlocks, ramGb: hw.ramGb.first),
         isEmpty,
         reason: p.name,
       );

@@ -33,13 +33,13 @@ class PartSpec {
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
-    PartKind.ssd => 'SSD ${_n(value)}個',
+    PartKind.ssd => 'SSD ${_n(value)}ブロック',
   };
 
   String get detail => switch (kind) {
     PartKind.cpu => '処理速度 ${value.toStringAsFixed(1)}x',
     PartKind.ram => '1ファイルを実行。ブロックのコスト合計${_n(value)}GBまで',
-    PartKind.ssd => '1ファイルに置けるブロック +${_n(value)}個',
+    PartKind.ssd => 'ブロック容量 +${_n(value)}ブロック',
   };
 }
 
@@ -168,7 +168,7 @@ class Rig {
       PartSpec(
         id: 'ssd_custom',
         kind: PartKind.ssd,
-        value: h.ssdSlots.toDouble(),
+        value: h.ssdBlocks.toDouble(),
         hardCost: ssd4.hardCost,
         price: 0,
       ),
@@ -212,7 +212,7 @@ class Rig {
   Hardware get hardware => Hardware(
     cpuSpeed: fitted(PartKind.cpu).first.spec.value,
     ramGb: [for (final p in fitted(PartKind.ram)) p.spec.value],
-    ssdSlots: fitted(PartKind.ssd)
+    ssdBlocks: fitted(PartKind.ssd)
         .fold(0, (sum, p) => sum + p.spec.value.round()),
   );
 

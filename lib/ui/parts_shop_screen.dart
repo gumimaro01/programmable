@@ -48,7 +48,7 @@ class PartsShopScreen extends StatelessWidget {
                         : 'HARD Lv${next.level}',
                     detail: next == null
                         ? 'これ以上アップグレードできません'
-                        : 'コスト上限 ${next.costLimit} ・ RAM ${next.ramSlots}枚 ・ SSD ${next.ssdSlots}個まで',
+                        : 'コスト上限 ${next.costLimit} ・ RAM ${next.ramSlots}枚 ・ SSD ${next.ssdSlots}枚まで',
                     note: 'すぐに反映',
                     price: next?.price,
                     enabled: game.upgradeBoardError() == null,

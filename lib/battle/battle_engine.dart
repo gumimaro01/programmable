@@ -131,7 +131,7 @@ class BattleEngine {
     }
     for (var i = 0; i < runners.length; i++) {
       final errors = runners[i].file.validate(
-        ssdSlots: hardware.ssdSlots,
+        ssdBlocks: hardware.ssdBlocks,
         ramGb: hardware.ramGb[i],
       );
       if (errors.isNotEmpty) {

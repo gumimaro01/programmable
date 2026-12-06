@@ -2,7 +2,7 @@ import 'blocks.dart';
 import 'program.dart';
 
 /// Sample program files for the prototype. All fit the initial hardware
-/// (SSD 4 slots, RAM 4GB).
+/// (SSD 4 blocks, RAM 4GB).
 const presetPrograms = <ProgramFile>[
   ProgramFile('basic.prg', [
     BlockType.normalAttack,
