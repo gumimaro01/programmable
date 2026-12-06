@@ -97,9 +97,9 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                     children: [
                       Expanded(
                         child: Meter(
-                          label: 'SSD（個数）',
-                          valueText: '${file.blockIds.length} / ${hw.ssdSlots}',
-                          value: file.blockIds.length / hw.ssdSlots,
+                          label: 'SSD（ブロック容量）',
+                          valueText: '${file.blockIds.length} / ${hw.ssdBlocks}',
+                          value: file.blockIds.length / hw.ssdBlocks,
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -221,7 +221,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
             onRemove: () => game.removeBlockAt(file, i),
           ),
         ),
-      if (file.blockIds.length < game.hardware.ssdSlots)
+      if (file.blockIds.length < game.hardware.ssdBlocks)
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -230,7 +230,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
           ),
           child: Text(
             '＋ 下の所持コードブロックをタップで追加'
-            '（空き ${game.hardware.ssdSlots - file.blockIds.length}個）',
+            '（空き ${game.hardware.ssdBlocks - file.blockIds.length}ブロック）',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 11, color: muted),
           ),

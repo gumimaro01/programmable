@@ -142,7 +142,7 @@ void main() {
   });
 
   group('program limits', () {
-    test('rejects files over SSD slots or RAM capacity', () {
+    test('rejects files over SSD block capacity or RAM capacity', () {
       const tooMany = ProgramFile('x', [
         BlockType.normalAttack,
         BlockType.normalAttack,
@@ -150,13 +150,13 @@ void main() {
         BlockType.normalAttack,
         BlockType.normalAttack,
       ]);
-      expect(tooMany.validate(ssdSlots: 4, ramGb: 10), isNotEmpty);
+      expect(tooMany.validate(ssdBlocks: 4, ramGb: 10), isNotEmpty);
       const tooHeavy = ProgramFile('y', [
         BlockType.heavyAttack,
         BlockType.heavyAttack,
         BlockType.loop,
       ]);
-      expect(tooHeavy.validate(ssdSlots: 4, ramGb: 4), isNotEmpty);
+      expect(tooHeavy.validate(ssdBlocks: 4, ramGb: 4), isNotEmpty);
       expect(
         () => BattleEngine(hardware: const Hardware(), files: [tooHeavy]),
         throwsArgumentError,

@@ -161,8 +161,8 @@ class GameState extends ChangeNotifier {
   /// Why [t] cannot be added to [f], or null if it can.
   String? addBlockError(SavedFile f, BlockType t) {
     if (freeCount(t) == 0) return '${t.label}の空きがありません（他のファイルで使用中）';
-    if (f.blockIds.length >= hardware.ssdSlots) {
-      return 'SSDがいっぱいです（${hardware.ssdSlots}個まで）';
+    if (f.blockIds.length >= hardware.ssdBlocks) {
+      return 'SSDがいっぱいです（ブロック容量 ${hardware.ssdBlocks}ブロックまで）';
     }
     if (costOf(f) + t.costGb > maxRamGb + 1e-9) {
       return 'RAMが足りません（${gb(costOf(f) + t.costGb)}/${gb(maxRamGb)}GB）';
@@ -214,7 +214,7 @@ class GameState extends ChangeNotifier {
   String? assignRam(int slot, SavedFile? f) {
     if (f != null) {
       final errors = toProgram(f)
-          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[slot]);
+          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[slot]);
       if (errors.isNotEmpty) return errors.join(' / ');
       for (var i = 0; i < ramAssignment.length; i++) {
         if (ramAssignment[i] == f) ramAssignment[i] = null;
@@ -234,7 +234,7 @@ class GameState extends ChangeNotifier {
       if (f == null) continue;
       final p = toProgram(f);
       if (p
-          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[i])
+          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[i])
           .isEmpty) {
         out.add(p);
       }
@@ -250,7 +250,7 @@ class GameState extends ChangeNotifier {
       final f = ramAssignment[i];
       if (f == null) continue;
       if (toProgram(f)
-          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[i])
+          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[i])
           .isEmpty) {
         ram.add(hardware.ramGb[i]);
       }
@@ -258,7 +258,7 @@ class GameState extends ChangeNotifier {
     return Hardware(
       cpuSpeed: hardware.cpuSpeed,
       ramGb: ram.isEmpty ? hardware.ramGb : ram,
-      ssdSlots: hardware.ssdSlots,
+      ssdBlocks: hardware.ssdBlocks,
     );
   }
 

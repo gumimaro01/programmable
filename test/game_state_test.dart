@@ -66,10 +66,10 @@ void main() {
       expect(s.freeCount(BlockType.loop), 1);
     });
 
-    test('SSD slot count caps blocks per file', () {
+    test('SSD block capacity caps blocks per file', () {
       final s = emptyState(
         inventory: List.filled(5, BlockType.normalAttack),
-        hardware: const Hardware(ramGb: [8.0], ssdSlots: 4),
+        hardware: const Hardware(ramGb: [8.0], ssdBlocks: 4),
       );
       final f = s.createFile();
       for (var i = 0; i < 4; i++) {
@@ -207,7 +207,7 @@ void main() {
       expect(s.hardCostLimit, 10);
       expect(s.hardware.cpuSpeed, 1.0);
       expect(s.hardware.ramGb, [4.0]);
-      expect(s.hardware.ssdSlots, 4);
+      expect(s.hardware.ssdBlocks, 4);
     });
 
     test('a bought part goes to spares and does not change hardware', () {
@@ -294,7 +294,7 @@ void main() {
         s.fitPart(s.rig.spare(PartKind.ssd).single, replacing: old),
         isNull,
       );
-      expect(s.hardware.ssdSlots, 6);
+      expect(s.hardware.ssdBlocks, 6);
     });
 
     test('fromHardware matches the given hardware', () {

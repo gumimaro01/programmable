@@ -3,7 +3,7 @@ class Hardware {
   const Hardware({
     this.cpuSpeed = 1.0,
     this.ramGb = const [4.0],
-    this.ssdSlots = 4,
+    this.ssdBlocks = 4,
   });
 
   /// CPU processing speed multiplier. Initial 1.0x (spec).
@@ -14,7 +14,7 @@ class Hardware {
   final List<double> ramGb;
 
   /// Max number of blocks in one program file. Initial: 4 (spec).
-  final int ssdSlots;
+  final int ssdBlocks;
 
   int get ramCount => ramGb.length;
 
