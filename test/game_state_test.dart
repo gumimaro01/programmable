@@ -6,7 +6,7 @@ import 'package:programmable/battle/hardware.dart';
 import 'package:programmable/game/catalog.dart';
 import 'package:programmable/game/code_view.dart';
 import 'package:programmable/game/game_state.dart';
-import 'package:programmable/game/shop.dart';
+import 'package:programmable/game/parts.dart';
 
 GameState emptyState({
   List<BlockType> inventory = const [],
@@ -198,38 +198,109 @@ void main() {
     });
   });
 
-  group('parts shop', () {
-    ShopItem item(String id) => shopItems.firstWhere((i) => i.id == id);
+  group('parts shop and fitting', () {
+    PartSpec spec(String id) => shopParts.firstWhere((p) => p.id == id);
 
-    test('buying applies the upgrade and spends gold and hard cost', () {
-      final s = emptyState(gold: 10000);
-      expect(s.buy(item('ssd_6')), isNull);
-      expect(s.hardware.ssdSlots, 6);
-      expect(s.hardCost, initialHardCost + 1);
-      expect(s.gold, 10000 - item('ssd_6').price);
-      expect(s.buy(item('ssd_6')), '購入済み');
+    test('initial build is CPU 1.0x + RAM 4GB + SSD 4 = cost 8/10', () {
+      final s = GameState();
+      expect(s.hardCost, 8);
+      expect(s.hardCostLimit, 10);
+      expect(s.hardware.cpuSpeed, 1.0);
+      expect(s.hardware.ramGb, [4.0]);
+      expect(s.hardware.ssdSlots, 4);
     });
 
-    test('RAM upgrade adds a RAM slot', () {
-      final s = emptyState(gold: 10000);
-      s.buy(item('ram_2gb'));
-      expect(s.hardware.ramCount, 2);
-      expect(s.ramAssignment.length, 2);
-    });
-
-    test('the hard cost limit blocks purchases until HARD is upgraded', () {
-      final s = emptyState(gold: 100000);
-      s.buy(item('ram_2gb')); // 8 + 2 = 10 / 10
-      expect(s.buyError(item('cpu_1_2')), isNotNull);
-      expect(s.buy(item('hard_lv2')), isNull);
-      expect(s.buy(item('cpu_1_2')), isNull);
-      expect(s.hardware.cpuSpeed, 1.2);
+    test('a bought part goes to spares and does not change hardware', () {
+      final s = GameState(gold: 10000);
+      expect(s.buyPart(spec('cpu_1_2')), isNull);
+      expect(s.gold, 10000 - spec('cpu_1_2').price);
+      expect(s.rig.spare(PartKind.cpu).single.spec.id, 'cpu_1_2');
+      expect(s.hardware.cpuSpeed, 1.0);
     });
 
     test('not enough gold is refused', () {
-      final s = emptyState(gold: 0);
-      expect(s.buy(item('cpu_1_2')), isNotNull);
-      expect(s.hardware.cpuSpeed, 1.0);
+      final s = GameState(gold: 0);
+      expect(s.buyPart(spec('cpu_1_2')), isNotNull);
+      expect(s.rig.spare(PartKind.cpu), isEmpty);
+    });
+
+    test('swapping the CPU changes speed and cost', () {
+      final s = GameState(gold: 10000);
+      s.buyPart(spec('cpu_1_2'));
+      final old = s.rig.fitted(PartKind.cpu).single;
+      final fast = s.rig.spare(PartKind.cpu).single;
+      expect(s.fitPart(fast, replacing: old), isNull);
+      expect(s.hardware.cpuSpeed, 1.2);
+      expect(s.hardCost, 9);
+      expect(s.rig.spare(PartKind.cpu).single, old);
+    });
+
+    test('the CPU slot is full, so a second CPU needs a swap', () {
+      final s = GameState(gold: 10000);
+      s.buyPart(spec('cpu_1_2'));
+      expect(s.fitPart(s.rig.spare(PartKind.cpu).single), contains('スロット'));
+    });
+
+    test('the cost limit blocks a fit until HARD is upgraded', () {
+      final s = GameState(gold: 100000);
+      s.buyPart(ram4);
+      final ram = s.rig.spare(PartKind.ram).single;
+      expect(s.fitPart(ram), contains('コスト上限')); // 8 + 3 = 11 > 10
+      expect(s.upgradeBoard(), isNull);
+      expect(s.hardCostLimit, 14);
+      expect(s.fitPart(ram), isNull);
+      expect(s.hardware.ramGb, [4.0, 4.0]);
+      expect(s.ramAssignment.length, 2);
+    });
+
+    test('board upgrades stop at the max level', () {
+      final s = GameState(gold: 1000000);
+      for (var i = 1; i < boardLevels.length; i++) {
+        expect(s.upgradeBoard(), isNull);
+      }
+      expect(s.upgradeBoardError(), isNotNull);
+    });
+
+    test('removing a RAM frees its file slot; the last RAM stays', () {
+      final s = GameState(gold: 10000);
+      s.buyPart(spec('ram_2'));
+      final extra = s.rig.spare(PartKind.ram).single;
+      expect(s.fitPart(extra), isNull); // 8 + 2 = 10
+      expect(s.ramAssignment.length, 2);
+      final file = s.files.first;
+      expect(s.ramAssignment, [file, null]);
+      final first = s.rig.fitted(PartKind.ram).first;
+      expect(s.removePart(first), isNull);
+      expect(s.ramAssignment, [null]);
+      expect(s.hardware.ramGb, [2.0]);
+      expect(s.removePart(extra), isNotNull);
+    });
+
+    test('swapping a RAM keeps its file slot', () {
+      final s = GameState(gold: 10000);
+      s.buyPart(spec('ram_2'));
+      final old = s.rig.fitted(PartKind.ram).single;
+      final small = s.rig.spare(PartKind.ram).single;
+      expect(s.fitPart(small, replacing: old), isNull);
+      expect(s.ramAssignment.length, 1);
+      expect(s.hardware.ramGb, [2.0]);
+    });
+
+    test('a bigger SSD raises the blocks per file', () {
+      final s = GameState(gold: 10000);
+      s.buyPart(spec('ssd_6'));
+      final old = s.rig.fitted(PartKind.ssd).single;
+      expect(
+        s.fitPart(s.rig.spare(PartKind.ssd).single, replacing: old),
+        isNull,
+      );
+      expect(s.hardware.ssdSlots, 6);
+    });
+
+    test('fromHardware matches the given hardware', () {
+      final s = emptyState(hardware: const Hardware(ramGb: [4.0, 2.0]));
+      expect(s.hardware.ramGb, [4.0, 2.0]);
+      expect(s.ramAssignment.length, 2);
     });
   });
 
