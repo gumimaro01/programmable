@@ -83,7 +83,7 @@ class _FileCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 11, color: muted),
                     ),
                   Text(
-                    '${file.blockIds.length}/${game.hardware.ssdSlots}個 ・ '
+                    '${file.blockIds.length}/${game.hardware.ssdBlocks}ブロック ・ '
                     '${gb(game.costOf(file))}/${gb(game.maxRamGb)}GB',
                     style: const TextStyle(fontSize: 11, color: muted),
                   ),

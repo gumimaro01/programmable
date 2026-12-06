@@ -14,6 +14,7 @@ class ResultScreen extends StatelessWidget {
     required this.state,
     required this.hardware,
     required this.files,
+    this.startFloor = 1,
     this.goldEarned,
     this.onRunEnd,
   });
@@ -22,6 +23,9 @@ class ResultScreen extends StatelessWidget {
   final BattleState state;
   final Hardware hardware;
   final List<ProgramFile> files;
+
+  /// Floor the run started on; もう一度 starts there again.
+  final int startFloor;
   final int? goldEarned;
   final int Function(int floorReached)? onRunEnd;
 
@@ -91,6 +95,7 @@ class ResultScreen extends StatelessWidget {
                     builder: (_) => BattleScreen(
                       hardware: hardware,
                       files: files,
+                      startFloor: startFloor,
                       onRunEnd: onRunEnd,
                     ),
                   ),

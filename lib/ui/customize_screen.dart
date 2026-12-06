@@ -142,7 +142,7 @@ class CustomizeScreen extends StatelessWidget {
                           'RAM',
                           '${gb(hw.ramGb.fold(0.0, (a, b) => a + b))}GB',
                         ),
-                        _spec('SSD', '${hw.ssdSlots}個'),
+                        _spec('SSD容量', '${hw.ssdBlocks}ブロック'),
                         _spec('GPU', '—'),
                       ],
                     ),

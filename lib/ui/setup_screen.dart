@@ -24,7 +24,7 @@ class _SetupScreenState extends State<SetupScreen> {
   Hardware get _hardware => Hardware(
     cpuSpeed: _cpu,
     ramGb: Hardware.initial.ramGb,
-    ssdSlots: Hardware.initial.ssdSlots,
+    ssdBlocks: Hardware.initial.ssdBlocks,
   );
 
   @override
@@ -77,7 +77,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'RAM ${hw.ramGb.first.toStringAsFixed(0)}GB ×${hw.ramCount}枚 ・ SSD ${hw.ssdSlots}個',
+                    'RAM ${hw.ramGb.first.toStringAsFixed(0)}GB ×${hw.ramCount}枚 ・ SSD容量 ${hw.ssdBlocks}ブロック',
                     style: const TextStyle(fontSize: 12, color: muted),
                   ),
                 ],
@@ -136,7 +136,7 @@ class _FileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final errors = file.validate(
-      ssdSlots: hardware.ssdSlots,
+      ssdBlocks: hardware.ssdBlocks,
       ramGb: hardware.ramGb.first,
     );
     return InkWell(
@@ -160,7 +160,7 @@ class _FileTile extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  '${file.blocks.length}/${hardware.ssdSlots}個 ・ '
+                  '${file.blocks.length}/${hardware.ssdBlocks}ブロック ・ '
                   '${file.totalCostGb.toStringAsFixed(0)}/${hardware.ramGb.first.toStringAsFixed(0)}GB',
                   style: const TextStyle(fontSize: 11, color: muted),
                 ),

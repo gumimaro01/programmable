@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../battle/balance.dart';
 import '../battle/blocks.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
@@ -91,6 +92,23 @@ class GameState extends ChangeNotifier {
   int gold;
   int bestFloor;
 
+  int _startFloor = 1;
+
+  /// Floor the next dive starts from. Always one of [startFloorOptions].
+  int get startFloor =>
+      startFloorOptions.contains(_startFloor) ? _startFloor : 1;
+
+  /// Floors the player can start a dive from, based on [bestFloor].
+  List<int> get startFloorOptions => startFloorOptionsFor(bestFloor);
+
+  /// Picks the start floor. Returns false if [floor] is not unlocked.
+  bool setStartFloor(int floor) {
+    if (!startFloorOptions.contains(floor)) return false;
+    _startFloor = floor;
+    notifyListeners();
+    return true;
+  }
+
   /// Owned and fitted hardware parts.
   final Rig rig;
 
@@ -161,8 +179,8 @@ class GameState extends ChangeNotifier {
   /// Why [t] cannot be added to [f], or null if it can.
   String? addBlockError(SavedFile f, BlockType t) {
     if (freeCount(t) == 0) return '${t.label}の空きがありません（他のファイルで使用中）';
-    if (f.blockIds.length >= hardware.ssdSlots) {
-      return 'SSDがいっぱいです（${hardware.ssdSlots}個まで）';
+    if (f.blockIds.length >= hardware.ssdBlocks) {
+      return 'SSDがいっぱいです（ブロック容量 ${hardware.ssdBlocks}ブロックまで）';
     }
     if (costOf(f) + t.costGb > maxRamGb + 1e-9) {
       return 'RAMが足りません（${gb(costOf(f) + t.costGb)}/${gb(maxRamGb)}GB）';
@@ -214,7 +232,7 @@ class GameState extends ChangeNotifier {
   String? assignRam(int slot, SavedFile? f) {
     if (f != null) {
       final errors = toProgram(f)
-          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[slot]);
+          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[slot]);
       if (errors.isNotEmpty) return errors.join(' / ');
       for (var i = 0; i < ramAssignment.length; i++) {
         if (ramAssignment[i] == f) ramAssignment[i] = null;
@@ -234,7 +252,7 @@ class GameState extends ChangeNotifier {
       if (f == null) continue;
       final p = toProgram(f);
       if (p
-          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[i])
+          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[i])
           .isEmpty) {
         out.add(p);
       }
@@ -250,7 +268,7 @@ class GameState extends ChangeNotifier {
       final f = ramAssignment[i];
       if (f == null) continue;
       if (toProgram(f)
-          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[i])
+          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[i])
           .isEmpty) {
         ram.add(hardware.ramGb[i]);
       }
@@ -258,7 +276,7 @@ class GameState extends ChangeNotifier {
     return Hardware(
       cpuSpeed: hardware.cpuSpeed,
       ramGb: ram.isEmpty ? hardware.ramGb : ram,
-      ssdSlots: hardware.ssdSlots,
+      ssdBlocks: hardware.ssdBlocks,
     );
   }
 
@@ -269,6 +287,7 @@ class GameState extends ChangeNotifier {
     'version': saveVersion,
     'gold': gold,
     'bestFloor': bestFloor,
+    'startFloor': startFloor,
     'nextBlockId': _nextId,
     'blocks': [
       for (final b in inventory) {'id': b.id, 'type': b.type.name},
@@ -317,6 +336,9 @@ class GameState extends ChangeNotifier {
     rig.restore((json['rig'] as Map).cast<String, Object?>());
     gold = json['gold'] as int;
     bestFloor = json['bestFloor'] as int;
+    // Older saves have no start floor; locked values fall back to 1F.
+    _startFloor = (json['startFloor'] as int?) ?? 1;
+    if (!startFloorOptions.contains(_startFloor)) _startFloor = 1;
     inventory
       ..clear()
       ..addAll(blocks);

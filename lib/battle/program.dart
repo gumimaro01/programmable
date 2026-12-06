@@ -11,11 +11,11 @@ class ProgramFile {
 
   /// Returns human-readable problems, or an empty list if the file can run
   /// with the given SSD slot count and RAM capacity.
-  List<String> validate({required int ssdSlots, required double ramGb}) {
+  List<String> validate({required int ssdBlocks, required double ramGb}) {
     final errors = <String>[];
     if (blocks.isEmpty) errors.add('ブロックがありません');
-    if (blocks.length > ssdSlots) {
-      errors.add('SSD超過: ${blocks.length}/$ssdSlots個');
+    if (blocks.length > ssdBlocks) {
+      errors.add('SSD容量超過: ${blocks.length}/$ssdBlocksブロック');
     }
     if (totalCostGb > ramGb + 1e-9) {
       errors.add('RAM超過: ${_gb(totalCostGb)}/${_gb(ramGb)}GB');

@@ -16,6 +16,7 @@ class HomeScreen extends StatelessWidget {
     final game = GameScope.of(context);
     final hw = game.hardware;
     final runFiles = game.runFiles;
+    final startFloor = game.startFloor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -61,7 +62,7 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     _row('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
                     _row('RAM', hw.ramGb.map((g) => '${gb(g)}GB').join(' + ')),
-                    _row('SSD', '${hw.ssdSlots}個'),
+                    _row('SSD容量', '${hw.ssdBlocks}ブロック'),
                     _row('GPU', '未搭載'),
                   ],
                 ),
@@ -110,6 +111,8 @@ class HomeScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 11, color: Colors.red),
                   ),
                 ),
+              _StartFloorPicker(game: game),
+              const SizedBox(height: 8),
               FilledButton(
                 style: primaryButton(),
                 onPressed: runFiles.isEmpty
@@ -119,11 +122,12 @@ class HomeScreen extends StatelessWidget {
                           builder: (_) => BattleScreen(
                             hardware: game.runHardware,
                             files: runFiles,
+                            startFloor: startFloor,
                             onRunEnd: game.recordRun,
                           ),
                         ),
                       ),
-                child: const Text('ダイブ開始（1Fから）'),
+                child: Text('ダイブ開始（${startFloor}Fから）'),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
@@ -174,4 +178,45 @@ class HomeScreen extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Row of start floors: 1F, then every 10F the player has gone past.
+class _StartFloorPicker extends StatelessWidget {
+  const _StartFloorPicker({required this.game});
+
+  final GameState game;
+
+  @override
+  Widget build(BuildContext context) {
+    final options = game.startFloorOptions;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          options.length > 1
+              ? 'スタート階層'
+              : 'スタート階層（${startFloorStep}Fを越えると${startFloorStep}F単位で選べます）',
+          style: const TextStyle(fontSize: 11, color: muted),
+        ),
+        const SizedBox(height: 4),
+        SingleChildScrollView(
+          key: const Key('startFloorPicker'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final f in options)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text('${f}F'),
+                    selected: f == game.startFloor,
+                    onSelected: (_) => game.setStartFloor(f),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
