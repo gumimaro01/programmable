@@ -6,8 +6,7 @@ import 'ui/home_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final store = PrefsSaveStore();
-  final state = await loadGame(store);
+  final (state, store) = await openGame(PrefsSaveStore());
   GameAutosave(state, store);
   runApp(ProgrammableApp(state: state));
 }

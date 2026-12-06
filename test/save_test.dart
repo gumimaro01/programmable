@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -140,4 +141,45 @@ void main() {
     expect(state.bestFloor, 0);
     expect(state.gold, GameState().gold);
   });
+
+  test('startup still opens when device storage throws', () async {
+    final (state, store) = await openGame(_ThrowingStore());
+    expect(state.gold, GameState().gold);
+    expect(store, isA<MemorySaveStore>());
+  });
+
+  test('startup still opens when device storage never answers', () async {
+    final (state, store) = await openGame(
+      _HangingStore(),
+      timeout: const Duration(milliseconds: 10),
+    );
+    expect(state.gold, GameState().gold);
+    expect(store, isA<MemorySaveStore>());
+  });
+
+  test('startup keeps using device storage when it works', () async {
+    final saved = GameState(gold: 1234);
+    final device = MemorySaveStore(jsonEncode(saved.toJson()));
+    final (state, store) = await openGame(device);
+    expect(state.gold, 1234);
+    expect(store, same(device));
+  });
+}
+
+class _ThrowingStore implements SaveStore {
+  @override
+  Future<String?> read() async => throw StateError('SecurityError');
+  @override
+  Future<void> write(String data) async => throw StateError('SecurityError');
+  @override
+  Future<void> clear() async => throw StateError('SecurityError');
+}
+
+class _HangingStore implements SaveStore {
+  @override
+  Future<String?> read() => Completer<String?>().future;
+  @override
+  Future<void> write(String data) => Completer<void>().future;
+  @override
+  Future<void> clear() => Completer<void>().future;
 }
