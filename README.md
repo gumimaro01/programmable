@@ -40,3 +40,11 @@ flutter pub get
 flutter test
 flutter run
 ```
+
+## GitHub Pages で公開（iPhoneのSafariで確認用）
+
+`main` にプッシュ（PRをマージ）すると `.github/workflows/deploy-pages.yml` がテスト→Webビルド→Pagesへの公開を自動で行います。Actionsタブから手動実行もできます。
+
+最初に一度だけ、リポジトリの Settings → Pages → 「Build and deployment」の Source を **GitHub Actions** にしてください。公開URLは `https://gumimaro01.github.io/programmable/` です。
+
+※ 非公開リポジトリでPagesを使うには GitHub Pro 以上のプランが必要です。
