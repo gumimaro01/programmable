@@ -139,6 +139,52 @@ void main() {
       expect(g.toProgram(f).levels, [1, 0]);
     });
 
+    test('each fusion level is listed as its own card', () {
+      final g = gameWith([
+        BlockType.jab,
+        BlockType.jab,
+        BlockType.jab,
+        BlockType.heavyAttack,
+      ]);
+      g.fuseType(BlockType.jab); // jab +1, jab +0
+      final kinds = g.cardKinds;
+      expect(kinds.toSet(), {
+        (type: BlockType.jab, level: 1),
+        (type: BlockType.jab, level: 0),
+        (type: BlockType.heavyAttack, level: 0),
+      });
+      // Higher level first within a block.
+      expect(
+        kinds.indexOf((type: BlockType.jab, level: 1)),
+        lessThan(kinds.indexOf((type: BlockType.jab, level: 0))),
+      );
+      expect(g.ownedCountAt(BlockType.jab, 1), 1);
+      expect(g.ownedCountAt(BlockType.jab, 0), 1);
+      expect(g.ownedCountAt(BlockType.jab, 2), 0);
+    });
+
+    test('fusing a card raises that card, using up a lower spare', () {
+      final g = gameWith(List.filled(5, BlockType.jab));
+      g.fuseType(BlockType.jab);
+      g.fuseType(BlockType.jab); // +2, +0, +0
+      expect(g.fuseCard(BlockType.jab, 0), isNull); // +2, +1
+      expect(g.copiesOf(BlockType.jab).map((b) => b.level).toList(), [2, 1]);
+      expect(g.fuseCard(BlockType.jab, 1), isNotNull); // only a +2 spare
+      expect(g.fuseCard(BlockType.jab, 2), isNull); // +2 uses up the +1
+      expect(g.copiesOf(BlockType.jab).map((b) => b.level).toList(), [3]);
+      expect(g.fuseCard(BlockType.jab, 0), isNotNull);
+    });
+
+    test('a file can take a card at a chosen level', () {
+      final g = gameWith(List.filled(3, BlockType.jab));
+      g.fuseType(BlockType.jab); // +1, +0
+      final f = g.createFile();
+      expect(g.addBlock(f, BlockType.jab, level: 0), isNull);
+      expect(g.toProgram(f).levels, [0]);
+      expect(g.addBlock(f, BlockType.jab, level: 0), isNotNull);
+      expect(g.freeCountAt(BlockType.jab, 1), 1);
+    });
+
     test('levels are saved, and old saves load at +0', () {
       final g = gameWith([BlockType.jab, BlockType.jab]);
       g.fuseType(BlockType.jab);
