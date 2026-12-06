@@ -31,14 +31,29 @@ EnemyRank rankForFloor(int floor) {
   return EnemyRank.normal;
 }
 
-/// Enemy HP for a floor. PLACEHOLDER curve: 60 x 1.12^(floor-1),
-/// x3 for mid-bosses, x8 for big bosses.
+/// Enemy HP of a normal enemy on floor 1.
+const double enemyHpBase = 60;
+
+/// Enemy HP grows as `floor ^ enemyHpExponent`.
+///
+/// Tuned so the best gear in the shop (Lv3 board, CPU 1.5x, 4 x RAM 4GB,
+/// each running 増幅 → 重撃, 320 DMG/s) clears all 1000 floors, and a run
+/// started at 990F clears 1000F in about 60 seconds. If stronger parts are
+/// added to the shop, retune this with test/floor_curve_test.dart.
+const double enemyHpExponent = 0.4;
+
+/// Mid-boss and big-boss HP multipliers.
+const double midBossHpMultiplier = 3.0;
+const double bossHpMultiplier = 8.0;
+
+/// Enemy HP for a floor: 60 x floor^0.4, x3 for mid-bosses and x8 for big
+/// bosses. Examples: 1F 60, 100F boss 3,029, 995F 949, 1000F boss 7,607.
 int enemyHpForFloor(int floor) {
-  final base = 60 * math.pow(1.12, floor - 1);
+  final base = enemyHpBase * math.pow(floor, enemyHpExponent);
   final mult = switch (rankForFloor(floor)) {
     EnemyRank.normal => 1.0,
-    EnemyRank.midBoss => 3.0,
-    EnemyRank.boss => 8.0,
+    EnemyRank.midBoss => midBossHpMultiplier,
+    EnemyRank.boss => bossHpMultiplier,
   };
   return (base * mult).round();
 }
