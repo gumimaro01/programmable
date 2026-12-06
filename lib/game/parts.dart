@@ -68,6 +68,12 @@ const ssd4 = PartSpec(
   price: 1500,
 );
 
+/// Every catalog part, by id. Saved parts are matched against this so that
+/// rebalanced prices or values apply to parts the player already owns.
+final Map<String, PartSpec> partCatalog = {
+  for (final s in [cpu10, ram4, ssd4, ...shopParts]) s.id: s,
+};
+
 /// Parts sold in the shop, in display order.
 const shopParts = <PartSpec>[
   PartSpec(
@@ -251,6 +257,69 @@ class Rig {
     if (error != null) return error;
     _fitted.remove(p.id);
     return null;
+  }
+
+  // ---- save data ------------------------------------------------------------
+
+  Map<String, Object?> toJson() => {
+    'board': boardIndex,
+    'nextId': _nextId,
+    'owned': [
+      for (final p in owned)
+        {
+          'id': p.id,
+          'spec': p.spec.id,
+          'kind': p.spec.kind.name,
+          'value': p.spec.value,
+          'hardCost': p.spec.hardCost,
+          'price': p.spec.price,
+        },
+    ],
+    'fitted': [..._fitted],
+  };
+
+  /// Replaces this rig with saved [json]. Parts with an unknown kind are
+  /// dropped. If the result has no CPU, RAM or SSD fitted, the starter parts
+  /// are fitted so the game stays playable.
+  void restore(Map<String, Object?> json) {
+    owned.clear();
+    _fitted.clear();
+    for (final e in (json['owned'] as List? ?? const []).cast<Map>()) {
+      final spec = _specFromJson(e);
+      if (spec != null) owned.add(OwnedPart(e['id'] as int, spec));
+    }
+    final ids = {for (final p in owned) p.id};
+    for (final id in (json['fitted'] as List? ?? const []).cast<int>()) {
+      if (ids.contains(id) && !_fitted.contains(id)) _fitted.add(id);
+    }
+    boardIndex = ((json['board'] as int?) ?? 0).clamp(
+      0,
+      boardLevels.length - 1,
+    );
+    final maxId = owned.fold(0, (m, p) => p.id > m ? p.id : m);
+    final savedNext = (json['nextId'] as int?) ?? 0;
+    _nextId = savedNext > maxId ? savedNext : maxId + 1;
+    for (final (kind, starter) in [
+      (PartKind.cpu, cpu10),
+      (PartKind.ram, ram4),
+      (PartKind.ssd, ssd4),
+    ]) {
+      if (fitted(kind).isEmpty) _fitted.add(add(starter).id);
+    }
+  }
+
+  static PartSpec? _specFromJson(Map e) {
+    final known = partCatalog[e['spec']];
+    if (known != null) return known;
+    final kind = PartKind.values.asNameMap()[e['kind']];
+    if (kind == null) return null;
+    return PartSpec(
+      id: e['spec'] as String? ?? 'unknown',
+      kind: kind,
+      value: (e['value'] as num).toDouble(),
+      hardCost: e['hardCost'] as int,
+      price: e['price'] as int,
+    );
   }
 
   /// Index of [p] among the fitted RAM sticks, or -1.

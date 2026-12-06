@@ -41,7 +41,12 @@ const gachaRates = <Rarity, int>{
 /// Gold earned at the end of a run. PLACEHOLDER: 10G per floor reached.
 int goldForFloor(int floor) => floor * 10;
 
-/// Player progress shared by every tab. Kept in memory only for now.
+/// Version of the save format written by [GameState.toJson]. Bump it when
+/// the format changes and teach [GameState.restore] to read older versions.
+const int saveVersion = 1;
+
+/// Player progress shared by every tab. Saved on the device by
+/// `GameAutosave` (see save_store.dart).
 class GameState extends ChangeNotifier {
   GameState({
     this.gold = 3000,
@@ -256,6 +261,83 @@ class GameState extends ChangeNotifier {
       ssdSlots: hardware.ssdSlots,
     );
   }
+
+  // ---- save data ------------------------------------------------------------
+
+  /// Everything needed to rebuild this state, as JSON-safe values.
+  Map<String, Object?> toJson() => {
+    'version': saveVersion,
+    'gold': gold,
+    'bestFloor': bestFloor,
+    'nextBlockId': _nextId,
+    'blocks': [
+      for (final b in inventory) {'id': b.id, 'type': b.type.name},
+    ],
+    'files': [
+      for (final f in files)
+        {
+          'name': f.name,
+          'note': f.note,
+          'blocks': [...f.blockIds],
+        },
+    ],
+    'ram': [for (final f in ramAssignment) f == null ? null : files.indexOf(f)],
+    'rig': rig.toJson(),
+  };
+
+  /// Replaces this state with saved [json] and notifies listeners.
+  ///
+  /// Throws [FormatException] if [json] is from a newer, unknown version.
+  /// Unknown block types are dropped (and taken out of files), and RAM
+  /// slots are matched to the fitted RAM sticks.
+  void restore(Map<String, Object?> json) {
+    final version = json['version'];
+    if (version is! int || version < 1 || version > saveVersion) {
+      throw FormatException('Unsupported save version: $version');
+    }
+    final types = BlockType.values.asNameMap();
+    final blocks = <OwnedBlock>[
+      for (final e in (json['blocks'] as List).cast<Map>())
+        if (types[e['type']] case final t?) OwnedBlock(e['id'] as int, t),
+    ];
+    final ids = {for (final b in blocks) b.id};
+    final used = <int>{};
+    final loadedFiles = <SavedFile>[
+      for (final e in (json['files'] as List).cast<Map>())
+        SavedFile(
+          name: e['name'] as String,
+          note: e['note'] as String? ?? '',
+          blockIds: [
+            for (final id in (e['blocks'] as List).cast<int>())
+              if (ids.contains(id) && used.add(id)) id,
+          ],
+        ),
+    ];
+
+    rig.restore((json['rig'] as Map).cast<String, Object?>());
+    gold = json['gold'] as int;
+    bestFloor = json['bestFloor'] as int;
+    inventory
+      ..clear()
+      ..addAll(blocks);
+    files
+      ..clear()
+      ..addAll(loadedFiles);
+    final maxId = blocks.fold(0, (m, b) => math.max(m, b.id));
+    _nextId = math.max((json['nextBlockId'] as int?) ?? 0, maxId + 1);
+
+    final ram = (json['ram'] as List? ?? const []).cast<int?>();
+    ramAssignment = [
+      for (var i = 0; i < hardware.ramCount; i++)
+        i < ram.length && ram[i] != null && ram[i]! < files.length
+            ? files[ram[i]!]
+            : null,
+    ];
+    notifyListeners();
+  }
+
+  /// Starts over with a brand-new game (for testing).
+  void reset() => restore(GameState().toJson());
 
   /// Records a finished run and returns the gold earned.
   int recordRun(int floorReached) {
