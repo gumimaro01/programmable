@@ -8,8 +8,8 @@ import 'dart:math' as math;
 /// Base processing time of one block at CPU 1.0x and weight 1 (spec: 0.5s).
 const double baseBlockSeconds = 0.5;
 
-/// Time limit per floor in seconds (spec example: 30s per floor).
-/// The timer resets on every new floor (PLACEHOLDER interpretation).
+/// Time limit per floor in seconds (spec: 30s per floor, given as an
+/// example value). The timer resets on every new floor.
 const double floorTimeLimit = 30.0;
 
 /// Highest floor (spec: 1000).
