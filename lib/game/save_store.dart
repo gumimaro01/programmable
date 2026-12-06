@@ -61,10 +61,33 @@ Future<GameState> loadGame(SaveStore store) async {
     state.restore((jsonDecode(raw) as Map).cast<String, Object?>());
   } catch (e) {
     debugPrint('Could not load save data, starting a new game: $e');
-    if (store is PrefsSaveStore) await store.keepBroken(raw);
+    if (store is PrefsSaveStore) {
+      try {
+        await store.keepBroken(raw);
+      } catch (e) {
+        debugPrint('Could not keep the broken save: $e');
+      }
+    }
     return GameState();
   }
   return state;
+}
+
+/// Loads the game from [store] for app startup, and never fails.
+///
+/// If the device storage cannot be used (Safari throws when website data
+/// is blocked) or does not answer within [timeout], the game starts as a
+/// new game kept in memory, so the app still opens instead of a blank page.
+Future<(GameState, SaveStore)> openGame(
+  SaveStore store, {
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  try {
+    return (await loadGame(store).timeout(timeout), store);
+  } catch (e) {
+    debugPrint('Device storage is not available, not saving: $e');
+    return (GameState(), MemorySaveStore());
+  }
 }
 
 /// Writes [state] to [store] every time it changes.
