@@ -29,7 +29,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'コード', trailing: '所持 ${game.inventory.length}個'),
+        ScreenHeader(title: 'コード一覧', trailing: '所持 ${game.inventory.length}個'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: FilterChips<BlockFilter>(

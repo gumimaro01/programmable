@@ -340,7 +340,7 @@ class _OwnedChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        width: 150,
+        width: 170,
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: usable ? Colors.white : track,
@@ -352,16 +352,28 @@ class _OwnedChip extends StatelessWidget {
             Tag(blockTag(type)),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(
-                type.label,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: usable ? ink : muted,
-                ),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      type.label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: usable ? ink : muted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${gb(type.costGb)}GB',
+                    style: TextStyle(fontSize: 10, color: usable ? ink : muted),
+                  ),
+                ],
               ),
             ),
+            const SizedBox(width: 4),
             Text(
               usable ? '$free/$owned' : '使用中',
               style: const TextStyle(fontSize: 10, color: muted),
@@ -378,11 +390,20 @@ class _CodeView extends StatelessWidget {
   final SavedFile file;
   final GameState game;
 
+  static const _style = TextStyle(
+    color: Colors.white,
+    fontSize: 12,
+    fontFamily: 'monospace',
+    height: 1.5,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final lines = programSource(file.name, [
-      for (final id in file.blockIds) game.block(id).type,
-    ]);
+    final ids = file.blockIds;
+    final header = programHeader(file.name);
+    var lineNo = 0;
+    Widget plain(String text) =>
+        Text('${(++lineNo).toString().padLeft(2)}  $text', style: _style);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -392,18 +413,68 @@ class _CodeView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (var i = 0; i < lines.length; i++)
-            Text(
-              '${(i + 1).toString().padLeft(2)}  ${lines[i]}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontFamily: 'monospace',
-                height: 1.5,
-              ),
+          for (final l in header) plain(l),
+          if (ids.isEmpty) plain(emptyProgramLine),
+          for (var i = 0; i < ids.length; i++)
+            _CodeLine(
+              key: ValueKey('code-line-$i'),
+              text:
+                  '${(++lineNo).toString().padLeft(2)}  '
+                  '${programStatement(game.block(ids[i]).type)}',
+              style: _style,
+              onUp: i > 0 ? () => game.moveBlock(file, i, i - 1) : null,
+              onDown: i < ids.length - 1
+                  ? () => game.moveBlock(file, i, i + 1)
+                  : null,
+              onRemove: () => game.removeBlockAt(file, i),
             ),
+          for (final l in programFooter) plain(l),
         ],
       ),
+    );
+  }
+}
+
+/// One statement line in the code view, with move up / move down / delete.
+class _CodeLine extends StatelessWidget {
+  const _CodeLine({
+    super.key,
+    required this.text,
+    required this.style,
+    required this.onUp,
+    required this.onDown,
+    required this.onRemove,
+  });
+
+  final String text;
+  final TextStyle style;
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
+  final VoidCallback onRemove;
+
+  Widget _button(IconData icon, String tooltip, VoidCallback? onPressed) =>
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        tooltip: tooltip,
+        color: Colors.white,
+        disabledColor: Colors.white24,
+        icon: Icon(icon, size: 16),
+        onPressed: onPressed,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(text, style: style, overflow: TextOverflow.ellipsis),
+        ),
+        _button(Icons.arrow_upward, '行を上へ', onUp),
+        _button(Icons.arrow_downward, '行を下へ', onDown),
+        _button(Icons.delete_outline, '行を削除', onRemove),
+      ],
     );
   }
 }
