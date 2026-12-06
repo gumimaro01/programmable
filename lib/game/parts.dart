@@ -74,7 +74,7 @@ final Map<String, PartSpec> partCatalog = {
   for (final s in [cpu10, ram4, ssd4, ...shopParts]) s.id: s,
 };
 
-/// Parts sold in the shop, in display order.
+/// Parts sold in the shop, in display order. PLACEHOLDER numbers.
 const shopParts = <PartSpec>[
   PartSpec(
     id: 'cpu_1_2',
@@ -90,9 +90,67 @@ const shopParts = <PartSpec>[
     hardCost: 5,
     price: 4000,
   ),
+  PartSpec(
+    id: 'cpu_1_8',
+    kind: PartKind.cpu,
+    value: 1.8,
+    hardCost: 6,
+    price: 8000,
+  ),
+  PartSpec(
+    id: 'cpu_2_0',
+    kind: PartKind.cpu,
+    value: 2.0,
+    hardCost: 7,
+    price: 15000,
+  ),
+  PartSpec(
+    id: 'cpu_2_5',
+    kind: PartKind.cpu,
+    value: 2.5,
+    hardCost: 9,
+    price: 30000,
+  ),
+  PartSpec(
+    id: 'cpu_3_0',
+    kind: PartKind.cpu,
+    value: 3.0,
+    hardCost: 11,
+    price: 60000,
+  ),
   PartSpec(id: 'ram_2', kind: PartKind.ram, value: 2, hardCost: 2, price: 1500),
   ram4,
+  PartSpec(id: 'ram_6', kind: PartKind.ram, value: 6, hardCost: 4, price: 6000),
+  PartSpec(
+    id: 'ram_8',
+    kind: PartKind.ram,
+    value: 8,
+    hardCost: 5,
+    price: 10000,
+  ),
+  PartSpec(
+    id: 'ram_12',
+    kind: PartKind.ram,
+    value: 12,
+    hardCost: 7,
+    price: 20000,
+  ),
+  PartSpec(
+    id: 'ram_16',
+    kind: PartKind.ram,
+    value: 16,
+    hardCost: 9,
+    price: 40000,
+  ),
   PartSpec(id: 'ssd_6', kind: PartKind.ssd, value: 6, hardCost: 3, price: 2000),
+  PartSpec(id: 'ssd_8', kind: PartKind.ssd, value: 8, hardCost: 4, price: 5000),
+  PartSpec(
+    id: 'ssd_10',
+    kind: PartKind.ssd,
+    value: 10,
+    hardCost: 5,
+    price: 10000,
+  ),
 ];
 
 /// HARD (motherboard) levels: how many parts of each kind fit and the total
@@ -126,6 +184,8 @@ const boardLevels = <BoardLevel>[
   BoardLevel(level: 1, costLimit: 10, ramSlots: 2, ssdSlots: 1, price: 0),
   BoardLevel(level: 2, costLimit: 14, ramSlots: 3, ssdSlots: 2, price: 3000),
   BoardLevel(level: 3, costLimit: 20, ramSlots: 4, ssdSlots: 2, price: 8000),
+  BoardLevel(level: 4, costLimit: 28, ramSlots: 5, ssdSlots: 2, price: 20000),
+  BoardLevel(level: 5, costLimit: 38, ramSlots: 6, ssdSlots: 3, price: 50000),
 ];
 
 /// One owned copy of a part.
