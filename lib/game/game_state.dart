@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../battle/balance.dart';
 import '../battle/blocks.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
@@ -90,6 +91,23 @@ class GameState extends ChangeNotifier {
   final math.Random _random;
   int gold;
   int bestFloor;
+
+  int _startFloor = 1;
+
+  /// Floor the next dive starts from. Always one of [startFloorOptions].
+  int get startFloor =>
+      startFloorOptions.contains(_startFloor) ? _startFloor : 1;
+
+  /// Floors the player can start a dive from, based on [bestFloor].
+  List<int> get startFloorOptions => startFloorOptionsFor(bestFloor);
+
+  /// Picks the start floor. Returns false if [floor] is not unlocked.
+  bool setStartFloor(int floor) {
+    if (!startFloorOptions.contains(floor)) return false;
+    _startFloor = floor;
+    notifyListeners();
+    return true;
+  }
 
   /// Owned and fitted hardware parts.
   final Rig rig;
@@ -269,6 +287,7 @@ class GameState extends ChangeNotifier {
     'version': saveVersion,
     'gold': gold,
     'bestFloor': bestFloor,
+    'startFloor': startFloor,
     'nextBlockId': _nextId,
     'blocks': [
       for (final b in inventory) {'id': b.id, 'type': b.type.name},
@@ -317,6 +336,9 @@ class GameState extends ChangeNotifier {
     rig.restore((json['rig'] as Map).cast<String, Object?>());
     gold = json['gold'] as int;
     bestFloor = json['bestFloor'] as int;
+    // Older saves have no start floor; locked values fall back to 1F.
+    _startFloor = (json['startFloor'] as int?) ?? 1;
+    if (!startFloorOptions.contains(_startFloor)) _startFloor = 1;
     inventory
       ..clear()
       ..addAll(blocks);
