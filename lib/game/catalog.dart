@@ -12,6 +12,10 @@ String blockTag(BlockType t) => switch (t.category) {
 /// Rarity of each block. PLACEHOLDER: the spec does not assign rarities yet.
 Rarity rarityOf(BlockType t) => t.rarity;
 
+/// Block name with its fusion level, e.g. "重撃 +3" (no suffix at +0).
+String blockName(BlockType t, int level) =>
+    level > 0 ? '${t.label} +$level' : t.label;
+
 /// One-line effect text for the code list detail panel.
 String blockDescription(BlockType t) => t.desc;
 

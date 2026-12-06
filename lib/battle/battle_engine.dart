@@ -23,9 +23,13 @@ class ActionRun {
     required this.powerFactor,
     required this.hits,
     required this.basePower,
+    this.level = 0,
   });
 
   final BlockType block;
+
+  /// Fusion level of the block that ran.
+  final int level;
   final bool viaLoop;
 
   /// 1 + the summed power bonuses of the MOD blocks before it.
@@ -40,10 +44,14 @@ class ActionRun {
 /// A MOD block that adds time to the floor timer (タイムエクステンド). The
 /// engine applies it, because the timer belongs to the floor.
 class TimeBonus {
-  const TimeBonus(this.block, this.seconds, {required this.viaLoop});
+  TimeBonus(this.block, this.seconds, {required this.viaLoop, double? cap})
+    : cap = cap ?? block.cap;
   final BlockType block;
   final double seconds;
   final bool viaLoop;
+
+  /// Most seconds this block can add per floor (raised by fusion).
+  final double cap;
 }
 
 /// Runs one program file on one RAM stick.
@@ -105,14 +113,33 @@ class ProgramRunner {
   /// [BlockType.ticks] places before it (ループ: 1, バックトラック: 2),
   /// wrapping around the file. Returns null if that is also a loop.
   BlockType? loopTarget(int i) {
-    final n = file.blocks.length;
-    final back = math.max(1, file.blocks[i].ticks);
-    final target = file.blocks[((i - back) % n + n) % n];
-    return target.isLoop ? null : target;
+    final t = loopTargetIndex(i);
+    return t == null ? null : file.blocks[t];
   }
 
+  /// Position of the block a loop-type block at [i] re-runs, or null.
+  int? loopTargetIndex(int i) {
+    final n = file.blocks.length;
+    final back = math.max(1, file.blocks[i].ticks);
+    final t = ((i - back) % n + n) % n;
+    return file.blocks[t].isLoop ? null : t;
+  }
+
+  /// Position of the block whose effect the current slot actually uses.
+  int? get _effectiveIndex => current.isLoop ? loopTargetIndex(index) : index;
+
   /// The block whose effect the current slot actually uses.
-  BlockType? get _effective => current.isLoop ? loopTarget(index) : current;
+  BlockType? get _effective {
+    final i = _effectiveIndex;
+    return i == null ? null : file.blocks[i];
+  }
+
+  /// Fusion level of the block whose effect the current slot uses. A loop
+  /// re-runs its target at the target's level.
+  int get _effectiveLevel {
+    final i = _effectiveIndex;
+    return i == null ? 0 : file.levelAt(i);
+  }
 
   /// Processing time of one block at [cpuSpeed] with a summed speed bonus
   /// (+0.3 = 30% faster, -0.2 = 20% slower).
@@ -161,16 +188,23 @@ class ProgramRunner {
     final viaLoop = current.isLoop;
     final prefix = viaLoop ? '${current.label}→' : '';
     if (eff == null) return BattleEvent('${current.label}（対象なし）');
+    final lv = _effectiveLevel;
     if (eff.isAction) {
+      final power = eff.powerAt(lv);
       final base = switch (eff.effect) {
-        BlockEffect.combo => eff.power * (1 + comboStreak),
-        BlockEffect.finale => eff.power * file.blocks.length,
+        BlockEffect.combo => power * (1 + comboStreak),
+        BlockEffect.finale => power * file.blocks.length,
         BlockEffect.stack =>
-          eff.power +
-              math.min(eff.cap, eff.perUnit * (_stackRuns[index] ?? 0)).round(),
+          power +
+              math
+                  .min(
+                    eff.capAt(lv),
+                    eff.perUnitAt(lv) * (_stackRuns[index] ?? 0),
+                  )
+                  .round(),
         BlockEffect.solo when file.blocks.length <= eff.threshold =>
-          (eff.power * eff.mul).round(),
-        _ => eff.power,
+          (power * eff.mul).round(),
+        _ => power,
       };
       if (eff.effect == BlockEffect.stack) {
         _stackRuns[index] = (_stackRuns[index] ?? 0) + 1;
@@ -182,22 +216,33 @@ class ProgramRunner {
         powerFactor: math.max(minPowerFactor, 1 + _currentPower),
         hits: eff.hits + _currentHits,
         basePower: base,
+        level: lv,
       );
     }
     if (eff.effect == BlockEffect.warmUp) {
       // A weaker warm-up never lowers what a stronger one already reached.
-      warmUp = math.max(warmUp, math.min(eff.cap, warmUp + eff.perUnit));
+      warmUp = math.max(
+        warmUp,
+        math.min(eff.capAt(lv), warmUp + eff.perUnitAt(lv)),
+      );
       return BattleEvent('$prefix${eff.label}：処理速度+${_pct(warmUp)}（この階層）');
     }
     if (eff.effect == BlockEffect.timeExtend) {
-      return TimeBonus(eff, eff.perUnit, viaLoop: viaLoop);
+      return TimeBonus(
+        eff,
+        eff.perUnitAt(lv),
+        viaLoop: viaLoop,
+        cap: eff.capAt(lv),
+      );
     }
-    _pendingPower += eff.powerBonus;
-    _pendingSpeed += eff.speedBonus;
+    final powerBonus = eff.powerBonusAt(lv);
+    final speedBonus = eff.speedBonusAt(lv);
+    _pendingPower += powerBonus;
+    _pendingSpeed += speedBonus;
     _pendingHits += eff.extraHits;
     final parts = [
-      if (eff.powerBonus != 0) '威力${_signed(eff.powerBonus)}',
-      if (eff.speedBonus != 0) '処理速度${_signed(eff.speedBonus)}',
+      if (powerBonus != 0) '威力${_signed(powerBonus)}',
+      if (speedBonus != 0) '処理速度${_signed(speedBonus)}',
       if (eff.extraHits != 0) 'ヒット+${eff.extraHits}',
     ];
     return BattleEvent('$prefix${eff.label}：次の攻撃 ${parts.join('、')}');
@@ -361,7 +406,7 @@ class BattleEngine {
     if (boosted) power *= b.mul;
     switch (b.effect) {
       case BlockEffect.overflow:
-        power += b.perUnit * timeLeft.floor();
+        power += b.perUnitAt(run.level) * timeLeft.floor();
       case BlockEffect.floorScale:
         power += (floor / b.perUnit).floor();
       case BlockEffect.parallel:
@@ -404,7 +449,7 @@ class BattleEngine {
 
   void _extendTime(TimeBonus t, List<BattleEvent> events) {
     final prefix = t.viaLoop ? 'ループ→' : '';
-    final add = math.max(0.0, math.min(t.seconds, t.block.cap - _extraTime));
+    final add = math.max(0.0, math.min(t.seconds, t.cap - _extraTime));
     _extraTime += add;
     timeLeft += add;
     events.add(

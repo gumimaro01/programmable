@@ -5,6 +5,7 @@ import '../battle/balance.dart';
 import '../battle/battle_engine.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
+import '../game/catalog.dart';
 import 'enemy_painter.dart';
 import 'result_screen.dart';
 import 'widgets.dart';
@@ -264,7 +265,7 @@ class _RunnerPanel extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    runner.file.blocks[i].label,
+                    blockName(runner.file.blocks[i], runner.file.levelAt(i)),
                     style: TextStyle(
                       fontSize: 14,
                       color: i == runner.index ? ink : muted,

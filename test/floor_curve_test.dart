@@ -1,6 +1,8 @@
-// Checks the enemy HP curve against three targets:
-// - the best gear in the shop clears all 1000 floors,
-// - from 990F, that gear clears 1000F in about one minute, and
+// Checks the enemy HP curve against these targets:
+// - the best gear in the shop, running SSR-or-lower blocks fused to +10,
+//   clears all 1000 floors,
+// - from 990F, that build clears 1000F in about one minute,
+// - the same build without fusion does not reach 1000F, and
 // - the starting gear stops at the 100F boss.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/balance.dart';
@@ -37,31 +39,37 @@ Hardware bestHardware() {
   return rig.hardware;
 }
 
-/// Strongest files found for each RAM size by tool/balance_search.dart.
-const bigFile = ProgramFile('big.prg', [
-  BlockType.compile,
-  BlockType.multiplex,
-  BlockType.limitBreak,
-  BlockType.backtrack,
-  BlockType.overdrive,
-  BlockType.compress,
-  BlockType.minify,
-  BlockType.grandFinale,
-]);
-const midFile = ProgramFile('mid.prg', [
+/// Strongest files of SSR-or-lower blocks for each RAM size, found by
+/// `tool/balance_search.dart files <gb> 9 --max=ssr --level=10`.
+const bigBlocks = [
+  BlockType.chain,
   BlockType.heavyCharge,
   BlockType.pipeline,
-  BlockType.deepDive,
-]);
-const smallFile = ProgramFile('small.prg', [BlockType.gigaBreak]);
+  BlockType.compile,
+  BlockType.heavyCharge,
+  BlockType.heavyCharge,
+  BlockType.pipeline,
+  BlockType.megaton,
+];
+const midBlocks = [
+  BlockType.heavyCharge,
+  BlockType.pipeline,
+  BlockType.pipeline,
+  BlockType.overflow,
+];
+const smallBlocks = [BlockType.boost, BlockType.overflow];
 
-List<ProgramFile> bestFiles(Hardware h) => [
+ProgramFile leveled(String name, List<BlockType> blocks, int level) =>
+    ProgramFile(name, blocks, levels: List.filled(blocks.length, level));
+
+/// The SSR build with every block at fusion [level].
+List<ProgramFile> bestFiles(Hardware h, {int level = maxBlockLevel}) => [
   for (final gb in h.ramGb)
     gb >= 24
-        ? bigFile
+        ? leveled('big.prg', bigBlocks, level)
         : gb >= 10
-        ? midFile
-        : smallFile,
+        ? leveled('mid.prg', midBlocks, level)
+        : leveled('small.prg', smallBlocks, level),
 ];
 
 /// Runs until the battle ends. Returns the total time when each floor was
@@ -81,10 +89,10 @@ void main() {
   test('HP curve values', () {
     expect(enemyHpForFloor(1), 60);
     expect(enemyHpForFloor(10), 247);
-    expect(enemyHpForFloor(90), 1904);
-    expect(enemyHpForFloor(100), 5827);
-    expect(enemyHpForFloor(995), 17741);
-    expect(enemyHpForFloor(1000), 142942);
+    expect(enemyHpForFloor(90), 1928);
+    expect(enemyHpForFloor(100), 5919);
+    expect(enemyHpForFloor(995), 45844);
+    expect(enemyHpForFloor(1000), 371649);
   });
 
   test('best gear is the expected loadout', () {
@@ -94,7 +102,17 @@ void main() {
     expect(h.ssdBlocks, 9);
   });
 
-  test('best gear clears all 1000 floors; 990F to 1000F takes about 60s', () {
+  test('the build uses only SSR-or-lower blocks', () {
+    for (final b in [...bigBlocks, ...midBlocks, ...smallBlocks]) {
+      expect(
+        b.rarity.index,
+        lessThanOrEqualTo(Rarity.ssr.index),
+        reason: b.label,
+      );
+    }
+  });
+
+  test('SSR +10 clears all 1000 floors; 990F to 1000F takes about 60s', () {
     final h = bestHardware();
     final e = BattleEngine(hardware: h, files: bestFiles(h));
     final entered = runAll(e);
@@ -117,6 +135,14 @@ void main() {
     expect(from990, inInclusiveRange(55, 65));
     // The final boss is the hardest floor but still fits in the limit.
     expect(lastFloor, inInclusiveRange(20, 28));
+  });
+
+  test('the same SSR build without fusion does not reach 1000F', () {
+    final h = bestHardware();
+    final e = BattleEngine(hardware: h, files: bestFiles(h, level: 0));
+    runAll(e);
+    expect(e.state, BattleState.timeOver);
+    expect(e.floor, lessThan(maxFloor));
   });
 
   test('starting gear stops at the 100F boss', () {

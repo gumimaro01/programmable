@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../battle/hardware.dart';
 import '../battle/presets.dart';
 import '../battle/program.dart';
+import '../game/catalog.dart';
 import 'battle_screen.dart';
 import 'widgets.dart';
 
@@ -168,7 +169,10 @@ class _FileTile extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              file.blocks.map((b) => b.label).join(' → '),
+              [
+                for (var i = 0; i < file.blocks.length; i++)
+                  blockName(file.blocks[i], file.levelAt(i)),
+              ].join(' → '),
               style: const TextStyle(fontSize: 12),
             ),
             if (errors.isNotEmpty)

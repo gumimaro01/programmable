@@ -98,7 +98,8 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       Expanded(
                         child: Meter(
                           label: 'SSD（ブロック容量）',
-                          valueText: '${file.blockIds.length} / ${hw.ssdBlocks}',
+                          valueText:
+                              '${file.blockIds.length} / ${hw.ssdBlocks}',
                           value: file.blockIds.length / hw.ssdBlocks,
                         ),
                       ),
@@ -214,6 +215,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
           child: _BlockRow(
             index: i,
             type: game.block(file.blockIds[i]).type,
+            level: game.block(file.blockIds[i]).level,
             onUp: i > 0 ? () => game.moveBlock(file, i, i - 1) : null,
             onDown: i < file.blockIds.length - 1
                 ? () => game.moveBlock(file, i, i + 1)
@@ -243,6 +245,7 @@ class _BlockRow extends StatelessWidget {
   const _BlockRow({
     required this.index,
     required this.type,
+    this.level = 0,
     required this.onUp,
     required this.onDown,
     required this.onRemove,
@@ -250,6 +253,7 @@ class _BlockRow extends StatelessWidget {
 
   final int index;
   final BlockType type;
+  final int level;
   final VoidCallback? onUp;
   final VoidCallback? onDown;
   final VoidCallback onRemove;
@@ -281,7 +285,7 @@ class _BlockRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    type.label,
+                    blockName(type, level),
                     style: TextStyle(
                       color: fg,
                       fontWeight: FontWeight.bold,
