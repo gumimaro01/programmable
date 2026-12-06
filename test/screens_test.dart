@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/game/game_state.dart';
+import 'package:programmable/game/parts.dart';
 import 'package:programmable/main.dart';
+import 'package:programmable/ui/customize_screen.dart';
 
 Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(
@@ -21,7 +23,7 @@ void main() {
     await openTab(tester, 'コード');
     expect(find.textContaining('所持'), findsWidgets);
     await openTab(tester, 'カスタマイズ');
-    expect(find.text('パーツショップへ'), findsOneWidget);
+    expect(find.text('HARD Lv1'), findsOneWidget);
     await openTab(tester, 'ガチャ');
     expect(find.text('排出率'), findsOneWidget);
     await openTab(tester, 'ホーム');
@@ -59,18 +61,45 @@ void main() {
     expect(state.gold, 0);
   });
 
-  testWidgets('parts shop buys an upgrade', (tester) async {
+  testWidgets('buy a CPU in the shop and swap it in on customize', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     final state = GameState(gold: 5000);
     await tester.pumpWidget(ProgrammableApp(state: state));
     await openTab(tester, 'カスタマイズ');
+    await tester.scrollUntilVisible(
+      find.text('パーツショップへ'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(CustomizeScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.text('パーツショップへ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('G 2,000'));
+    await tester.tap(find.text('G 1,500').first); // CPU 1.2x
     await tester.pumpAndSettle();
-    expect(state.hardware.ssdSlots, 6);
-    expect(find.text('購入済み'), findsOneWidget);
+    expect(state.rig.spare(PartKind.cpu).length, 1);
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('CPU 1.0x'),
+      -200,
+      scrollable: find.descendant(
+        of: find.byType(CustomizeScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('CPU 1.0x'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('交換'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CPU 1.2x').last);
+    await tester.pumpAndSettle();
+    expect(state.hardware.cpuSpeed, 1.2);
+    expect(find.text('1.2x'), findsOneWidget);
   });
 }

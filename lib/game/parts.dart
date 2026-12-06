@@ -1,0 +1,259 @@
+import '../battle/hardware.dart';
+
+/// Hardware part kinds that fit into the HARD (motherboard).
+enum PartKind {
+  cpu('CPU'),
+  ram('RAM'),
+  ssd('SSD');
+
+  const PartKind(this.label);
+  final String label;
+}
+
+/// A part model sold in the shop. [value] is the CPU speed, RAM GB or the
+/// SSD block count depending on [kind].
+///
+/// Prices, hard costs and values are PLACEHOLDERS except the initial three
+/// parts (spec: CPU 1.0x cost 3, RAM 4GB cost 3, SSD 4 blocks cost 2).
+class PartSpec {
+  const PartSpec({
+    required this.id,
+    required this.kind,
+    required this.value,
+    required this.hardCost,
+    required this.price,
+  });
+
+  final String id;
+  final PartKind kind;
+  final double value;
+  final int hardCost;
+  final int price;
+
+  String get label => switch (kind) {
+    PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
+    PartKind.ram => 'RAM ${_n(value)}GB',
+    PartKind.ssd => 'SSD ${_n(value)}個',
+  };
+
+  String get detail => switch (kind) {
+    PartKind.cpu => '処理速度 ${value.toStringAsFixed(1)}x',
+    PartKind.ram => '1ファイルを実行。ブロックのコスト合計${_n(value)}GBまで',
+    PartKind.ssd => '1ファイルに置けるブロック +${_n(value)}個',
+  };
+}
+
+String _n(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+const cpu10 = PartSpec(
+  id: 'cpu_1_0',
+  kind: PartKind.cpu,
+  value: 1.0,
+  hardCost: 3,
+  price: 0,
+);
+const ram4 = PartSpec(
+  id: 'ram_4',
+  kind: PartKind.ram,
+  value: 4,
+  hardCost: 3,
+  price: 3000,
+);
+const ssd4 = PartSpec(
+  id: 'ssd_4',
+  kind: PartKind.ssd,
+  value: 4,
+  hardCost: 2,
+  price: 1500,
+);
+
+/// Parts sold in the shop, in display order.
+const shopParts = <PartSpec>[
+  PartSpec(
+    id: 'cpu_1_2',
+    kind: PartKind.cpu,
+    value: 1.2,
+    hardCost: 4,
+    price: 1500,
+  ),
+  PartSpec(
+    id: 'cpu_1_5',
+    kind: PartKind.cpu,
+    value: 1.5,
+    hardCost: 5,
+    price: 4000,
+  ),
+  PartSpec(id: 'ram_2', kind: PartKind.ram, value: 2, hardCost: 2, price: 1500),
+  ram4,
+  PartSpec(id: 'ssd_6', kind: PartKind.ssd, value: 6, hardCost: 3, price: 2000),
+];
+
+/// HARD (motherboard) levels: how many parts of each kind fit and the total
+/// hard cost limit. Lv1 cost limit 10 is from the spec; the rest are
+/// PLACEHOLDERS.
+class BoardLevel {
+  const BoardLevel({
+    required this.level,
+    required this.costLimit,
+    required this.ramSlots,
+    required this.ssdSlots,
+    required this.price,
+  });
+
+  final int level;
+  final int costLimit;
+  final int ramSlots;
+  final int ssdSlots;
+
+  /// Price to upgrade to this level.
+  final int price;
+
+  int slotsFor(PartKind k) => switch (k) {
+    PartKind.cpu => 1,
+    PartKind.ram => ramSlots,
+    PartKind.ssd => ssdSlots,
+  };
+}
+
+const boardLevels = <BoardLevel>[
+  BoardLevel(level: 1, costLimit: 10, ramSlots: 2, ssdSlots: 1, price: 0),
+  BoardLevel(level: 2, costLimit: 14, ramSlots: 3, ssdSlots: 2, price: 3000),
+  BoardLevel(level: 3, costLimit: 20, ramSlots: 4, ssdSlots: 2, price: 8000),
+];
+
+/// One owned copy of a part.
+class OwnedPart {
+  const OwnedPart(this.id, this.spec);
+  final int id;
+  final PartSpec spec;
+}
+
+/// Owned parts and what is fitted to the HARD. Pure logic, no UI.
+class Rig {
+  Rig({
+    List<PartSpec> fitted = const [cpu10, ram4, ssd4],
+    this.boardIndex = 0,
+  }) {
+    for (final s in fitted) {
+      _fitted.add(add(s).id);
+    }
+  }
+
+  /// Builds a rig that matches an existing [Hardware] (used by tests and the
+  /// debug screen). Hard costs come from the closest catalog part.
+  factory Rig.fromHardware(Hardware h) => Rig(
+    fitted: [
+      PartSpec(
+        id: 'cpu_custom',
+        kind: PartKind.cpu,
+        value: h.cpuSpeed,
+        hardCost: cpu10.hardCost,
+        price: 0,
+      ),
+      for (final g in h.ramGb)
+        PartSpec(
+          id: 'ram_custom',
+          kind: PartKind.ram,
+          value: g,
+          hardCost: ram4.hardCost,
+          price: 0,
+        ),
+      PartSpec(
+        id: 'ssd_custom',
+        kind: PartKind.ssd,
+        value: h.ssdSlots.toDouble(),
+        hardCost: ssd4.hardCost,
+        price: 0,
+      ),
+    ],
+    boardIndex: h.ramGb.length > boardLevels.first.ramSlots ? 1 : 0,
+  );
+
+  int boardIndex;
+  final List<OwnedPart> owned = [];
+  final List<int> _fitted = [];
+  int _nextId = 1;
+
+  BoardLevel get board => boardLevels[boardIndex];
+  BoardLevel? get nextBoard =>
+      boardIndex + 1 < boardLevels.length ? boardLevels[boardIndex + 1] : null;
+
+  OwnedPart add(PartSpec s) {
+    final p = OwnedPart(_nextId++, s);
+    owned.add(p);
+    return p;
+  }
+
+  OwnedPart part(int id) => owned.firstWhere((p) => p.id == id);
+
+  bool isFitted(OwnedPart p) => _fitted.contains(p.id);
+
+  /// Fitted parts of [kind], in the order they were fitted.
+  List<OwnedPart> fitted(PartKind kind) => [
+    for (final id in _fitted)
+      if (part(id).spec.kind == kind) part(id),
+  ];
+
+  List<OwnedPart> spare(PartKind kind) => [
+    for (final p in owned)
+      if (p.spec.kind == kind && !isFitted(p)) p,
+  ];
+
+  int get hardCost =>
+      _fitted.fold(0, (sum, id) => sum + part(id).spec.hardCost);
+
+  Hardware get hardware => Hardware(
+    cpuSpeed: fitted(PartKind.cpu).first.spec.value,
+    ramGb: [for (final p in fitted(PartKind.ram)) p.spec.value],
+    ssdSlots: fitted(PartKind.ssd)
+        .fold(0, (sum, p) => sum + p.spec.value.round()),
+  );
+
+  /// Why [p] cannot be fitted (replacing [replacing] if given), or null.
+  String? fitError(OwnedPart p, {OwnedPart? replacing}) {
+    if (isFitted(p)) return '装着済み';
+    final kind = p.spec.kind;
+    if (replacing == null && fitted(kind).length >= board.slotsFor(kind)) {
+      return '${kind.label}スロットが空いていません';
+    }
+    final cost = hardCost + p.spec.hardCost - (replacing?.spec.hardCost ?? 0);
+    if (cost > board.costLimit) {
+      return 'コスト上限を超えます（$cost/${board.costLimit}）';
+    }
+    return null;
+  }
+
+  /// Fits [p], swapping out [replacing] if given. Returns an error or null.
+  String? fit(OwnedPart p, {OwnedPart? replacing}) {
+    final error = fitError(p, replacing: replacing);
+    if (error != null) return error;
+    if (replacing != null) {
+      final i = _fitted.indexOf(replacing.id);
+      _fitted[i] = p.id;
+    } else {
+      _fitted.add(p.id);
+    }
+    return null;
+  }
+
+  /// Why [p] cannot be removed, or null. Each kind needs at least one part.
+  String? removeError(OwnedPart p) {
+    if (!isFitted(p)) return '装着されていません';
+    if (fitted(p.spec.kind).length <= 1) {
+      return '${p.spec.kind.label}は最低1つ必要です（交換はできます）';
+    }
+    return null;
+  }
+
+  String? remove(OwnedPart p) {
+    final error = removeError(p);
+    if (error != null) return error;
+    _fitted.remove(p.id);
+    return null;
+  }
+
+  /// Index of [p] among the fitted RAM sticks, or -1.
+  int ramIndexOf(OwnedPart p) =>
+      fitted(PartKind.ram).indexWhere((r) => r.id == p.id);
+}

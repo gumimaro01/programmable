@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../game/game_state.dart';
-import '../game/shop.dart';
+import '../game/parts.dart';
 import 'widgets.dart';
 
-/// Hardware parts shop (ハードウェアショップ).
+/// Hardware parts shop (ハードウェアショップ). Bought parts go to the spare
+/// parts; fit them on the カスタマイズ screen.
 class PartsShopScreen extends StatelessWidget {
   const PartsShopScreen({super.key});
+
+  void _toast(BuildContext context, String? error, String ok) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(error ?? ok)));
+  }
 
   @override
   Widget build(BuildContext context) {
     final game = GameScope.of(context);
+    final next = game.rig.nextBoard;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -25,20 +33,46 @@ class PartsShopScreen extends StatelessWidget {
               title: 'パーツショップ',
               trailing: goldText(game.gold),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Meter(
-                label: '構成コスト',
-                valueText: '${game.hardCost} / ${game.hardCostLimit}',
-                value: game.hardCost / game.hardCostLimit,
-              ),
-            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  for (final item in shopItems) ...[
-                    _ItemRow(item: item, game: game),
+                  const Text(
+                    '買ったパーツはカスタマイズ画面で装着します',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                  const SizedBox(height: 8),
+                  _ShopRow(
+                    title: next == null
+                        ? 'HARD Lv${game.rig.board.level}（最大）'
+                        : 'HARD Lv${next.level}',
+                    detail: next == null
+                        ? 'これ以上アップグレードできません'
+                        : 'コスト上限 ${next.costLimit} ・ RAM ${next.ramSlots}枚 ・ SSD ${next.ssdSlots}個まで',
+                    note: 'すぐに反映',
+                    price: next?.price,
+                    enabled: game.upgradeBoardError() == null,
+                    onBuy: () => _toast(
+                      context,
+                      game.upgradeBoard(),
+                      'HARDをアップグレードしました',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final spec in shopParts) ...[
+                    _ShopRow(
+                      title: spec.label,
+                      detail: spec.detail,
+                      note:
+                          'コスト ${spec.hardCost} ・ 所持 ${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
+                      price: spec.price,
+                      enabled: game.buyPartError(spec) == null,
+                      onBuy: () => _toast(
+                        context,
+                        game.buyPart(spec),
+                        '${spec.label}を購入しました',
+                      ),
+                    ),
                     const SizedBox(height: 8),
                   ],
                 ],
@@ -51,18 +85,25 @@ class PartsShopScreen extends StatelessWidget {
   }
 }
 
-class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item, required this.game});
-  final ShopItem item;
-  final GameState game;
+class _ShopRow extends StatelessWidget {
+  const _ShopRow({
+    required this.title,
+    required this.detail,
+    required this.note,
+    required this.price,
+    required this.enabled,
+    required this.onBuy,
+  });
+
+  final String title;
+  final String detail;
+  final String note;
+  final int? price;
+  final bool enabled;
+  final VoidCallback onBuy;
 
   @override
   Widget build(BuildContext context) {
-    final error = game.buyError(item);
-    final bought = game.purchased.contains(item.id);
-    final cost = item.hardCostLimitDelta != 0
-        ? '上限 +${item.hardCostLimitDelta}'
-        : 'コスト +${item.hardCostDelta}';
     return Panel(
       child: Row(
         children: [
@@ -71,26 +112,25 @@ class _ItemRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.label,
+                  title,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                Text(item.detail, style: const TextStyle(fontSize: 12)),
-                Text(
-                  '$cost${error != null && !bought ? ' ・ $error' : ''}',
-                  style: const TextStyle(fontSize: 11, color: muted),
-                ),
+                Text(detail, style: const TextStyle(fontSize: 12)),
+                Text(note, style: const TextStyle(fontSize: 11, color: muted)),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ink,
-              foregroundColor: Colors.white,
+          if (price != null) ...[
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: ink,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: enabled ? onBuy : null,
+              child: Text(goldText(price!)),
             ),
-            onPressed: error == null ? () => game.buy(item) : null,
-            child: Text(bought ? '購入済み' : goldText(item.price)),
-          ),
+          ],
         ],
       ),
     );

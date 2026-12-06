@@ -6,7 +6,7 @@ import '../battle/blocks.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
 import 'catalog.dart';
-import 'shop.dart';
+import 'parts.dart';
 
 /// One owned copy of a code block. Each copy can sit in at most one file.
 class OwnedBlock {
@@ -41,22 +41,17 @@ const gachaRates = <Rarity, int>{
 /// Gold earned at the end of a run. PLACEHOLDER: 10G per floor reached.
 int goldForFloor(int floor) => floor * 10;
 
-/// Total hard cost of the initial build (spec: CPU 3 + RAM 3 + SSD 2 = 8).
-const int initialHardCost = 8;
-
-/// Initial hard cost limit (spec: 10).
-const int initialHardCostLimit = 10;
-
 /// Player progress shared by every tab. Kept in memory only for now.
 class GameState extends ChangeNotifier {
   GameState({
     this.gold = 3000,
     this.bestFloor = 0,
-    this.hardware = Hardware.initial,
+    Hardware? hardware,
     List<BlockType>? inventory,
     List<SavedFile>? files,
     math.Random? random,
-  }) : _random = random ?? math.Random() {
+  }) : _random = random ?? math.Random(),
+       rig = hardware == null ? Rig() : Rig.fromHardware(hardware) {
     for (final t in inventory ?? _starterInventory) {
       _addOwned(t);
     }
@@ -72,7 +67,7 @@ class GameState extends ChangeNotifier {
         addBlock(main, t);
       }
     }
-    ramAssignment = List.filled(hardware.ramCount, null, growable: true);
+    ramAssignment = List.filled(this.hardware.ramCount, null, growable: true);
     if (this.files.isNotEmpty) ramAssignment[0] = this.files.first;
   }
 
@@ -90,10 +85,14 @@ class GameState extends ChangeNotifier {
   final math.Random _random;
   int gold;
   int bestFloor;
-  Hardware hardware;
-  int hardCost = initialHardCost;
-  int hardCostLimit = initialHardCostLimit;
-  final Set<String> purchased = {};
+
+  /// Owned and fitted hardware parts.
+  final Rig rig;
+
+  /// Hardware built from the fitted parts.
+  Hardware get hardware => rig.hardware;
+  int get hardCost => rig.hardCost;
+  int get hardCostLimit => rig.board.costLimit;
 
   final List<OwnedBlock> inventory = [];
   final List<SavedFile> files = [];
@@ -308,30 +307,57 @@ class GameState extends ChangeNotifier {
     return pool[_random.nextInt(pool.length)];
   }
 
-  // ---- parts shop -----------------------------------------------------------
+  // ---- parts shop and fitting -------------------------------------------------
 
-  /// Why [item] cannot be bought, or null if it can.
-  String? buyError(ShopItem item) {
-    if (purchased.contains(item.id)) return '購入済み';
-    if (gold < item.price) return 'ゴールドが足りません';
-    if (hardCost + item.hardCostDelta >
-        hardCostLimit + item.hardCostLimitDelta) {
-      return 'ハードのコスト上限を超えます';
-    }
+  /// Why [spec] cannot be bought, or null.
+  String? buyPartError(PartSpec spec) =>
+      gold < spec.price ? 'ゴールドが足りません' : null;
+
+  /// Buys one [spec]; it goes to the spare parts, not onto the HARD.
+  String? buyPart(PartSpec spec) {
+    final error = buyPartError(spec);
+    if (error != null) return error;
+    gold -= spec.price;
+    rig.add(spec);
+    notifyListeners();
     return null;
   }
 
-  String? buy(ShopItem item) {
-    final error = buyError(item);
+  /// Why the HARD cannot be upgraded, or null.
+  String? upgradeBoardError() {
+    final next = rig.nextBoard;
+    if (next == null) return '最大レベルです';
+    if (gold < next.price) return 'ゴールドが足りません';
+    return null;
+  }
+
+  String? upgradeBoard() {
+    final error = upgradeBoardError();
     if (error != null) return error;
-    gold -= item.price;
-    hardCost += item.hardCostDelta;
-    hardCostLimit += item.hardCostLimitDelta;
-    hardware = item.apply(hardware);
-    purchased.add(item.id);
-    while (ramAssignment.length < hardware.ramCount) {
+    gold -= rig.nextBoard!.price;
+    rig.boardIndex++;
+    notifyListeners();
+    return null;
+  }
+
+  /// Fits a spare part, swapping out [replacing] if given.
+  String? fitPart(OwnedPart p, {OwnedPart? replacing}) {
+    final error = rig.fit(p, replacing: replacing);
+    if (error != null) return error;
+    // A swapped RAM keeps its slot (and file); a new RAM gets an empty slot.
+    if (p.spec.kind == PartKind.ram && replacing == null) {
       ramAssignment.add(null);
     }
+    notifyListeners();
+    return null;
+  }
+
+  /// Takes a part off the HARD. Removing a RAM also frees its file slot.
+  String? removePart(OwnedPart p) {
+    final ramIndex = rig.ramIndexOf(p);
+    final error = rig.remove(p);
+    if (error != null) return error;
+    if (ramIndex >= 0) ramAssignment.removeAt(ramIndex);
     notifyListeners();
     return null;
   }
