@@ -80,7 +80,7 @@ void main() {
     final h = bestHardware();
     expect(h.cpuSpeed, 3.0);
     expect(h.ramGb, [16.0, 4.0, 4.0, 4.0, 4.0, 4.0]);
-    expect(h.ssdSlots, 6);
+    expect(h.ssdBlocks, 6);
   });
 
   test('best gear clears all 1000 floors; 990F to 1000F takes about 60s', () {

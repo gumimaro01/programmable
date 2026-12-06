@@ -6,7 +6,7 @@ import 'package:programmable/battle/hardware.dart';
 import 'package:programmable/battle/program.dart';
 
 BattleEngine engine(List<BlockType> blocks, {double cpu = 1.0}) => BattleEngine(
-  hardware: Hardware(cpuSpeed: cpu, ramGb: const [16], ssdSlots: 10),
+  hardware: Hardware(cpuSpeed: cpu, ramGb: const [16], ssdBlocks: 10),
   files: [ProgramFile('t.prg', blocks)],
 );
 
