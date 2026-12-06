@@ -80,3 +80,114 @@ ButtonStyle secondaryButton() => OutlinedButton.styleFrom(
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
   textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
 );
+
+/// Screen title row with the gold counter, matching the wireframe header.
+class ScreenHeader extends StatelessWidget {
+  const ScreenHeader({
+    super.key,
+    required this.title,
+    this.trailing,
+    this.leading,
+  });
+
+  final String title;
+  final String? trailing;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: ink, width: 1.5)),
+      ),
+      child: Row(
+        children: [
+          ?leading,
+          Expanded(
+            child: Text(
+              title,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+          if (trailing != null)
+            Text(trailing!, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+String goldText(int gold) {
+  final s = gold.toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+    buf.write(s[i]);
+  }
+  return 'G $buf';
+}
+
+/// Small bordered tag, e.g. "ATK" or "SR".
+class Tag extends StatelessWidget {
+  const Tag(this.text, {super.key, this.inverted = false});
+  final String text;
+  final bool inverted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        border: Border.all(color: inverted ? Colors.white : ink),
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.bold,
+          color: inverted ? Colors.white : ink,
+        ),
+      ),
+    );
+  }
+}
+
+/// Simple text chip for a category filter.
+class FilterChips<T> extends StatelessWidget {
+  const FilterChips({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final Map<T, String> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 6,
+      children: [
+        for (final e in options.entries)
+          ChoiceChip(
+            label: Text(e.value, style: const TextStyle(fontSize: 12)),
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            selectedColor: ink,
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: ink),
+            labelStyle: TextStyle(
+              color: e.key == selected ? Colors.white : ink,
+            ),
+            selected: e.key == selected,
+            onSelected: (_) => onSelected(e.key),
+          ),
+      ],
+    );
+  }
+}

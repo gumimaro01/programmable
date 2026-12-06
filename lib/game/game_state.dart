@@ -1,0 +1,347 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import '../battle/blocks.dart';
+import '../battle/hardware.dart';
+import '../battle/program.dart';
+import 'catalog.dart';
+import 'shop.dart';
+
+/// One owned copy of a code block. Each copy can sit in at most one file.
+class OwnedBlock {
+  const OwnedBlock(this.id, this.type);
+  final int id;
+  final BlockType type;
+}
+
+/// A saved program file: an ordered list of owned block ids.
+class SavedFile {
+  SavedFile({required this.name, this.note = '', List<int>? blockIds})
+    : blockIds = blockIds ?? [];
+
+  String name;
+  String note;
+  final List<int> blockIds;
+}
+
+/// Gacha (データマイニング) prices. PLACEHOLDERS.
+const int gachaSinglePrice = 500;
+const int gachaTenPrice = 4500;
+
+/// Drop rates per rarity for data mining. PLACEHOLDERS. Rarities with no
+/// blocks yet are left out and the rest are re-weighted.
+const gachaRates = <Rarity, int>{
+  Rarity.n: 60,
+  Rarity.r: 30,
+  Rarity.sr: 9,
+  Rarity.ssr: 1,
+};
+
+/// Gold earned at the end of a run. PLACEHOLDER: 10G per floor reached.
+int goldForFloor(int floor) => floor * 10;
+
+/// Total hard cost of the initial build (spec: CPU 3 + RAM 3 + SSD 2 = 8).
+const int initialHardCost = 8;
+
+/// Initial hard cost limit (spec: 10).
+const int initialHardCostLimit = 10;
+
+/// Player progress shared by every tab. Kept in memory only for now.
+class GameState extends ChangeNotifier {
+  GameState({
+    this.gold = 3000,
+    this.bestFloor = 0,
+    this.hardware = Hardware.initial,
+    List<BlockType>? inventory,
+    List<SavedFile>? files,
+    math.Random? random,
+  }) : _random = random ?? math.Random() {
+    for (final t in inventory ?? _starterInventory) {
+      _addOwned(t);
+    }
+    this.files.addAll(files ?? []);
+    if (files == null) {
+      final main = SavedFile(name: 'main.prg', note: 'メイン火力');
+      this.files.add(main);
+      for (final t in [
+        BlockType.normalAttack,
+        BlockType.normalAttack,
+        BlockType.heavyAttack,
+      ]) {
+        addBlock(main, t);
+      }
+    }
+    ramAssignment = List.filled(hardware.ramCount, null, growable: true);
+    if (this.files.isNotEmpty) ramAssignment[0] = this.files.first;
+  }
+
+  /// PLACEHOLDER starter set.
+  static const _starterInventory = [
+    BlockType.normalAttack,
+    BlockType.normalAttack,
+    BlockType.normalAttack,
+    BlockType.heavyAttack,
+    BlockType.boost,
+    BlockType.clockUp,
+    BlockType.loop,
+  ];
+
+  final math.Random _random;
+  int gold;
+  int bestFloor;
+  Hardware hardware;
+  int hardCost = initialHardCost;
+  int hardCostLimit = initialHardCostLimit;
+  final Set<String> purchased = {};
+
+  final List<OwnedBlock> inventory = [];
+  final List<SavedFile> files = [];
+
+  /// Which file each RAM stick runs (index = RAM slot).
+  late List<SavedFile?> ramAssignment;
+
+  int _nextId = 1;
+
+  OwnedBlock _addOwned(BlockType t) {
+    final b = OwnedBlock(_nextId++, t);
+    inventory.add(b);
+    return b;
+  }
+
+  OwnedBlock block(int id) => inventory.firstWhere((b) => b.id == id);
+
+  /// Largest RAM stick; a file must fit it to run anywhere.
+  double get maxRamGb => hardware.ramGb.reduce(math.max);
+
+  // ---- program files ------------------------------------------------------
+
+  /// The file that currently holds block [id], if any.
+  SavedFile? fileUsing(int id) {
+    for (final f in files) {
+      if (f.blockIds.contains(id)) return f;
+    }
+    return null;
+  }
+
+  int ownedCount(BlockType t) => inventory.where((b) => b.type == t).length;
+
+  /// Copies of [t] not placed in any file.
+  int freeCount(BlockType t) =>
+      inventory.where((b) => b.type == t && fileUsing(b.id) == null).length;
+
+  ProgramFile toProgram(SavedFile f) =>
+      ProgramFile(f.name, [for (final id in f.blockIds) block(id).type]);
+
+  double costOf(SavedFile f) => toProgram(f).totalCostGb;
+
+  SavedFile createFile() {
+    var n = files.length + 1;
+    while (files.any((f) => f.name == 'file$n.prg')) {
+      n++;
+    }
+    final f = SavedFile(name: 'file$n.prg');
+    files.add(f);
+    notifyListeners();
+    return f;
+  }
+
+  void deleteFile(SavedFile f) {
+    files.remove(f);
+    for (var i = 0; i < ramAssignment.length; i++) {
+      if (ramAssignment[i] == f) ramAssignment[i] = null;
+    }
+    notifyListeners();
+  }
+
+  /// Why [t] cannot be added to [f], or null if it can.
+  String? addBlockError(SavedFile f, BlockType t) {
+    if (freeCount(t) == 0) return '${t.label}の空きがありません（他のファイルで使用中）';
+    if (f.blockIds.length >= hardware.ssdSlots) {
+      return 'SSDがいっぱいです（${hardware.ssdSlots}個まで）';
+    }
+    if (costOf(f) + t.costGb > maxRamGb + 1e-9) {
+      return 'RAMが足りません（${gb(costOf(f) + t.costGb)}/${gb(maxRamGb)}GB）';
+    }
+    return null;
+  }
+
+  /// Appends a free copy of [t] to [f]. Returns an error message on failure.
+  String? addBlock(SavedFile f, BlockType t) {
+    final error = addBlockError(f, t);
+    if (error != null) return error;
+    final free = inventory.firstWhere(
+      (b) => b.type == t && fileUsing(b.id) == null,
+    );
+    f.blockIds.add(free.id);
+    notifyListeners();
+    return null;
+  }
+
+  void removeBlockAt(SavedFile f, int index) {
+    f.blockIds.removeAt(index);
+    notifyListeners();
+  }
+
+  void moveBlock(SavedFile f, int from, int to) {
+    if (to < 0 || to >= f.blockIds.length) return;
+    final id = f.blockIds.removeAt(from);
+    f.blockIds.insert(to, id);
+    notifyListeners();
+  }
+
+  void renameFile(SavedFile f, String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    f.name = trimmed.endsWith('.prg') ? trimmed : '$trimmed.prg';
+    notifyListeners();
+  }
+
+  // ---- RAM / run --------------------------------------------------------------
+
+  /// RAM slot index running [f], or null.
+  int? ramSlotOf(SavedFile f) {
+    final i = ramAssignment.indexOf(f);
+    return i < 0 ? null : i;
+  }
+
+  /// Puts [f] (or nothing) on RAM [slot]. A file runs on one RAM at a time.
+  /// Returns an error message if [f] does not fit that RAM stick.
+  String? assignRam(int slot, SavedFile? f) {
+    if (f != null) {
+      final errors = toProgram(f)
+          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[slot]);
+      if (errors.isNotEmpty) return errors.join(' / ');
+      for (var i = 0; i < ramAssignment.length; i++) {
+        if (ramAssignment[i] == f) ramAssignment[i] = null;
+      }
+    }
+    ramAssignment[slot] = f;
+    notifyListeners();
+    return null;
+  }
+
+  /// Files to hand the battle engine, in RAM order. Empty RAM slots and
+  /// files that no longer fit are skipped.
+  List<ProgramFile> get runFiles {
+    final out = <ProgramFile>[];
+    for (var i = 0; i < ramAssignment.length; i++) {
+      final f = ramAssignment[i];
+      if (f == null) continue;
+      final p = toProgram(f);
+      if (p
+          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[i])
+          .isEmpty) {
+        out.add(p);
+      }
+    }
+    return out;
+  }
+
+  /// Hardware matching [runFiles] (RAM sticks that actually run a file),
+  /// since the battle engine pairs file i with RAM stick i.
+  Hardware get runHardware {
+    final ram = <double>[];
+    for (var i = 0; i < ramAssignment.length; i++) {
+      final f = ramAssignment[i];
+      if (f == null) continue;
+      if (toProgram(f)
+          .validate(ssdSlots: hardware.ssdSlots, ramGb: hardware.ramGb[i])
+          .isEmpty) {
+        ram.add(hardware.ramGb[i]);
+      }
+    }
+    return Hardware(
+      cpuSpeed: hardware.cpuSpeed,
+      ramGb: ram.isEmpty ? hardware.ramGb : ram,
+      ssdSlots: hardware.ssdSlots,
+    );
+  }
+
+  /// Records a finished run and returns the gold earned.
+  int recordRun(int floorReached) {
+    final reward = goldForFloor(floorReached);
+    gold += reward;
+    bestFloor = math.max(bestFloor, floorReached);
+    notifyListeners();
+    return reward;
+  }
+
+  // ---- data mining (gacha) ------------------------------------------------
+
+  /// Spends gold and adds [count] random blocks. Returns null if the player
+  /// cannot afford it.
+  List<BlockType>? mine(int count) {
+    final price = count >= 10 ? gachaTenPrice : gachaSinglePrice * count;
+    if (gold < price) return null;
+    gold -= price;
+    final got = [for (var i = 0; i < count; i++) _rollBlock()];
+    for (final t in got) {
+      _addOwned(t);
+    }
+    notifyListeners();
+    return got;
+  }
+
+  /// Drop rate of each rarity that has blocks, as a fraction.
+  static Map<Rarity, double> get effectiveRates {
+    final present = {for (final t in BlockType.values) rarityOf(t)};
+    final weights = {
+      for (final e in gachaRates.entries)
+        if (present.contains(e.key)) e.key: e.value,
+    };
+    final total = weights.values.fold(0, (a, b) => a + b);
+    return {for (final e in weights.entries) e.key: e.value / total};
+  }
+
+  BlockType _rollBlock() {
+    var roll = _random.nextDouble();
+    var rarity = effectiveRates.keys.last;
+    for (final e in effectiveRates.entries) {
+      if (roll < e.value) {
+        rarity = e.key;
+        break;
+      }
+      roll -= e.value;
+    }
+    final pool = BlockType.values.where((t) => rarityOf(t) == rarity).toList();
+    return pool[_random.nextInt(pool.length)];
+  }
+
+  // ---- parts shop -----------------------------------------------------------
+
+  /// Why [item] cannot be bought, or null if it can.
+  String? buyError(ShopItem item) {
+    if (purchased.contains(item.id)) return '購入済み';
+    if (gold < item.price) return 'ゴールドが足りません';
+    if (hardCost + item.hardCostDelta >
+        hardCostLimit + item.hardCostLimitDelta) {
+      return 'ハードのコスト上限を超えます';
+    }
+    return null;
+  }
+
+  String? buy(ShopItem item) {
+    final error = buyError(item);
+    if (error != null) return error;
+    gold -= item.price;
+    hardCost += item.hardCostDelta;
+    hardCostLimit += item.hardCostLimitDelta;
+    hardware = item.apply(hardware);
+    purchased.add(item.id);
+    while (ramAssignment.length < hardware.ramCount) {
+      ramAssignment.add(null);
+    }
+    notifyListeners();
+    return null;
+  }
+}
+
+/// Makes the [GameState] available to every screen below it.
+class GameScope extends InheritedNotifier<GameState> {
+  const GameScope({super.key, required GameState state, required super.child})
+    : super(notifier: state);
+
+  static GameState of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<GameScope>()!.notifier!;
+}

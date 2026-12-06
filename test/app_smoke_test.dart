@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
 
 void main() {
-  testWidgets('start a battle, see floor and retreat to result', (
+  testWidgets('dive from home, retreat, earn gold and return home', (
     tester,
   ) async {
-    await tester.pumpWidget(const ProgrammableApp());
-    await tester.tap(find.text('バトル開始'));
+    final state = GameState(gold: 0);
+    await tester.pumpWidget(ProgrammableApp(state: state));
+    await tester.tap(find.text('ダイブ開始（1Fから）'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('FLOOR 1 / 1000'), findsOneWidget);
@@ -15,6 +17,18 @@ void main() {
     await tester.tap(find.text('帰還'));
     await tester.pumpAndSettle();
     expect(find.text('RUN COMPLETE'), findsOneWidget);
+    expect(find.text('獲得ゴールド'), findsOneWidget);
+    expect(state.gold, greaterThan(0));
+    await tester.tap(find.text('ホームへ'));
+    await tester.pumpAndSettle();
+    expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
+  });
+
+  testWidgets('debug run still opens the old setup screen', (tester) async {
+    await tester.pumpWidget(ProgrammableApp());
+    await tester.tap(find.text('デバッグ実行'));
+    await tester.pumpAndSettle();
+    expect(find.text('バトル開始'), findsOneWidget);
     expect(find.byType(FilledButton), findsWidgets);
   });
 }

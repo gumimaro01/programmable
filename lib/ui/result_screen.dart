@@ -6,7 +6,7 @@ import '../battle/program.dart';
 import 'battle_screen.dart';
 import 'widgets.dart';
 
-/// 08 リザルト screen (rewards are out of scope for this prototype).
+/// 08 リザルト screen. Debug runs show no reward.
 class ResultScreen extends StatelessWidget {
   const ResultScreen({
     super.key,
@@ -14,12 +14,16 @@ class ResultScreen extends StatelessWidget {
     required this.state,
     required this.hardware,
     required this.files,
+    this.goldEarned,
+    this.onRunEnd,
   });
 
   final int floorReached;
   final BattleState state;
   final Hardware hardware;
   final List<ProgramFile> files;
+  final int? goldEarned;
+  final int Function(int floorReached)? onRunEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -64,13 +68,31 @@ class ResultScreen extends StatelessWidget {
                   style: TextStyle(fontSize: 13, color: muted),
                 ),
               ),
+              if (goldEarned != null) ...[
+                const SizedBox(height: 24),
+                Panel(
+                  child: Row(
+                    children: [
+                      const Text(
+                        '獲得ゴールド',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const Spacer(),
+                      Text('+${goldText(goldEarned!)}'),
+                    ],
+                  ),
+                ),
+              ],
               const Spacer(),
               FilledButton(
                 style: primaryButton(),
                 onPressed: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        BattleScreen(hardware: hardware, files: files),
+                    builder: (_) => BattleScreen(
+                      hardware: hardware,
+                      files: files,
+                      onRunEnd: onRunEnd,
+                    ),
                   ),
                 ),
                 child: const Text('もう一度'),
@@ -79,7 +101,7 @@ class ResultScreen extends StatelessWidget {
               OutlinedButton(
                 style: secondaryButton(),
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('ファイル選択に戻る'),
+                child: Text(onRunEnd != null ? 'ホームへ' : 'ファイル選択に戻る'),
               ),
             ],
           ),
