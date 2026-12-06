@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/blocks.dart';
+import 'package:programmable/game/catalog.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/game/parts.dart';
 import 'package:programmable/main.dart';
@@ -20,7 +21,7 @@ void main() {
     await tester.pumpWidget(ProgrammableApp());
     await openTab(tester, 'プログラム');
     expect(find.text('＋ 新規プログラムファイル'), findsOneWidget);
-    await openTab(tester, 'コード');
+    await openTab(tester, 'コード一覧');
     expect(find.textContaining('所持'), findsWidgets);
     await openTab(tester, 'カスタマイズ');
     expect(find.text('HARD Lv1'), findsOneWidget);
@@ -101,5 +102,101 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.hardware.cpuSpeed, 1.2);
     expect(find.text('1.2x'), findsOneWidget);
+  });
+
+  Future<SavedFile> openNewFile(WidgetTester tester, GameState state) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProgrammableApp(state: state));
+    await openTab(tester, 'プログラム');
+    await tester.tap(find.text('＋ 新規プログラムファイル'));
+    await tester.pumpAndSettle();
+    return state.files.last;
+  }
+
+  testWidgets('bottom tab is labeled コード一覧 and opens the code list', (
+    tester,
+  ) async {
+    await tester.pumpWidget(ProgrammableApp());
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('コード'),
+      ),
+      findsNothing,
+    );
+    await openTab(tester, 'コード一覧');
+    expect(find.text('コード一覧'), findsNWidgets(2)); // tab + header
+  });
+
+  testWidgets('owned blocks show their GB cost next to the name', (
+    tester,
+  ) async {
+    final state = GameState(
+      inventory: [BlockType.loop, BlockType.normalAttack],
+      files: [],
+    );
+    final file = await openNewFile(tester, state);
+    expect(file.blockIds, isEmpty);
+    expect(find.text('${gb(BlockType.loop.costGb)}GB'), findsOneWidget);
+    expect(find.text('${gb(BlockType.normalAttack.costGb)}GB'), findsOneWidget);
+  });
+
+  testWidgets('code view lines can be moved up/down and deleted', (
+    tester,
+  ) async {
+    final state = GameState(
+      inventory: [BlockType.normalAttack, BlockType.boost, BlockType.loop],
+      files: [],
+    );
+    final file = await openNewFile(tester, state);
+    await tester.tap(find.text('通常攻撃').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('増幅').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('コード'));
+    await tester.pumpAndSettle();
+    List<BlockType> order() => state.toProgram(file).blocks;
+    expect(order(), [BlockType.normalAttack, BlockType.boost]);
+
+    // First line can't go up, last line can't go down.
+    final ups = find.byTooltip('行を上へ');
+    final downs = find.byTooltip('行を下へ');
+    expect(
+      tester
+          .widget<IconButton>(
+            find
+                .ancestor(of: ups.first, matching: find.byType(IconButton))
+                .first,
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<IconButton>(
+            find
+                .ancestor(of: downs.last, matching: find.byType(IconButton))
+                .first,
+          )
+          .onPressed,
+      isNull,
+    );
+
+    await tester.tap(downs.first);
+    await tester.pumpAndSettle();
+    expect(order(), [BlockType.boost, BlockType.normalAttack]);
+    expect(find.textContaining('boost.next();'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('行を上へ').last);
+    await tester.pumpAndSettle();
+    expect(order(), [BlockType.normalAttack, BlockType.boost]);
+
+    await tester.tap(find.byTooltip('行を削除').first);
+    await tester.pumpAndSettle();
+    expect(order(), [BlockType.boost]);
+    expect(find.textContaining('attack('), findsNothing);
+    expect(state.freeCount(BlockType.normalAttack), 1);
   });
 }
