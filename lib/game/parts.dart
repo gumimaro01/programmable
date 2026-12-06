@@ -14,7 +14,8 @@ enum PartKind {
 /// SSD block count depending on [kind].
 ///
 /// Prices, hard costs and values are PLACEHOLDERS except the initial three
-/// parts (spec: CPU 1.0x cost 3, RAM 4GB cost 3, SSD 4 blocks cost 2).
+/// parts' values and hard costs (spec: CPU 1.0x cost 3, RAM 4GB cost 3, SSD 4
+/// blocks cost 2).
 class PartSpec {
   const PartSpec({
     required this.id,
@@ -22,6 +23,7 @@ class PartSpec {
     required this.value,
     required this.hardCost,
     required this.price,
+    this.role,
   });
 
   final String id;
@@ -30,11 +32,18 @@ class PartSpec {
   final int hardCost;
   final int price;
 
+  /// Short role tag shown in the shop (省電力, 高効率, 最上位), or null for
+  /// parts on the normal curve.
+  final String? role;
+
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
     PartKind.ssd => 'SSD ${_n(value)}ブロック',
   };
+
+  /// Shop title: the label plus the role tag, if any.
+  String get title => role == null ? label : '$label（$role）';
 
   String get detail => switch (kind) {
     PartKind.cpu => '処理速度 ${value.toStringAsFixed(1)}x',
@@ -51,7 +60,7 @@ const cpu10 = PartSpec(
   kind: PartKind.cpu,
   value: 1.0,
   hardCost: 3,
-  price: 0,
+  price: 1000,
 );
 const ram4 = PartSpec(
   id: 'ram_4',
@@ -70,12 +79,25 @@ const ssd4 = PartSpec(
 
 /// Every catalog part, by id. Saved parts are matched against this so that
 /// rebalanced prices or values apply to parts the player already owns.
-final Map<String, PartSpec> partCatalog = {
-  for (final s in [cpu10, ram4, ssd4, ...shopParts]) s.id: s,
-};
+final Map<String, PartSpec> partCatalog = {for (final s in shopParts) s.id: s};
 
 /// Parts sold in the shop, in display order. PLACEHOLDER numbers.
+///
+/// Each kind has 10 models (counting the starter parts). Most follow one
+/// curve of value against hard cost; the others have a role:
+/// - 省電力: weak but costs 1-2, to leave hard cost for other parts.
+/// - 高効率: more value for the same hard cost, at a much higher price.
+/// - 最上位: the strongest model, for the last HARD levels.
 const shopParts = <PartSpec>[
+  cpu10,
+  PartSpec(
+    id: 'cpu_0_8',
+    kind: PartKind.cpu,
+    value: 0.8,
+    hardCost: 2,
+    price: 500,
+    role: '省電力',
+  ),
   PartSpec(
     id: 'cpu_1_2',
     kind: PartKind.cpu,
@@ -105,6 +127,14 @@ const shopParts = <PartSpec>[
     price: 15000,
   ),
   PartSpec(
+    id: 'cpu_2_2',
+    kind: PartKind.cpu,
+    value: 2.2,
+    hardCost: 7,
+    price: 25000,
+    role: '高効率',
+  ),
+  PartSpec(
     id: 'cpu_2_5',
     kind: PartKind.cpu,
     value: 2.5,
@@ -118,7 +148,31 @@ const shopParts = <PartSpec>[
     hardCost: 11,
     price: 60000,
   ),
+  PartSpec(
+    id: 'cpu_3_5',
+    kind: PartKind.cpu,
+    value: 3.5,
+    hardCost: 13,
+    price: 120000,
+    role: '最上位',
+  ),
+  PartSpec(
+    id: 'ram_1',
+    kind: PartKind.ram,
+    value: 1,
+    hardCost: 1,
+    price: 300,
+    role: '省電力',
+  ),
   PartSpec(id: 'ram_2', kind: PartKind.ram, value: 2, hardCost: 2, price: 1500),
+  PartSpec(
+    id: 'ram_3',
+    kind: PartKind.ram,
+    value: 3,
+    hardCost: 2,
+    price: 4000,
+    role: '高効率',
+  ),
   ram4,
   PartSpec(id: 'ram_6', kind: PartKind.ram, value: 6, hardCost: 4, price: 6000),
   PartSpec(
@@ -127,6 +181,14 @@ const shopParts = <PartSpec>[
     value: 8,
     hardCost: 5,
     price: 10000,
+  ),
+  PartSpec(
+    id: 'ram_10',
+    kind: PartKind.ram,
+    value: 10,
+    hardCost: 5,
+    price: 25000,
+    role: '高効率',
   ),
   PartSpec(
     id: 'ram_12',
@@ -142,14 +204,69 @@ const shopParts = <PartSpec>[
     hardCost: 9,
     price: 40000,
   ),
+  PartSpec(
+    id: 'ram_24',
+    kind: PartKind.ram,
+    value: 24,
+    hardCost: 12,
+    price: 100000,
+    role: '最上位',
+  ),
+  PartSpec(
+    id: 'ssd_2',
+    kind: PartKind.ssd,
+    value: 2,
+    hardCost: 1,
+    price: 300,
+    role: '省電力',
+  ),
+  ssd4,
+  PartSpec(
+    id: 'ssd_5',
+    kind: PartKind.ssd,
+    value: 5,
+    hardCost: 2,
+    price: 6000,
+    role: '高効率',
+  ),
   PartSpec(id: 'ssd_6', kind: PartKind.ssd, value: 6, hardCost: 3, price: 2000),
   PartSpec(id: 'ssd_8', kind: PartKind.ssd, value: 8, hardCost: 4, price: 5000),
+  PartSpec(
+    id: 'ssd_9',
+    kind: PartKind.ssd,
+    value: 9,
+    hardCost: 4,
+    price: 15000,
+    role: '高効率',
+  ),
   PartSpec(
     id: 'ssd_10',
     kind: PartKind.ssd,
     value: 10,
     hardCost: 5,
     price: 10000,
+  ),
+  PartSpec(
+    id: 'ssd_12',
+    kind: PartKind.ssd,
+    value: 12,
+    hardCost: 6,
+    price: 20000,
+  ),
+  PartSpec(
+    id: 'ssd_14',
+    kind: PartKind.ssd,
+    value: 14,
+    hardCost: 7,
+    price: 40000,
+  ),
+  PartSpec(
+    id: 'ssd_16',
+    kind: PartKind.ssd,
+    value: 16,
+    hardCost: 8,
+    price: 80000,
+    role: '最上位',
   ),
 ];
 

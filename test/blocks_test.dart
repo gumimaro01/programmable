@@ -36,6 +36,22 @@ void main() {
     expect(GameState.effectiveRates.keys.toSet(), Rarity.values.toSet());
   });
 
+  test('the lineup has 100 blocks', () {
+    expect(BlockType.values.length, 100);
+  });
+
+  test('every block costs at most 6GB', () {
+    for (final b in BlockType.values) {
+      expect(b.costGb, lessThanOrEqualTo(6), reason: b.label);
+    }
+  });
+
+  test('the shop sells 10 models of each part kind', () {
+    for (final k in PartKind.values) {
+      expect(shopParts.where((p) => p.kind == k).length, 10, reason: k.label);
+    }
+  });
+
   test('every shop part id is unique', () {
     final ids = [for (final p in shopParts) p.id];
     expect(ids.toSet().length, ids.length);
