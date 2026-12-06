@@ -53,21 +53,21 @@ const double enemyHpBase = 60;
 /// enemyHpExponent`.
 ///
 /// Tuned with test/floor_curve_test.dart so that:
-/// - the best gear in the shop (Lv5 board, CPU 3.0x, RAM 16GB + 5 x 4GB,
-///   running MOD combos) clears all 1000 floors, and a run that enters 990F
-///   clears 1000F in about 60 seconds;
+/// - the best gear in the shop (Lv5 board, CPU 3.5x, RAM 24GB + 10GB + 6GB,
+///   running MOD combos found by tool/balance_search.dart) clears all 1000
+///   floors, and a run that enters 990F clears 1000F in about 60 seconds;
 /// - the starting gear (CPU 1.0x, one RAM 4GB running 増幅 → 重撃) stops at
 ///   the 100F boss.
 /// If stronger parts or blocks are added, retune these with that test.
-const double enemyHpScale = 2.7;
-const double enemyHpExponent = 1.2;
+const double enemyHpScale = 0.98;
+const double enemyHpExponent = 1.42;
 
 /// Mid-boss and big-boss HP multipliers.
 const double midBossHpMultiplier = 3.0;
 const double bossHpMultiplier = 8.0;
 
 /// Enemy HP for a floor, x3 for mid-bosses and x8 for big bosses.
-/// Examples: 1F 60, 10F 293, 100F boss 5,841, 995F 10,732, 1000F boss 86,368.
+/// Examples: 1F 60, 10F 247, 100F boss 5,827, 995F 17,741, 1000F boss 142,942.
 int enemyHpForFloor(int floor) {
   final base =
       enemyHpBase + enemyHpScale * math.pow(floor - 1, enemyHpExponent);
