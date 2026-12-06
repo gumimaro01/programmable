@@ -1,0 +1,409 @@
+import 'package:flutter/material.dart';
+
+import '../battle/blocks.dart';
+import '../game/catalog.dart';
+import '../game/code_view.dart';
+import '../game/game_state.dart';
+import 'widgets.dart';
+
+/// Owned-block filter used by the edit and code list screens.
+enum BlockFilter {
+  all('全て'),
+  attack('攻撃'),
+  special('必殺'),
+  mod('特殊');
+
+  const BlockFilter(this.label);
+  final String label;
+
+  bool matches(BlockType t) => switch (this) {
+    BlockFilter.all => true,
+    BlockFilter.attack => t.category == BlockCategory.attack,
+    BlockFilter.special => t.category == BlockCategory.special,
+    BlockFilter.mod => t.category == BlockCategory.mod,
+  };
+
+  static Map<BlockFilter, String> get options => {
+    for (final f in values) f: f.label,
+  };
+}
+
+/// 03 プログラム編集. Two views: 簡易表示 (blocks) and 通常表示 (code).
+/// Edits apply right away; there is no separate save step.
+class ProgramEditScreen extends StatefulWidget {
+  const ProgramEditScreen({super.key, required this.file});
+  final SavedFile file;
+
+  @override
+  State<ProgramEditScreen> createState() => _ProgramEditScreenState();
+}
+
+class _ProgramEditScreenState extends State<ProgramEditScreen> {
+  bool _codeView = false;
+  BlockFilter _filter = BlockFilter.all;
+
+  void _toast(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _rename(GameState game) async {
+    final controller = TextEditingController(text: widget.file.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ファイル名'),
+        content: TextField(controller: controller, autofocus: true),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (name != null) game.renameFile(widget.file, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final game = GameScope.of(context);
+    final file = widget.file;
+    final hw = game.hardware;
+    final cost = game.costOf(file);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenHeader(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: '戻る',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              title: file.name,
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Meter(
+                          label: 'SSD（個数）',
+                          valueText: '${file.blockIds.length} / ${hw.ssdSlots}',
+                          value: file.blockIds.length / hw.ssdSlots,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Meter(
+                          label: 'RAM（GB）',
+                          valueText: '${gb(cost)} / ${gb(game.maxRamGb)}',
+                          value: cost / game.maxRamGb,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '実行順（上から順に実行）',
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                      ),
+                      SegmentedButton<bool>(
+                        showSelectedIcon: false,
+                        style: SegmentedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          selectedBackgroundColor: ink,
+                          selectedForegroundColor: Colors.white,
+                        ),
+                        segments: const [
+                          ButtonSegment(value: false, label: Text('簡易')),
+                          ButtonSegment(value: true, label: Text('コード')),
+                        ],
+                        selected: {_codeView},
+                        onSelectionChanged: (s) =>
+                            setState(() => _codeView = s.first),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (_codeView)
+                    _CodeView(file: file, game: game)
+                  else
+                    ..._blockRows(game, file),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '↻ 最後まで実行したら先頭に戻る',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    '所持コードブロック',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  FilterChips<BlockFilter>(
+                    options: BlockFilter.options,
+                    selected: _filter,
+                    onSelected: (f) => setState(() => _filter = f),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final t in BlockType.values)
+                        if (_filter.matches(t) && game.ownedCount(t) > 0)
+                          _OwnedChip(
+                            type: t,
+                            free: game.freeCount(t),
+                            owned: game.ownedCount(t),
+                            onTap: () {
+                              final err = game.addBlock(file, t);
+                              if (err != null) _toast(err);
+                            },
+                          ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => _rename(game),
+                        child: const Text('名前を変更'),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.red,
+                        ),
+                        onPressed: () {
+                          game.deleteFile(file);
+                          Navigator.of(context).pop();
+                        },
+                        child: const Text('ファイルを削除'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _blockRows(GameState game, SavedFile file) {
+    return [
+      for (var i = 0; i < file.blockIds.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: _BlockRow(
+            index: i,
+            type: game.block(file.blockIds[i]).type,
+            onUp: i > 0 ? () => game.moveBlock(file, i, i - 1) : null,
+            onDown: i < file.blockIds.length - 1
+                ? () => game.moveBlock(file, i, i + 1)
+                : null,
+            onRemove: () => game.removeBlockAt(file, i),
+          ),
+        ),
+      if (file.blockIds.length < game.hardware.ssdSlots)
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            border: Border.all(color: muted),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '＋ 下の所持コードブロックをタップで追加'
+            '（空き ${game.hardware.ssdSlots - file.blockIds.length}個）',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, color: muted),
+          ),
+        ),
+    ];
+  }
+}
+
+class _BlockRow extends StatelessWidget {
+  const _BlockRow({
+    required this.index,
+    required this.type,
+    required this.onUp,
+    required this.onDown,
+    required this.onRemove,
+  });
+
+  final int index;
+  final BlockType type;
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = type.isAttack;
+    final fg = dark ? Colors.white : ink;
+    return Row(
+      children: [
+        SizedBox(
+          width: 24,
+          child: Text(
+            (index + 1).toString().padLeft(2, '0'),
+            style: const TextStyle(fontSize: 11, color: muted),
+          ),
+        ),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: dark ? ink : Colors.white,
+              border: Border.all(color: ink, width: 1.5),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Tag(blockTag(type), inverted: dark),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    type.label,
+                    style: TextStyle(
+                      color: fg,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${gb(type.costGb)}GB',
+                  style: TextStyle(color: fg, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: '上へ',
+          icon: const Icon(Icons.arrow_upward, size: 18),
+          onPressed: onUp,
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: '下へ',
+          icon: const Icon(Icons.arrow_downward, size: 18),
+          onPressed: onDown,
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: '外す',
+          icon: const Icon(Icons.close, size: 18),
+          onPressed: onRemove,
+        ),
+      ],
+    );
+  }
+}
+
+class _OwnedChip extends StatelessWidget {
+  const _OwnedChip({
+    required this.type,
+    required this.free,
+    required this.owned,
+    required this.onTap,
+  });
+
+  final BlockType type;
+  final int free;
+  final int owned;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final usable = free > 0;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 150,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: usable ? Colors.white : track,
+          border: Border.all(color: usable ? ink : muted, width: 1.5),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Tag(blockTag(type)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                type.label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: usable ? ink : muted,
+                ),
+              ),
+            ),
+            Text(
+              usable ? '$free/$owned' : '使用中',
+              style: const TextStyle(fontSize: 10, color: muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CodeView extends StatelessWidget {
+  const _CodeView({required this.file, required this.game});
+  final SavedFile file;
+  final GameState game;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = programSource(file.name, [
+      for (final id in file.blockIds) game.block(id).type,
+    ]);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: ink,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < lines.length; i++)
+            Text(
+              '${(i + 1).toString().padLeft(2)}  ${lines[i]}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontFamily: 'monospace',
+                height: 1.5,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

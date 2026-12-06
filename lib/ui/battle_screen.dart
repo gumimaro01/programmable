@@ -11,10 +11,19 @@ import 'widgets.dart';
 
 /// 07 バトル screen from the wireframe, text and simple shapes only.
 class BattleScreen extends StatefulWidget {
-  const BattleScreen({super.key, required this.hardware, required this.files});
+  const BattleScreen({
+    super.key,
+    required this.hardware,
+    required this.files,
+    this.onRunEnd,
+  });
 
   final Hardware hardware;
   final List<ProgramFile> files;
+
+  /// Called once with the floor reached when the run ends; returns the gold
+  /// earned. Null for debug runs, which give no reward.
+  final int Function(int floorReached)? onRunEnd;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
@@ -60,6 +69,7 @@ class _BattleScreenState extends State<BattleScreen>
     if (_finished) return;
     _finished = true;
     _ticker.stop();
+    final gold = widget.onRunEnd?.call(_engine.floor);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => ResultScreen(
@@ -67,6 +77,8 @@ class _BattleScreenState extends State<BattleScreen>
           state: _engine.state,
           hardware: widget.hardware,
           files: widget.files,
+          goldEarned: gold,
+          onRunEnd: widget.onRunEnd,
         ),
       ),
     );

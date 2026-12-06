@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+
+import '../battle/balance.dart';
+import '../game/catalog.dart';
+import '../game/game_state.dart';
+import 'battle_screen.dart';
+import 'setup_screen.dart';
+import 'widgets.dart';
+
+/// 01 ホーム: best floor, current build and the dive button.
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final game = GameScope.of(context);
+    final hw = game.hardware;
+    final runFiles = game.runFiles;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ScreenHeader(title: 'PROGRAMMABLE', trailing: goldText(game.gold)),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Center(
+                child: Text(
+                  'PROGRAMMABLE',
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+                ),
+              ),
+              Center(
+                child: Text(
+                  '最高到達 ${game.bestFloor}F / ${maxFloor}F',
+                  style: const TextStyle(fontSize: 12, color: muted),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Meter(
+                label: '踏破率',
+                valueText:
+                    '${(game.bestFloor / maxFloor * 100).toStringAsFixed(1)}%',
+                value: game.bestFloor / maxFloor,
+              ),
+              const SizedBox(height: 16),
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'カスタマイズ構成',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Meter(
+                      label: '構成コスト',
+                      valueText: '${game.hardCost} / ${game.hardCostLimit}',
+                      value: game.hardCost / game.hardCostLimit,
+                    ),
+                    const SizedBox(height: 8),
+                    _row('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
+                    _row('RAM', hw.ramGb.map((g) => '${gb(g)}GB').join(' + ')),
+                    _row('SSD', '${hw.ssdSlots}個'),
+                    _row('GPU', '未搭載'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      '実行するファイル',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < game.ramAssignment.length; i++)
+                      _row(
+                        'RAM ${i + 1}',
+                        game.ramAssignment[i]?.name ?? '（空き）',
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (runFiles.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '実行できるファイルがありません。カスタマイズでRAMにファイルを割り当ててください',
+                    style: TextStyle(fontSize: 11, color: Colors.red),
+                  ),
+                ),
+              FilledButton(
+                style: primaryButton(),
+                onPressed: runFiles.isEmpty
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => BattleScreen(
+                            hardware: game.runHardware,
+                            files: runFiles,
+                            onRunEnd: game.recordRun,
+                          ),
+                        ),
+                      ),
+                child: const Text('ダイブ開始（1Fから）'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                style: secondaryButton(),
+                onPressed: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const SetupScreen())),
+                child: const Text('デバッグ実行'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static Widget _row(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12)),
+        const Spacer(),
+        Text(value, style: const TextStyle(fontSize: 12, color: muted)),
+      ],
+    ),
+  );
+}
