@@ -37,6 +37,15 @@ class ActionRun {
   final int basePower;
 }
 
+/// A MOD block that adds time to the floor timer (タイムエクステンド). The
+/// engine applies it, because the timer belongs to the floor.
+class TimeBonus {
+  const TimeBonus(this.block, this.seconds, {required this.viaLoop});
+  final BlockType block;
+  final double seconds;
+  final bool viaLoop;
+}
+
 /// Runs one program file on one RAM stick.
 ///
 /// A block's effect fires when its processing time finishes. Every block
@@ -74,8 +83,11 @@ class ProgramRunner {
   /// ウォームアップ speed bonus for this floor.
   double warmUp = 0;
 
-  /// Attacks and specials run since the last コンボ.
+  /// Attacks and specials run since the last combo-type block.
   int comboStreak = 0;
+
+  /// Runs of each slot on this floor, for stacking blocks (蓄積).
+  final Map<int, int> _stackRuns = {};
 
   BlockType get current => file.blocks[index];
 
@@ -89,16 +101,18 @@ class ProgramRunner {
   /// Speed bonus waiting for the next attack.
   double get pendingSpeed => _pendingSpeed;
 
-  /// The block a ループ at [i] re-runs: the previous block in the file,
-  /// wrapping to the last block. Returns null if that is also a loop.
+  /// The block a loop-type block at [i] re-runs: the block
+  /// [BlockType.ticks] places before it (ループ: 1, バックトラック: 2),
+  /// wrapping around the file. Returns null if that is also a loop.
   BlockType? loopTarget(int i) {
-    final prev = file.blocks[(i - 1 + file.blocks.length) % file.blocks.length];
-    return prev == BlockType.loop ? null : prev;
+    final n = file.blocks.length;
+    final back = math.max(1, file.blocks[i].ticks);
+    final target = file.blocks[((i - back) % n + n) % n];
+    return target.isLoop ? null : target;
   }
 
   /// The block whose effect the current slot actually uses.
-  BlockType? get _effective =>
-      current == BlockType.loop ? loopTarget(index) : current;
+  BlockType? get _effective => current.isLoop ? loopTarget(index) : current;
 
   /// Processing time of one block at [cpuSpeed] with a summed speed bonus
   /// (+0.3 = 30% faster, -0.2 = 20% slower).
@@ -126,11 +140,13 @@ class ProgramRunner {
   /// Called by the engine when a new floor starts.
   void enterFloor() {
     warmUp = 0;
+    _stackRuns.clear();
   }
 
   /// Advances by [dt], which must not exceed [remaining]. Returns what the
-  /// finished block did, if it finished: a [BattleEvent] for a MOD block or
-  /// an [ActionRun] for an attack or special block.
+  /// finished block did, if it finished: a [BattleEvent] for a MOD block, a
+  /// [TimeBonus] for タイムエクステンド or an [ActionRun] for an attack or
+  /// special block.
   Object? advance(double dt) {
     elapsed += dt;
     if (remaining > 1e-9) return null;
@@ -142,15 +158,23 @@ class ProgramRunner {
 
   Object _finishBlock() {
     final eff = _effective;
-    final viaLoop = current == BlockType.loop;
-    final prefix = viaLoop ? 'ループ→' : '';
-    if (eff == null) return const BattleEvent('ループ（対象なし）');
+    final viaLoop = current.isLoop;
+    final prefix = viaLoop ? '${current.label}→' : '';
+    if (eff == null) return BattleEvent('${current.label}（対象なし）');
     if (eff.isAction) {
       final base = switch (eff.effect) {
         BlockEffect.combo => eff.power * (1 + comboStreak),
         BlockEffect.finale => eff.power * file.blocks.length,
+        BlockEffect.stack =>
+          eff.power +
+              math.min(eff.cap, eff.perUnit * (_stackRuns[index] ?? 0)).round(),
+        BlockEffect.solo when file.blocks.length <= eff.threshold =>
+          (eff.power * eff.mul).round(),
         _ => eff.power,
       };
+      if (eff.effect == BlockEffect.stack) {
+        _stackRuns[index] = (_stackRuns[index] ?? 0) + 1;
+      }
       comboStreak = eff.effect == BlockEffect.combo ? 0 : comboStreak + 1;
       return ActionRun(
         block: eff,
@@ -161,8 +185,12 @@ class ProgramRunner {
       );
     }
     if (eff.effect == BlockEffect.warmUp) {
-      warmUp = math.min(warmUpMax, warmUp + warmUpStep);
+      // A weaker warm-up never lowers what a stronger one already reached.
+      warmUp = math.max(warmUp, math.min(eff.cap, warmUp + eff.perUnit));
       return BattleEvent('$prefix${eff.label}：処理速度+${_pct(warmUp)}（この階層）');
+    }
+    if (eff.effect == BlockEffect.timeExtend) {
+      return TimeBonus(eff, eff.perUnit, viaLoop: viaLoop);
     }
     _pendingPower += eff.powerBonus;
     _pendingSpeed += eff.speedBonus;
@@ -179,12 +207,15 @@ class ProgramRunner {
   static String _signed(double v) => v >= 0 ? '+${_pct(v)}' : '-${_pct(-v)}';
 }
 
-/// Damage over time from ウイルス on the current enemy.
+/// Damage over time from a virus-type block on the current enemy.
 class _Dot {
-  _Dot(this.damage);
+  _Dot(this.label, this.damage, this.ticksLeft, this.interval)
+    : nextIn = interval;
+  final String label;
   final int damage;
-  int ticksLeft = virusTicks;
-  double nextIn = virusInterval;
+  final double interval;
+  int ticksLeft;
+  double nextIn;
 }
 
 enum BattleState { running, timeOver, retreated, cleared }
@@ -243,6 +274,9 @@ class BattleEngine {
   /// True until the first hit lands on this floor (for 先制).
   bool _firstHitPending = true;
 
+  /// Seconds added to this floor's timer by タイムエクステンド.
+  double _extraTime = 0;
+
   void _enterFloor(int f) {
     floor = f;
     enemyMaxHp = enemyHpForFloor(f);
@@ -250,6 +284,7 @@ class BattleEngine {
     timeLeft = floorTimeLimit;
     _dots.clear();
     _firstHitPending = true;
+    _extraTime = 0;
     for (final r in runners) {
       r.enterFloor();
     }
@@ -282,6 +317,7 @@ class BattleEngine {
       for (final r in runners) {
         final result = r.advance(math.min(step, r.remaining));
         if (result is BattleEvent) events.add(result);
+        if (result is TimeBonus) _extendTime(result, events);
         if (result is ActionRun) _act(result, events);
         if (state != BattleState.running) return events;
       }
@@ -290,9 +326,11 @@ class BattleEngine {
       for (final d in dots) {
         if (!_dots.contains(d) || d.nextIn > 1e-9) continue;
         d.ticksLeft--;
-        d.nextIn = virusInterval;
+        d.nextIn = d.interval;
         if (d.ticksLeft <= 0) _dots.remove(d);
-        events.add(BattleEvent('ウイルス → ${d.damage} DMG', damage: d.damage));
+        events.add(
+          BattleEvent('${d.label} → ${d.damage} DMG', damage: d.damage),
+        );
         _hit(d.damage, events);
         if (state != BattleState.running) return events;
       }
@@ -310,15 +348,24 @@ class BattleEngine {
   int damageOf(ActionRun run) {
     final b = run.block;
     var power = run.basePower.toDouble();
+    final bool boosted = switch (b.effect) {
+      BlockEffect.sniper => rank != EnemyRank.normal,
+      BlockEffect.bossHunter => rank == EnemyRank.boss,
+      BlockEffect.mobHunter => rank == EnemyRank.normal,
+      BlockEffect.execute => enemyHp <= enemyMaxHp * b.threshold,
+      BlockEffect.opener => enemyHp >= enemyMaxHp * b.threshold - 1e-9,
+      BlockEffect.firstStrike => _firstHitPending,
+      BlockEffect.lastSpurt => timeLeft <= b.threshold + 1e-9,
+      _ => false,
+    };
+    if (boosted) power *= b.mul;
     switch (b.effect) {
-      case BlockEffect.sniper:
-        if (rank != EnemyRank.normal) power *= sniperBossMultiplier;
-      case BlockEffect.execute:
-        if (enemyHp <= enemyMaxHp * executeHpRatio) power *= executeMultiplier;
-      case BlockEffect.firstStrike:
-        if (_firstHitPending) power *= firstStrikeMultiplier;
       case BlockEffect.overflow:
-        power += overflowPerSecond * timeLeft.floor();
+        power += b.perUnit * timeLeft.floor();
+      case BlockEffect.floorScale:
+        power += (floor / b.perUnit).floor();
+      case BlockEffect.parallel:
+        power *= runners.length;
       default:
         break;
     }
@@ -328,14 +375,16 @@ class BattleEngine {
   void _act(ActionRun run, List<BattleEvent> events) {
     final prefix = run.viaLoop ? 'ループ→' : '';
     final bonus = run.powerFactor != 1 ? ' x${_fmt(run.powerFactor)}' : '';
-    if (run.block.effect == BlockEffect.virus) {
+    final b = run.block;
+    if (b.effect == BlockEffect.virus) {
       final dmg = math.max(1, (run.basePower * run.powerFactor).round());
       for (var i = 0; i < run.hits; i++) {
-        _dots.add(_Dot(dmg));
+        _dots.add(_Dot(b.label, dmg, b.ticks, b.interval));
       }
       final n = run.hits > 1 ? ' x${run.hits}' : '';
+      final every = b.interval == 1 ? '毎秒' : '${_fmt(b.interval)}秒ごと';
       events.add(
-        BattleEvent('$prefix${run.block.label}$bonus$n：毎秒$dmg DMG×$virusTicks'),
+        BattleEvent('$prefix${b.label}$bonus$n：$every$dmg DMG×${b.ticks}'),
       );
       return;
     }
@@ -348,16 +397,33 @@ class BattleEngine {
           damage: dmg,
         ),
       );
-      _hit(dmg, events);
+      _hit(dmg, events, carry: b.effect == BlockEffect.pierce);
       if (state != BattleState.running) return;
     }
+  }
+
+  void _extendTime(TimeBonus t, List<BattleEvent> events) {
+    final prefix = t.viaLoop ? 'ループ→' : '';
+    final add = math.max(0.0, math.min(t.seconds, t.block.cap - _extraTime));
+    _extraTime += add;
+    timeLeft += add;
+    events.add(
+      BattleEvent(
+        add > 0
+            ? '$prefix${t.block.label}：制限時間+${_fmt(add)}秒'
+            : '$prefix${t.block.label}：この階層ではもう延長できない',
+      ),
+    );
   }
 
   static String _fmt(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
-  void _hit(int damage, List<BattleEvent> events) {
+  /// Deals [damage] to the current enemy. With [carry] (貫通), damage left
+  /// over after a kill hits the next floor's enemy.
+  void _hit(int damage, List<BattleEvent> events, {bool carry = false}) {
     _firstHitPending = false;
+    final over = damage - enemyHp;
     enemyHp = math.max(0, enemyHp - damage);
     if (enemyHp > 0) return;
     events.add(BattleEvent('${floor}F 撃破'));
@@ -365,7 +431,12 @@ class BattleEngine {
       state = BattleState.cleared;
       return;
     }
-    // Seamless: next floor starts immediately. Overkill damage is discarded.
+    // Seamless: next floor starts immediately. Overkill damage is discarded
+    // unless the hit carries it.
     _enterFloor(floor + 1);
+    if (carry && over > 0) {
+      events.add(BattleEvent('貫通 → $over DMG', damage: over));
+      _hit(over, events, carry: true);
+    }
   }
 }

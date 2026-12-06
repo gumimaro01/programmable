@@ -6,8 +6,23 @@ import 'widgets.dart';
 
 /// Hardware parts shop (ハードウェアショップ). Bought parts go to the spare
 /// parts; fit them on the カスタマイズ screen.
-class PartsShopScreen extends StatelessWidget {
+class PartsShopScreen extends StatefulWidget {
   const PartsShopScreen({super.key});
+
+  @override
+  State<PartsShopScreen> createState() => _PartsShopScreenState();
+}
+
+/// Kind filter for the shop list; null shows every kind.
+const _kindOptions = <PartKind?, String>{
+  null: 'すべて',
+  PartKind.cpu: 'CPU',
+  PartKind.ram: 'RAM',
+  PartKind.ssd: 'SSD',
+};
+
+class _PartsShopScreenState extends State<PartsShopScreen> {
+  PartKind? _kind;
 
   void _toast(BuildContext context, String? error, String ok) {
     ScaffoldMessenger.of(context)
@@ -59,22 +74,29 @@ class PartsShopScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  for (final spec in shopParts) ...[
-                    _ShopRow(
-                      title: spec.label,
-                      detail: spec.detail,
-                      note:
-                          'コスト ${spec.hardCost} ・ 所持 ${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
-                      price: spec.price,
-                      enabled: game.buyPartError(spec) == null,
-                      onBuy: () => _toast(
-                        context,
-                        game.buyPart(spec),
-                        '${spec.label}を購入しました',
+                  FilterChips<PartKind?>(
+                    options: _kindOptions,
+                    selected: _kind,
+                    onSelected: (k) => setState(() => _kind = k),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final spec in shopParts)
+                    if (_kind == null || spec.kind == _kind) ...[
+                      _ShopRow(
+                        title: spec.title,
+                        detail: spec.detail,
+                        note:
+                            'コスト ${spec.hardCost} ・ 所持 ${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
+                        price: spec.price,
+                        enabled: game.buyPartError(spec) == null,
+                        onBuy: () => _toast(
+                          context,
+                          game.buyPart(spec),
+                          '${spec.label}を購入しました',
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
+                      const SizedBox(height: 8),
+                    ],
                 ],
               ),
             ),

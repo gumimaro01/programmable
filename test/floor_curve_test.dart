@@ -12,45 +12,56 @@ import 'package:programmable/game/parts.dart';
 
 PartSpec shop(String id) => shopParts.firstWhere((p) => p.id == id);
 
-/// Best loadout the shop sells today: Lv5 board, CPU 3.0x, SSD 6 and
-/// RAM 16GB + 5 x 4GB (the hard cost limit allows only one 16GB stick next
-/// to five 4GB ones). Built through [Rig.fit] so it stays legal.
+/// Best loadout the shop sells today: Lv5 board, CPU 3.5x, SSD 9 and
+/// RAM 24GB + 10GB + 6GB. Found with tool/balance_search.dart: with the
+/// 24GB stick, three big sticks beat six small ones. Built through
+/// [Rig.fit] so it stays legal.
 Hardware bestHardware() {
   final rig = Rig(boardIndex: boardLevels.length - 1);
   OwnedPart fitted(PartKind k) => rig.fitted(k).first;
   expect(
-    rig.fit(rig.add(shop('cpu_3_0')), replacing: fitted(PartKind.cpu)),
+    rig.fit(rig.add(shop('cpu_3_5')), replacing: fitted(PartKind.cpu)),
     isNull,
   );
   expect(
-    rig.fit(rig.add(shop('ssd_6')), replacing: fitted(PartKind.ssd)),
+    rig.fit(rig.add(shop('ssd_9')), replacing: fitted(PartKind.ssd)),
     isNull,
   );
   expect(
-    rig.fit(rig.add(shop('ram_16')), replacing: fitted(PartKind.ram)),
+    rig.fit(rig.add(shop('ram_24')), replacing: fitted(PartKind.ram)),
     isNull,
   );
-  while (rig.fitted(PartKind.ram).length < rig.board.ramSlots) {
-    expect(rig.fit(rig.add(shop('ram_4'))), isNull);
-  }
+  expect(rig.fit(rig.add(shop('ram_10'))), isNull);
+  expect(rig.fit(rig.add(shop('ram_6'))), isNull);
   expect(rig.hardCost, lessThanOrEqualTo(rig.board.costLimit));
   return rig.hardware;
 }
 
-/// Strongest files found for each RAM size (searched offline over every
-/// 1-3 block file and every MOD chain of up to 5 blocks before one attack).
+/// Strongest files found for each RAM size by tool/balance_search.dart.
 const bigFile = ProgramFile('big.prg', [
-  BlockType.warmUp,
-  BlockType.boost,
-  BlockType.heavyCharge,
-  BlockType.chain,
-  BlockType.loop,
-  BlockType.finale,
+  BlockType.compile,
+  BlockType.multiplex,
+  BlockType.limitBreak,
+  BlockType.backtrack,
+  BlockType.overdrive,
+  BlockType.compress,
+  BlockType.minify,
+  BlockType.grandFinale,
 ]);
-const smallFile = ProgramFile('small.prg', [BlockType.crusher]);
+const midFile = ProgramFile('mid.prg', [
+  BlockType.heavyCharge,
+  BlockType.pipeline,
+  BlockType.deepDive,
+]);
+const smallFile = ProgramFile('small.prg', [BlockType.gigaBreak]);
 
 List<ProgramFile> bestFiles(Hardware h) => [
-  for (final gb in h.ramGb) gb >= 16 ? bigFile : smallFile,
+  for (final gb in h.ramGb)
+    gb >= 24
+        ? bigFile
+        : gb >= 10
+        ? midFile
+        : smallFile,
 ];
 
 /// Runs until the battle ends. Returns the total time when each floor was
@@ -69,18 +80,18 @@ Map<int, double> runAll(BattleEngine e) {
 void main() {
   test('HP curve values', () {
     expect(enemyHpForFloor(1), 60);
-    expect(enemyHpForFloor(10), 293);
-    expect(enemyHpForFloor(90), 1949);
-    expect(enemyHpForFloor(100), 5841);
-    expect(enemyHpForFloor(995), 10732);
-    expect(enemyHpForFloor(1000), 86368);
+    expect(enemyHpForFloor(10), 247);
+    expect(enemyHpForFloor(90), 1904);
+    expect(enemyHpForFloor(100), 5827);
+    expect(enemyHpForFloor(995), 17741);
+    expect(enemyHpForFloor(1000), 142942);
   });
 
   test('best gear is the expected loadout', () {
     final h = bestHardware();
-    expect(h.cpuSpeed, 3.0);
-    expect(h.ramGb, [16.0, 4.0, 4.0, 4.0, 4.0, 4.0]);
-    expect(h.ssdBlocks, 6);
+    expect(h.cpuSpeed, 3.5);
+    expect(h.ramGb, [24.0, 10.0, 6.0]);
+    expect(h.ssdBlocks, 9);
   });
 
   test('best gear clears all 1000 floors; 990F to 1000F takes about 60s', () {
