@@ -33,12 +33,12 @@ void main() {
       ]);
     });
 
-    test('the 100 blocks are split across the tiers, fewer at the top', () {
+    test('the 101 blocks are split across the tiers, fewer at the top', () {
       int count(Rarity r) =>
           BlockType.values.where((b) => b.rarity == r).length;
       expect(
         [for (final r in Rarity.values) count(r)],
-        [20, 18, 18, 16, 13, 9, 6],
+        [20, 19, 18, 16, 13, 9, 6],
       );
     });
 

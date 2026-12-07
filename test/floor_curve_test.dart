@@ -40,7 +40,8 @@ Hardware bestHardware() {
 }
 
 /// Strongest files of SSR-or-lower blocks for each RAM size, found by
-/// `tool/balance_search.dart files <gb> 9 --max=ssr --level=5`.
+/// `tool/balance_search.dart files <gb> 9 --max=ssr --level=5` (the 6GB
+/// file was then swapped for a ファイアウォール file by hand).
 const bigBlocks = [
   BlockType.fullThrottle,
   BlockType.heavyCharge,
@@ -57,7 +58,14 @@ const midBlocks = [
   BlockType.pipeline,
   BlockType.megaton,
 ];
-const smallBlocks = [BlockType.meteor];
+
+/// The 6GB stick runs the shield file: big bosses use disruption skills, and
+/// without a ファイアウォール the build times out on the 1000F boss.
+const smallBlocks = [
+  BlockType.firewall,
+  BlockType.boost,
+  BlockType.heavyAttack,
+];
 
 ProgramFile leveled(String name, List<BlockType> blocks, int level) =>
     ProgramFile(name, blocks, levels: List.filled(blocks.length, level));
@@ -146,6 +154,20 @@ void main() {
     runAll(e);
     expect(e.state, BattleState.timeOver);
     expect(e.floor, lessThan(maxFloor));
+  });
+
+  test('without a firewall the same build times out on the 1000F boss', () {
+    final h = bestHardware();
+    final files = [
+      for (final f in bestFiles(h))
+        f.name == 'small.prg'
+            ? leveled('small.prg', const [BlockType.meteor], targetLevel)
+            : f,
+    ];
+    final e = BattleEngine(hardware: h, files: files);
+    runAll(e);
+    expect(e.state, BattleState.timeOver);
+    expect(e.floor, maxFloor);
   });
 
   test('starting gear stops at the 100F boss', () {
