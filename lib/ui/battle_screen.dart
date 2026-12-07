@@ -157,7 +157,9 @@ class _BattleScreenState extends State<BattleScreen>
                     '${e.timeLeft.toStringAsFixed(1)} / ${floorTimeLimit.toStringAsFixed(1)}s',
                 value: e.timeLeft / floorTimeLimit,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
+              _DisruptionBar(engine: e),
+              const SizedBox(height: 6),
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
@@ -265,7 +267,8 @@ class _RunnerPanel extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    blockName(runner.file.blocks[i], runner.file.levelAt(i)),
+                    blockName(runner.file.blocks[i], runner.file.levelAt(i)) +
+                        (runner.corrupted.contains(i) ? '（破損）' : ''),
                     style: TextStyle(
                       fontSize: 14,
                       color: i == runner.index ? ink : muted,
@@ -294,6 +297,36 @@ class _RunnerPanel extends StatelessWidget {
             style: TextStyle(fontSize: 10, color: muted),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One line on the boss's disruption skills (妨害スキル) and the
+/// ファイアウォール shields: next skill, effects in force and shields held.
+class _DisruptionBar extends StatelessWidget {
+  const _DisruptionBar({required this.engine});
+  final BattleEngine engine;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = engine;
+    String s(double v) => '${v.toStringAsFixed(1)}s';
+    final parts = [
+      if (e.nextSkill case final skill?)
+        '次: ${skill.label} ${s(e.nextSkillIn!)}',
+      if (e.frozenLeft > 0) 'フリーズ中 ${s(e.frozenLeft)}',
+      if (e.clockDownLeft > 0) 'クロックダウン ${s(e.clockDownLeft)}',
+      if (e.corruptLeft > 0) 'データ破損 ${s(e.corruptLeft)}',
+      'シールド ${e.shields}',
+    ];
+    return SizedBox(
+      height: 16,
+      child: Text(
+        parts.join('　'),
+        key: const Key('disruption-bar'),
+        style: const TextStyle(fontSize: 11, color: muted),
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }

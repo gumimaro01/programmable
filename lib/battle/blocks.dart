@@ -116,6 +116,11 @@ enum BlockEffect {
   /// MOD: adds [BlockType.perUnit] seconds to the floor timer, at most
   /// [BlockType.cap] seconds per floor.
   timeExtend,
+
+  /// MOD: adds one shield, up to [BlockType.cap] shields held. A shield
+  /// blocks one boss disruption skill (妨害スキル). Shields are shared by
+  /// every running file and are lost when the floor changes.
+  firewall,
 }
 
 enum BlockType {
@@ -898,6 +903,19 @@ enum BlockType {
     desc: '次の攻撃の威力+50%、処理速度-20%',
   ),
 
+  /// spec: blocks one enemy disruption skill. Cost and shield cap are
+  /// PLACEHOLDERs.
+  firewall(
+    label: 'ファイアウォール',
+    category: BlockCategory.mod,
+    rarity: Rarity.uc,
+    costGb: 1.5,
+    effect: BlockEffect.firewall,
+    cap: firewallShieldCap,
+    code: 'firewall.on();',
+    desc: 'シールド+1（最大2）。ボスの妨害スキルを1回防ぐ。階層が変わると消える',
+  ),
+
   /// spec: next block's processing speed +30%. Cost 1GB is a PLACEHOLDER.
   clockUp(
     label: 'クロックアップ',
@@ -1277,6 +1295,10 @@ const double executeMultiplier = 3;
 /// オーバーフロー: power per whole second left on the floor timer.
 const double overflowPerSecond = 3;
 
+/// ファイアウォール: most shields held at +0. Fusion raises it (+5: 3, +10:
+/// 4).
+const double firewallShieldCap = 2;
+
 /// ウォームアップ: speed per run, and the cap per floor.
 const double warmUpStep = 0.10;
 const double warmUpMax = 0.50;
@@ -1302,7 +1324,8 @@ double levelFactor(int level) => 1 + levelStep * level.clamp(0, maxBlockLevel);
 ///   power growth of 蓄積 (stack) and オーバーフロー (overflow) blocks;
 /// - MOD blocks: power and speed bonuses that are above zero (penalties stay
 ///   the same), the speed of ウォームアップ blocks and the extra time of
-///   タイムエクステンド, with their caps.
+///   タイムエクステンド, with their caps, and the shield cap of ファイアウォール
+///   (rounded down, so +5 and +10 each add one shield).
 /// Multipliers, conditions, hit counts and loops do not change.
 extension BlockLevel on BlockType {
   bool get _scalesPerUnit => switch (effect) {
@@ -1324,5 +1347,10 @@ extension BlockLevel on BlockType {
   double perUnitAt(int level) =>
       _scalesPerUnit ? perUnit * levelFactor(level) : perUnit;
 
-  double capAt(int level) => _scalesPerUnit ? cap * levelFactor(level) : cap;
+  double capAt(int level) => _scalesPerUnit || effect == BlockEffect.firewall
+      ? cap * levelFactor(level)
+      : cap;
+
+  /// ファイアウォール: most shields held at fusion [level].
+  int shieldCapAt(int level) => (capAt(level) + 1e-9).floor();
 }

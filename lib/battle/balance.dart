@@ -93,3 +93,69 @@ int enemyHpForFloor(int floor) {
   };
   return (base * mult).round();
 }
+
+// ---- 妨害スキル (boss disruption, spec 4.3) ----------------------------------
+//
+// Mid-bosses and big bosses use disruption skills on a fixed schedule. A
+// ファイアウォール shield blocks one skill completely. All numbers below are
+// PLACEHOLDERs (the spec names the skills but gives no values).
+
+enum DisruptSkill {
+  /// All program files stop processing for [freezeSeconds].
+  freeze('フリーズ'),
+
+  /// All program files process at [clockDownSpeedFactor] for
+  /// [clockDownSeconds]. A new cast restarts the timer; it does not stack.
+  clockDown('クロックダウン'),
+
+  /// In every file, the strongest attack or special block not yet corrupted
+  /// deals x[corruptPowerFactor] for [corruptSeconds]. A new cast corrupts
+  /// one more block and restarts the timer for all of them.
+  corrupt('データ破損');
+
+  const DisruptSkill(this.label);
+  final String label;
+}
+
+/// Seconds into the floor of a mid-boss's first skill, and between skills.
+const double midBossFirstSkill = 6;
+const double midBossSkillInterval = 12;
+
+/// Seconds into the floor of a big boss's first skill, and between skills.
+const double bossFirstSkill = 4;
+const double bossSkillInterval = 7;
+
+/// フリーズ: seconds every file stops.
+const double freezeSeconds = 2;
+
+/// クロックダウン: processing speed factor (0.6 = 40% slower) and duration.
+const double clockDownSpeedFactor = 0.6;
+const double clockDownSeconds = 6;
+
+/// データ破損: power factor of a corrupted block, and how long it lasts.
+const double corruptPowerFactor = 0.5;
+const double corruptSeconds = 5;
+
+/// Skills the boss on [floor] uses, in order; it repeats the list. Normal
+/// floors have none. Each mid-boss uses one skill (10F フリーズ, 20F
+/// クロックダウン, 30F データ破損, 40F フリーズ...). Big bosses use all three
+/// in turn.
+List<DisruptSkill> bossSkillsFor(int floor) => switch (rankForFloor(floor)) {
+  EnemyRank.normal => const [],
+  EnemyRank.midBoss => [
+    DisruptSkill.values[(floor ~/ 10 - 1) % DisruptSkill.values.length],
+  ],
+  EnemyRank.boss => DisruptSkill.values,
+};
+
+/// Seconds into the floor of the first skill, and between skills, for
+/// [rank]. Null for normal enemies.
+({double first, double interval})? skillTimingFor(EnemyRank rank) =>
+    switch (rank) {
+      EnemyRank.normal => null,
+      EnemyRank.midBoss => (
+        first: midBossFirstSkill,
+        interval: midBossSkillInterval,
+      ),
+      EnemyRank.boss => (first: bossFirstSkill, interval: bossSkillInterval),
+    };

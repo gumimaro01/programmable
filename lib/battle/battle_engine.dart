@@ -54,6 +54,17 @@ class TimeBonus {
   final double cap;
 }
 
+/// A ファイアウォール block that finished: the engine adds a shield, because
+/// shields are shared by every file.
+class ShieldCharge {
+  const ShieldCharge(this.block, this.cap, {required this.viaLoop});
+  final BlockType block;
+
+  /// Most shields this block can bring the pool to.
+  final int cap;
+  final bool viaLoop;
+}
+
 /// Runs one program file on one RAM stick.
 ///
 /// A block's effect fires when its processing time finishes. Every block
@@ -73,11 +84,20 @@ class ProgramRunner {
   /// Index of the block being processed.
   int index = 0;
 
-  /// Seconds spent on the current block so far.
+  /// Work done on the current block so far, in seconds at full speed.
   double elapsed = 0;
 
-  /// Total processing time of the current block.
+  /// Total processing time of the current block at full speed.
   double duration = 0;
+
+  /// フリーズ: seconds left before this file processes again.
+  double frozen = 0;
+
+  /// Processing rate, below 1 during クロックダウン. Set by the engine.
+  double rate = 1;
+
+  /// Slots hit by データ破損. Cleared by the engine when it wears off.
+  final Set<int> corrupted = {};
 
   // MOD bonuses waiting for the next attack or special block.
   double _pendingPower = 0;
@@ -99,7 +119,9 @@ class ProgramRunner {
 
   BlockType get current => file.blocks[index];
 
-  double get remaining => duration - elapsed;
+  /// Real seconds until this file's current block finishes, counting
+  /// フリーズ and クロックダウン.
+  double get remaining => frozen + (duration - elapsed) / rate;
 
   double get progress => duration <= 0 ? 1 : (elapsed / duration).clamp(0, 1);
 
@@ -168,15 +190,43 @@ class ProgramRunner {
   void enterFloor() {
     warmUp = 0;
     _stackRuns.clear();
+    frozen = 0;
+    rate = 1;
+    corrupted.clear();
+  }
+
+  /// データ破損: marks the strongest attack or special slot not yet
+  /// corrupted (power x hits at its fusion level; the first one on a tie).
+  /// Returns its position, or null if none is left.
+  int? corruptStrongest() {
+    int? best;
+    var bestPower = -1;
+    for (var i = 0; i < file.blocks.length; i++) {
+      final b = file.blocks[i];
+      if (!b.isAction || corrupted.contains(i)) continue;
+      final p = b.powerAt(file.levelAt(i)) * b.hits;
+      if (p > bestPower) {
+        best = i;
+        bestPower = p;
+      }
+    }
+    if (best != null) corrupted.add(best);
+    return best;
   }
 
   /// Advances by [dt], which must not exceed [remaining]. Returns what the
   /// finished block did, if it finished: a [BattleEvent] for a MOD block, a
-  /// [TimeBonus] for タイムエクステンド or an [ActionRun] for an attack or
-  /// special block.
+  /// [TimeBonus] for タイムエクステンド, a [ShieldCharge] for ファイアウォール or
+  /// an [ActionRun] for an attack or special block.
   Object? advance(double dt) {
-    elapsed += dt;
-    if (remaining > 1e-9) return null;
+    if (frozen > 0) {
+      final f = math.min(dt, frozen);
+      frozen -= f;
+      dt -= f;
+      if (frozen <= 1e-9) frozen = 0;
+    }
+    elapsed += dt * rate;
+    if (frozen > 0 || duration - elapsed > 1e-9) return null;
     final result = _finishBlock();
     index = (index + 1) % file.blocks.length;
     _startBlock();
@@ -210,10 +260,14 @@ class ProgramRunner {
         _stackRuns[index] = (_stackRuns[index] ?? 0) + 1;
       }
       comboStreak = eff.effect == BlockEffect.combo ? 0 : comboStreak + 1;
+      // A loop re-running a corrupted slot is corrupted too.
+      final corrupt = corrupted.contains(_effectiveIndex)
+          ? corruptPowerFactor
+          : 1.0;
       return ActionRun(
         block: eff,
         viaLoop: viaLoop,
-        powerFactor: math.max(minPowerFactor, 1 + _currentPower),
+        powerFactor: math.max(minPowerFactor, 1 + _currentPower) * corrupt,
         hits: eff.hits + _currentHits,
         basePower: base,
         level: lv,
@@ -226,6 +280,9 @@ class ProgramRunner {
         math.min(eff.capAt(lv), warmUp + eff.perUnitAt(lv)),
       );
       return BattleEvent('$prefix${eff.label}：処理速度+${_pct(warmUp)}（この階層）');
+    }
+    if (eff.effect == BlockEffect.firewall) {
+      return ShieldCharge(eff, eff.shieldCapAt(lv), viaLoop: viaLoop);
     }
     if (eff.effect == BlockEffect.timeExtend) {
       return TimeBonus(
@@ -322,6 +379,31 @@ class BattleEngine {
   /// Seconds added to this floor's timer by タイムエクステンド.
   double _extraTime = 0;
 
+  /// ファイアウォール shields held, shared by every file. Lost on a new floor.
+  int shields = 0;
+
+  /// Seconds until the boss's next disruption skill, or null on normal
+  /// floors.
+  double? nextSkillIn;
+
+  /// Disruption skills the boss has used (or tried to use) on this floor.
+  int skillsUsed = 0;
+
+  /// Seconds of クロックダウン left.
+  double clockDownLeft = 0;
+
+  /// Seconds of データ破損 left.
+  double corruptLeft = 0;
+
+  /// The skill the boss uses next, or null on normal floors.
+  DisruptSkill? get nextSkill {
+    final skills = bossSkillsFor(floor);
+    return skills.isEmpty ? null : skills[skillsUsed % skills.length];
+  }
+
+  /// Seconds of フリーズ left (the same for every file).
+  double get frozenLeft => runners.map((r) => r.frozen).reduce(math.max);
+
   void _enterFloor(int f) {
     floor = f;
     enemyMaxHp = enemyHpForFloor(f);
@@ -330,6 +412,11 @@ class BattleEngine {
     _dots.clear();
     _firstHitPending = true;
     _extraTime = 0;
+    shields = 0;
+    skillsUsed = 0;
+    clockDownLeft = 0;
+    corruptLeft = 0;
+    nextSkillIn = skillTimingFor(rank)?.first;
     for (final r in runners) {
       r.enterFloor();
     }
@@ -350,7 +437,11 @@ class BattleEngine {
       for (final d in _dots) {
         next = math.min(next, d.nextIn);
       }
+      if (nextSkillIn != null) next = math.min(next, nextSkillIn!);
+      if (clockDownLeft > 0) next = math.min(next, clockDownLeft);
+      if (corruptLeft > 0) next = math.min(next, corruptLeft);
       final step = math.min(left, math.min(next, timeLeft));
+      final stepFloor = floor;
       left -= step;
       timeLeft -= step;
       totalTime += step;
@@ -363,6 +454,7 @@ class BattleEngine {
         final result = r.advance(math.min(step, r.remaining));
         if (result is BattleEvent) events.add(result);
         if (result is TimeBonus) _extendTime(result, events);
+        if (result is ShieldCharge) _chargeShield(result, events);
         if (result is ActionRun) _act(result, events);
         if (state != BattleState.running) return events;
       }
@@ -379,6 +471,10 @@ class BattleEngine {
         _hit(d.damage, events);
         if (state != BattleState.running) return events;
       }
+
+      // Boss skill timers of a floor that was cleared during this step are
+      // gone; the new floor's timers start fresh.
+      if (floor == stepFloor) _bossStep(step, events);
 
       if (timeLeft <= 1e-9 && state == BattleState.running) {
         timeLeft = 0;
@@ -444,6 +540,90 @@ class BattleEngine {
       );
       _hit(dmg, events, carry: b.effect == BlockEffect.pierce);
       if (state != BattleState.running) return;
+    }
+  }
+
+  void _chargeShield(ShieldCharge c, List<BattleEvent> events) {
+    final prefix = c.viaLoop ? 'ループ→' : '';
+    final before = shields;
+    shields = math.max(shields, math.min(c.cap, shields + 1));
+    events.add(
+      BattleEvent(
+        shields > before
+            ? '$prefix${c.block.label}：シールド$shields'
+            : '$prefix${c.block.label}：シールドは最大（$shields）',
+      ),
+    );
+  }
+
+  /// Runs the boss's skill timers for [step] seconds.
+  void _bossStep(double step, List<BattleEvent> events) {
+    if (clockDownLeft > 0) {
+      clockDownLeft -= step;
+      if (clockDownLeft <= 1e-9) {
+        clockDownLeft = 0;
+        for (final r in runners) {
+          r.rate = 1;
+        }
+        events.add(const BattleEvent('クロックダウン解除'));
+      }
+    }
+    if (corruptLeft > 0) {
+      corruptLeft -= step;
+      if (corruptLeft <= 1e-9) {
+        corruptLeft = 0;
+        for (final r in runners) {
+          r.corrupted.clear();
+        }
+        events.add(const BattleEvent('データ破損から復旧'));
+      }
+    }
+    final t = nextSkillIn;
+    if (t == null) return;
+    if (t - step > 1e-9) {
+      nextSkillIn = t - step;
+      return;
+    }
+    final skill = nextSkill!;
+    skillsUsed++;
+    nextSkillIn = skillTimingFor(rank)!.interval;
+    _useSkill(skill, events);
+  }
+
+  void _useSkill(DisruptSkill skill, List<BattleEvent> events) {
+    final who = '${rank.label}の${skill.label}';
+    if (shields > 0) {
+      shields--;
+      events.add(BattleEvent('$who → ファイアウォールで防いだ（シールド$shields）'));
+      return;
+    }
+    switch (skill) {
+      case DisruptSkill.freeze:
+        for (final r in runners) {
+          r.frozen = math.max(r.frozen, freezeSeconds);
+        }
+        events.add(BattleEvent('$who：${_fmt(freezeSeconds)}秒間 処理停止'));
+      case DisruptSkill.clockDown:
+        clockDownLeft = clockDownSeconds;
+        for (final r in runners) {
+          r.rate = clockDownSpeedFactor;
+        }
+        final slow = ((1 - clockDownSpeedFactor) * 100).round();
+        events.add(BattleEvent('$who：${_fmt(clockDownSeconds)}秒間 処理速度-$slow%'));
+      case DisruptSkill.corrupt:
+        final hit = [
+          for (final r in runners)
+            if (r.corruptStrongest() case final i?) r.file.blocks[i].label,
+        ];
+        if (hit.isNotEmpty) corruptLeft = corruptSeconds;
+        final pct = ((1 - corruptPowerFactor) * 100).round();
+        events.add(
+          BattleEvent(
+            hit.isEmpty
+                ? '$who：破損できるブロックがない'
+                : '$who：${_fmt(corruptSeconds)}秒間 ${hit.join('、')}の威力-$pct%',
+          ),
+        );
     }
   }
 
