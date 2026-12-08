@@ -36,23 +36,114 @@ class SavedFile {
   final List<int> blockIds;
 }
 
-/// Gacha (データマイニング) prices. PLACEHOLDERS.
-const int gachaSinglePrice = 500;
-const int gachaTenPrice = 4500;
+/// What a gacha pull is paid with.
+enum GachaCurrency { gold, energy }
 
-/// Drop rates per rarity for data mining. PLACEHOLDERS. Rarities with no
-/// blocks yet are left out and the rest are re-weighted.
-/// Weights add up to 1000 (C 50%, UC 25%, R 13%, SR 7%, SSR 3.5%, LR 1.2%,
-/// XR 0.3%).
-const gachaRates = <Rarity, int>{
-  Rarity.c: 500,
-  Rarity.uc: 250,
-  Rarity.r: 130,
-  Rarity.sr: 70,
-  Rarity.ssr: 35,
-  Rarity.lr: 12,
-  Rarity.xr: 3,
-};
+/// The two gachas (データマイニング). Prices, rates and guarantees are
+/// PLACEHOLDERS from the spec (docs/game_spec.md 5.3).
+enum GachaKind {
+  normal(
+    label: 'ノーマル',
+    singleGold: 2000,
+    tenGold: 18000,
+    singleEnergy: 1,
+    tenEnergy: 9,
+    rates: {
+      Rarity.c: 500,
+      Rarity.uc: 250,
+      Rarity.r: 130,
+      Rarity.sr: 70,
+      Rarity.ssr: 35,
+      Rarity.lr: 12,
+      Rarity.xr: 3,
+    },
+    tenGuarantee: Rarity.sr,
+    unlockFloor: 0,
+  ),
+  rare(
+    label: 'レア',
+    singleGold: 10000,
+    tenGold: 90000,
+    singleEnergy: 5,
+    tenEnergy: 45,
+    rates: {
+      Rarity.r: 550,
+      Rarity.sr: 280,
+      Rarity.ssr: 120,
+      Rarity.lr: 40,
+      Rarity.xr: 10,
+    },
+    tenGuarantee: Rarity.ssr,
+    unlockFloor: 100,
+  );
+
+  const GachaKind({
+    required this.label,
+    required this.singleGold,
+    required this.tenGold,
+    required this.singleEnergy,
+    required this.tenEnergy,
+    required this.rates,
+    required this.tenGuarantee,
+    required this.unlockFloor,
+  });
+
+  final String label;
+  final int singleGold;
+  final int tenGold;
+  final int singleEnergy;
+  final int tenEnergy;
+
+  /// Drop weight per rarity, adding up to 1000. Rarities with no blocks yet
+  /// are left out and the rest are re-weighted.
+  final Map<Rarity, int> rates;
+
+  /// A 10-pull always holds at least one block of this rarity or higher.
+  final Rarity tenGuarantee;
+
+  /// Best floor needed before this gacha opens.
+  final int unlockFloor;
+
+  /// Price of [count] pulls (1 or 10) in [currency].
+  int price(int count, GachaCurrency currency) => switch (currency) {
+    GachaCurrency.gold => count >= 10 ? tenGold : singleGold * count,
+    GachaCurrency.energy => count >= 10 ? tenEnergy : singleEnergy * count,
+  };
+
+  /// Drop rate of each rarity that has blocks, as a fraction.
+  Map<Rarity, double> get effectiveRates => _normalize(rates);
+
+  /// Rates for the guaranteed slot of a 10-pull: only [tenGuarantee] or
+  /// higher, re-weighted.
+  Map<Rarity, double> get guaranteeRates => _normalize({
+    for (final e in rates.entries)
+      if (e.key.index >= tenGuarantee.index) e.key: e.value,
+  });
+
+  static Map<Rarity, double> _normalize(Map<Rarity, int> rates) {
+    final present = {for (final t in BlockType.values) rarityOf(t)};
+    final weights = {
+      for (final e in rates.entries)
+        if (present.contains(e.key)) e.key: e.value,
+    };
+    final total = weights.values.fold(0, (a, b) => a + b);
+    return {for (final e in weights.entries) e.key: e.value / total};
+  }
+}
+
+/// Normal gacha prices in gold, kept for older callers.
+final int gachaSinglePrice = GachaKind.normal.singleGold;
+final int gachaTenPrice = GachaKind.normal.tenGold;
+
+/// Normal gacha drop weights (C 50%, UC 25%, R 13%, SR 7%, SSR 3.5%,
+/// LR 1.2%, XR 0.3%).
+final Map<Rarity, int> gachaRates = GachaKind.normal.rates;
+
+/// Energy for the first clear of each big boss (every 100F). PLACEHOLDER.
+const int bossFirstClearEnergy = 5;
+
+/// Floors with a big boss.
+const int bigBossInterval = 100;
 
 /// Gold earned at the end of a run. PLACEHOLDER: 10G per floor reached.
 int goldForFloor(int floor) => floor * 10;
@@ -66,12 +157,15 @@ const int saveVersion = 1;
 class GameState extends ChangeNotifier {
   GameState({
     this.gold = 3000,
+    this.energy = 0,
     this.bestFloor = 0,
+    int? bestCleared,
     Hardware? hardware,
     List<BlockType>? inventory,
     List<SavedFile>? files,
     math.Random? random,
   }) : _random = random ?? math.Random(),
+       bestCleared = bestCleared ?? math.max(0, bestFloor - 1),
        rig = hardware == null ? Rig() : Rig.fromHardware(hardware) {
     for (final t in inventory ?? _starterInventory) {
       _addOwned(t);
@@ -105,7 +199,14 @@ class GameState extends ChangeNotifier {
 
   final math.Random _random;
   int gold;
+
+  /// Paid currency, only used for gacha (docs/game_spec.md 5.5).
+  int energy;
   int bestFloor;
+
+  /// Highest floor ever fully cleared. Big boss energy is paid once for
+  /// each boss floor up to here.
+  int bestCleared;
 
   int _startFloor = 1;
 
@@ -419,7 +520,9 @@ class GameState extends ChangeNotifier {
   Map<String, Object?> toJson() => {
     'version': saveVersion,
     'gold': gold,
+    'energy': energy,
     'bestFloor': bestFloor,
+    'bestCleared': bestCleared,
     'startFloor': startFloor,
     'nextBlockId': _nextId,
     'blocks': [
@@ -476,6 +579,10 @@ class GameState extends ChangeNotifier {
     rig.restore((json['rig'] as Map).cast<String, Object?>());
     gold = json['gold'] as int;
     bestFloor = json['bestFloor'] as int;
+    // Older saves have no energy, and count every floor below the best as
+    // cleared so old boss clears pay nothing.
+    energy = (json['energy'] as int?) ?? 0;
+    bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
     // Older saves have no start floor; locked values fall back to 1F.
     _startFloor = (json['startFloor'] as int?) ?? 1;
     if (!startFloorOptions.contains(_startFloor)) _startFloor = 1;
@@ -510,15 +617,64 @@ class GameState extends ChangeNotifier {
     return reward;
   }
 
+  /// Pays out energy for big bosses cleared for the first time, given the
+  /// highest floor fully cleared in a run. Returns the energy earned.
+  int recordFloorsCleared(int floorsCleared) {
+    var earned = 0;
+    for (var f = bigBossInterval; f <= floorsCleared; f += bigBossInterval) {
+      if (f > bestCleared) earned += bossFirstClearEnergy;
+    }
+    if (floorsCleared > bestCleared) bestCleared = floorsCleared;
+    energy += earned;
+    notifyListeners();
+    return earned;
+  }
+
   // ---- data mining (gacha) ------------------------------------------------
 
-  /// Spends gold and adds [count] random blocks. Returns null if the player
-  /// cannot afford it.
-  List<BlockType>? mine(int count) {
-    final price = count >= 10 ? gachaTenPrice : gachaSinglePrice * count;
-    if (gold < price) return null;
-    gold -= price;
-    final got = [for (var i = 0; i < count; i++) _rollBlock()];
+  /// Whether [kind] is open yet.
+  bool isGachaUnlocked(GachaKind kind) => bestFloor >= kind.unlockFloor;
+
+  /// Why [count] pulls of [kind] cannot be paid with [currency], or null.
+  String? mineError(
+    int count, {
+    GachaKind kind = GachaKind.normal,
+    GachaCurrency currency = GachaCurrency.gold,
+  }) {
+    if (!isGachaUnlocked(kind)) {
+      return '${kind.label}ガチャは${kind.unlockFloor}F到達で解放されます';
+    }
+    final price = kind.price(count, currency);
+    return switch (currency) {
+      GachaCurrency.gold when gold < price => 'ゴールドが足りません',
+      GachaCurrency.energy when energy < price => 'エネルギーが足りません',
+      _ => null,
+    };
+  }
+
+  /// Pays for [count] pulls of [kind] and adds the blocks. Returns null if
+  /// the gacha is locked or the player cannot afford it. A 10-pull holds at
+  /// least one block of [GachaKind.tenGuarantee] or higher.
+  List<BlockType>? mine(
+    int count, {
+    GachaKind kind = GachaKind.normal,
+    GachaCurrency currency = GachaCurrency.gold,
+  }) {
+    if (mineError(count, kind: kind, currency: currency) != null) return null;
+    final price = kind.price(count, currency);
+    switch (currency) {
+      case GachaCurrency.gold:
+        gold -= price;
+      case GachaCurrency.energy:
+        energy -= price;
+    }
+    final got = [
+      for (var i = 0; i < count; i++) _rollBlock(kind.effectiveRates),
+    ];
+    if (count >= 10 &&
+        !got.any((t) => rarityOf(t).index >= kind.tenGuarantee.index)) {
+      got[got.length - 1] = _rollBlock(kind.guaranteeRates);
+    }
     for (final t in got) {
       _addOwned(t);
     }
@@ -526,21 +682,14 @@ class GameState extends ChangeNotifier {
     return got;
   }
 
-  /// Drop rate of each rarity that has blocks, as a fraction.
-  static Map<Rarity, double> get effectiveRates {
-    final present = {for (final t in BlockType.values) rarityOf(t)};
-    final weights = {
-      for (final e in gachaRates.entries)
-        if (present.contains(e.key)) e.key: e.value,
-    };
-    final total = weights.values.fold(0, (a, b) => a + b);
-    return {for (final e in weights.entries) e.key: e.value / total};
-  }
+  /// Drop rate of each rarity in the normal gacha, as a fraction.
+  static Map<Rarity, double> get effectiveRates =>
+      GachaKind.normal.effectiveRates;
 
-  BlockType _rollBlock() {
+  BlockType _rollBlock(Map<Rarity, double> rates) {
     var roll = _random.nextDouble();
-    var rarity = effectiveRates.keys.last;
-    for (final e in effectiveRates.entries) {
+    var rarity = rates.keys.last;
+    for (final e in rates.entries) {
       if (roll < e.value) {
         rarity = e.key;
         break;

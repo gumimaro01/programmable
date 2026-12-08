@@ -16,7 +16,9 @@ class ResultScreen extends StatelessWidget {
     required this.files,
     this.startFloor = 1,
     this.goldEarned,
+    this.energyEarned,
     this.onRunEnd,
+    this.onFloorsCleared,
   });
 
   final int floorReached;
@@ -27,7 +29,11 @@ class ResultScreen extends StatelessWidget {
   /// Floor the run started on; もう一度 starts there again.
   final int startFloor;
   final int? goldEarned;
+
+  /// Energy from first big boss clears; shown only when above zero.
+  final int? energyEarned;
   final int Function(int floorReached)? onRunEnd;
+  final int Function(int floorsCleared)? onFloorsCleared;
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +93,21 @@ class ResultScreen extends StatelessWidget {
                   ),
                 ),
               ],
+              if ((energyEarned ?? 0) > 0) ...[
+                const SizedBox(height: 8),
+                Panel(
+                  child: Row(
+                    children: [
+                      const Text(
+                        '大ボス初回撃破',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const Spacer(),
+                      Text('+${energyText(energyEarned!)}'),
+                    ],
+                  ),
+                ),
+              ],
               const Spacer(),
               FilledButton(
                 style: primaryButton(),
@@ -97,6 +118,7 @@ class ResultScreen extends StatelessWidget {
                       files: files,
                       startFloor: startFloor,
                       onRunEnd: onRunEnd,
+                      onFloorsCleared: onFloorsCleared,
                     ),
                   ),
                 ),

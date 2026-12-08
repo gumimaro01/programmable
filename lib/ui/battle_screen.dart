@@ -18,6 +18,7 @@ class BattleScreen extends StatefulWidget {
     required this.files,
     this.startFloor = 1,
     this.onRunEnd,
+    this.onFloorsCleared,
   });
 
   final Hardware hardware;
@@ -29,6 +30,10 @@ class BattleScreen extends StatefulWidget {
   /// Called once with the floor reached when the run ends; returns the gold
   /// earned. Null for debug runs, which give no reward.
   final int Function(int floorReached)? onRunEnd;
+
+  /// Called once with the highest floor fully cleared when the run ends;
+  /// returns the energy earned from first big boss clears.
+  final int Function(int floorsCleared)? onFloorsCleared;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
@@ -79,6 +84,7 @@ class _BattleScreenState extends State<BattleScreen>
     _finished = true;
     _ticker.stop();
     final gold = widget.onRunEnd?.call(_engine.floor);
+    final energy = widget.onFloorsCleared?.call(_engine.floorsCleared);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => ResultScreen(
@@ -88,7 +94,9 @@ class _BattleScreenState extends State<BattleScreen>
           files: widget.files,
           startFloor: widget.startFloor,
           goldEarned: gold,
+          energyEarned: energy,
           onRunEnd: widget.onRunEnd,
+          onFloorsCleared: widget.onFloorsCleared,
         ),
       ),
     );

@@ -43,11 +43,14 @@ void main() {
     });
 
     test('data mining rates add up to 100% and drop with rarity', () {
-      expect(gachaRates.values.fold(0, (a, b) => a + b), 1000);
-      final rates = [for (final r in Rarity.values) gachaRates[r]!];
-      for (var i = 1; i < rates.length; i++) {
-        expect(rates[i], lessThan(rates[i - 1]));
+      for (final kind in GachaKind.values) {
+        expect(kind.rates.values.fold(0, (a, b) => a + b), 1000);
+        final rates = [for (final r in Rarity.values) ?kind.rates[r]];
+        for (var i = 1; i < rates.length; i++) {
+          expect(rates[i], lessThan(rates[i - 1]));
+        }
       }
+      expect(gachaRates, GachaKind.normal.rates);
     });
   });
 
