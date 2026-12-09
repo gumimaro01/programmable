@@ -14,13 +14,18 @@ import 'package:programmable/game/parts.dart';
 
 PartSpec shop(String id) => shopParts.firstWhere((p) => p.id == id);
 
-/// Best loadout the shop sells today: Lv5 board, CPU 3.5x, SSD 9 and
+/// Best loadout the shop sells today: Lv5 board, 380W power supply, CPU 3.5x,
+/// SSD 9 and
 /// RAM 24GB + 10GB + 6GB. Found with tool/balance_search.dart: with the
 /// 24GB stick, three big sticks beat six small ones. Built through
 /// [Rig.fit] so it stays legal.
 Hardware bestHardware() {
   final rig = Rig(boardIndex: boardLevels.length - 1);
   OwnedPart fitted(PartKind k) => rig.fitted(k).first;
+  expect(
+    rig.fit(rig.add(shop('psu_380')), replacing: fitted(PartKind.psu)),
+    isNull,
+  );
   expect(
     rig.fit(rig.add(shop('cpu_3_5')), replacing: fitted(PartKind.cpu)),
     isNull,
@@ -35,7 +40,7 @@ Hardware bestHardware() {
   );
   expect(rig.fit(rig.add(shop('ram_10'))), isNull);
   expect(rig.fit(rig.add(shop('ram_6'))), isNull);
-  expect(rig.hardCost, lessThanOrEqualTo(rig.board.costLimit));
+  expect(rig.powerUsed, lessThanOrEqualTo(rig.powerLimit));
   return rig.hardware;
 }
 

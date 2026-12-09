@@ -19,6 +19,7 @@ const _kindOptions = <PartKind?, String>{
   PartKind.cpu: 'CPU',
   PartKind.ram: 'RAM',
   PartKind.ssd: 'SSD',
+  PartKind.psu: '電源',
 };
 
 class _PartsShopScreenState extends State<PartsShopScreen> {
@@ -63,7 +64,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                         : 'HARD Lv${next.level}',
                     detail: next == null
                         ? 'これ以上アップグレードできません'
-                        : 'コスト上限 ${next.costLimit} ・ RAM ${next.ramSlots}枚 ・ SSD ${next.ssdSlots}枚まで',
+                        : 'RAM ${next.ramSlots}枚 ・ SSD ${next.ssdSlots}枚まで',
                     note: 'すぐに反映',
                     price: next?.price,
                     enabled: game.upgradeBoardError() == null,
@@ -86,7 +87,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                         title: spec.title,
                         detail: spec.detail,
                         note:
-                            'コスト ${spec.hardCost} ・ 所持 ${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
+                            '${spec.powerText} ・ 所持 ${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
                         price: spec.price,
                         enabled: game.buyPartError(spec) == null,
                         onBuy: () => _toast(

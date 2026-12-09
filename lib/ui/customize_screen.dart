@@ -81,9 +81,7 @@ class CustomizeScreen extends StatelessWidget {
                   part.spec.label,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                subtitle: Text(
-                  '${part.spec.detail} ・ コスト ${part.spec.hardCost}',
-                ),
+                subtitle: Text('${part.spec.detail} ・ ${part.spec.powerText}'),
               ),
               ListTile(
                 leading: const Icon(Icons.swap_horiz),
@@ -129,9 +127,9 @@ class CustomizeScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Meter(
-                      label: 'SPEC 構成コスト',
-                      valueText: '${game.hardCost} / ${game.hardCostLimit}',
-                      value: game.hardCost / game.hardCostLimit,
+                      label: 'SPEC 消費電力',
+                      valueText: '${game.powerUsed}W / ${game.powerLimit}W',
+                      value: game.powerUsed / game.powerLimit,
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -177,7 +175,7 @@ class CustomizeScreen extends StatelessWidget {
                           for (final p in rig.fitted(kind))
                             _SlotTile(
                               label: p.spec.label,
-                              sub: 'コスト ${p.spec.hardCost}',
+                              sub: p.spec.powerText,
                               filled: true,
                               onTap: () => _fittedActions(context, game, p),
                             ),
@@ -361,7 +359,7 @@ class _SpareTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      error ?? 'コスト ${part.spec.hardCost} ・ タップで装着',
+                      error ?? '${part.spec.powerText} ・ タップで装着',
                       style: const TextStyle(fontSize: 10, color: muted),
                     ),
                   ],

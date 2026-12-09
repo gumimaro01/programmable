@@ -43,7 +43,8 @@ void main() {
     expect(l.files[1].blockIds, extra.blockIds);
     expect(l.rig.boardIndex, 1);
     expect(l.hardware.ramGb, [4, 2]);
-    expect(l.hardCost, s.hardCost);
+    expect(l.powerUsed, s.powerUsed);
+    expect(l.powerLimit, s.powerLimit);
     expect([for (final f in l.ramAssignment) f?.name], ['main.prg', 'sub.prg']);
     expect(l.runFiles.length, 2);
 
@@ -54,6 +55,36 @@ void main() {
     final partIds = {for (final p in l.rig.owned) p.id};
     l.buyPart(shopParts.first);
     expect(partIds.contains(l.rig.owned.last.id), isFalse);
+  });
+
+  test('a save from before power supplies gets one matching its HARD', () {
+    final s = GameState(gold: 100000);
+    for (var i = 0; i < 3; i++) {
+      s.upgradeBoard();
+    }
+    final json = (jsonDecode(jsonEncode(s.toJson())) as Map)
+        .cast<String, Object?>();
+    final rig = (json['rig'] as Map).cast<String, Object?>();
+    final owned = (rig['owned'] as List).cast<Map>();
+    final psuIds = {
+      for (final p in owned)
+        if (p['kind'] == 'psu') p['id'],
+    };
+    rig['owned'] = [
+      for (final p in owned)
+        if (p['kind'] != 'psu')
+          {...p..remove('power'), 'hardCost': 3, 'spec': 'old_${p['spec']}'},
+    ];
+    rig['fitted'] = [
+      for (final id in rig['fitted'] as List)
+        if (!psuIds.contains(id)) id,
+    ];
+
+    final l = GameState()..restore(json);
+
+    expect(l.rig.boardIndex, 3);
+    expect(l.powerLimit, 280);
+    expect(l.powerUsed, 90); // three old parts of hard cost 3
   });
 
   test('the save format is versioned', () {

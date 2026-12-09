@@ -55,9 +55,9 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Meter(
-                      label: '構成コスト',
-                      valueText: '${game.hardCost} / ${game.hardCostLimit}',
-                      value: game.hardCost / game.hardCostLimit,
+                      label: '消費電力',
+                      valueText: '${game.powerUsed}W / ${game.powerLimit}W',
+                      value: game.powerUsed / game.powerLimit,
                     ),
                     const SizedBox(height: 8),
                     _row('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),

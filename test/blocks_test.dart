@@ -46,8 +46,8 @@ void main() {
     }
   });
 
-  test('the shop sells 10 models of each part kind', () {
-    for (final k in PartKind.values) {
+  test('the shop sells 10 models of CPU, RAM and SSD', () {
+    for (final k in [PartKind.cpu, PartKind.ram, PartKind.ssd]) {
       expect(shopParts.where((p) => p.kind == k).length, 10, reason: k.label);
     }
   });
