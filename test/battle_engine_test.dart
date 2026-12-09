@@ -348,5 +348,20 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('RAM sticks are pooled: 4GB + 1GB runs a 5GB file', () {
+      const fiveGb = ProgramFile('z', [
+        BlockType.heavyAttack,
+        BlockType.heavyAttack,
+        BlockType.normalAttack,
+      ]);
+      const hw = Hardware(ramGb: [4.0, 1.0]);
+      expect(hw.totalRamGb, 5.0);
+      expect(BattleEngine(hardware: hw, files: [fiveGb]).runners, hasLength(1));
+      expect(
+        () => BattleEngine(hardware: hw, files: [fiveGb, fiveGb]),
+        throwsArgumentError,
+      );
+    });
   });
 }

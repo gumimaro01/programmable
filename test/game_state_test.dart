@@ -137,28 +137,67 @@ void main() {
       expect(s.ramAssignment, [null, f]);
     });
 
-    test('a file too big for the RAM stick is refused', () {
+    test('RAM is the sum of every stick (4GB + 1GB = 5GB)', () {
       final s = emptyState(
-        inventory: [BlockType.heavyAttack, BlockType.boost],
-        hardware: const Hardware(ramGb: [4.0, 2.0]),
+        inventory: [
+          BlockType.heavyAttack,
+          BlockType.heavyAttack,
+          BlockType.normalAttack,
+          BlockType.normalAttack,
+        ],
+        hardware: const Hardware(ramGb: [4.0, 1.0], ssdBlocks: 10),
       );
+      expect(s.maxRamGb, 5.0);
       final f = s.createFile();
-      s.addBlock(f, BlockType.heavyAttack);
-      s.addBlock(f, BlockType.boost);
-      expect(s.assignRam(1, f), isNotNull);
-      expect(s.ramAssignment[1], isNull);
+      expect(s.addBlock(f, BlockType.heavyAttack), isNull);
+      expect(s.addBlock(f, BlockType.heavyAttack), isNull);
+      // 4GB used; the 1GB stick makes room for one more 1GB block.
+      expect(s.addBlock(f, BlockType.normalAttack), isNull);
+      expect(s.costOf(f), 5.0);
+      expect(s.addBlock(f, BlockType.normalAttack), isNotNull);
+      // A 5GB file runs on either slot and goes into battle.
+      expect(s.assignRam(1, f), isNull);
+      expect(s.runFiles.single.totalCostGb, 5.0);
+      expect(s.runHardware.totalRamGb, 5.0);
     });
 
-    test('runHardware lines up RAM sticks with runFiles', () {
+    test('running files share the pooled RAM', () {
       final s = emptyState(
-        inventory: [BlockType.normalAttack],
+        inventory: [
+          BlockType.heavyAttack,
+          BlockType.heavyAttack,
+          BlockType.boost,
+        ],
         hardware: const Hardware(ramGb: [4.0, 2.0]),
       );
-      final f = s.createFile();
-      s.addBlock(f, BlockType.normalAttack);
-      s.assignRam(1, f);
-      expect(s.runFiles.length, 1);
-      expect(s.runHardware.ramGb, [2.0]);
+      final a = s.createFile();
+      s.addBlock(a, BlockType.heavyAttack);
+      s.addBlock(a, BlockType.heavyAttack);
+      final b = s.createFile();
+      s.addBlock(b, BlockType.boost);
+      expect(s.assignRam(0, a), isNull);
+      expect(s.assignRam(1, b), isNull);
+      expect(s.ramUsedGb(), 6.0);
+      expect(s.runFiles.length, 2);
+    });
+
+    test('a file over the pooled RAM left is refused', () {
+      final s = emptyState(
+        inventory: [
+          BlockType.heavyAttack,
+          BlockType.heavyAttack,
+          BlockType.heavyAttack,
+        ],
+        hardware: const Hardware(ramGb: [4.0, 1.0]),
+      );
+      final a = s.createFile();
+      s.addBlock(a, BlockType.heavyAttack);
+      s.addBlock(a, BlockType.heavyAttack);
+      final b = s.createFile();
+      s.addBlock(b, BlockType.heavyAttack);
+      expect(s.assignRam(0, a), isNull);
+      expect(s.assignRam(1, b), isNotNull);
+      expect(s.ramAssignment[1], isNull);
     });
 
     test('recordRun pays for cleared floors and keeps the best floor', () {

@@ -335,14 +335,18 @@ class BattleEngine {
     if (runners.isEmpty) {
       throw ArgumentError('実行するプログラムファイルがありません');
     }
-    for (var i = 0; i < runners.length; i++) {
-      final errors = runners[i].file.validate(
+    for (final r in runners) {
+      final errors = r.file.validate(
         ssdBlocks: hardware.ssdBlocks,
-        ramGb: hardware.ramGb[i],
+        ramGb: hardware.totalRamGb,
       );
       if (errors.isNotEmpty) {
-        throw ArgumentError('${runners[i].file.name}: ${errors.join(', ')}');
+        throw ArgumentError('${r.file.name}: ${errors.join(', ')}');
       }
+    }
+    final used = runners.fold(0.0, (a, r) => a + r.file.totalCostGb);
+    if (used > hardware.totalRamGb + 1e-9) {
+      throw ArgumentError('RAM超過: 合計 $used/${hardware.totalRamGb}GB');
     }
     if (startFloor < 1 || startFloor > maxFloor) {
       throw ArgumentError.value(startFloor, 'startFloor');
