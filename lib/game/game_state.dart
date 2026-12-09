@@ -145,8 +145,30 @@ const int bossFirstClearEnergy = 5;
 /// Floors with a big boss.
 const int bigBossInterval = 100;
 
-/// Gold earned at the end of a run. PLACEHOLDER: 10G per floor reached.
-int goldForFloor(int floor) => floor * 10;
+/// Gold for clearing [floor] once: `10 + floor ~/ 10`, x5 for a mid-boss
+/// and x20 for a big boss (docs/game_spec.md 5.1). PLACEHOLDER.
+int goldForFloor(int floor) {
+  final base = 10 + floor ~/ 10;
+  return switch (rankForFloor(floor)) {
+    EnemyRank.normal => base,
+    EnemyRank.midBoss => base * 5,
+    EnemyRank.boss => base * 20,
+  };
+}
+
+/// Gold for a run that started on [startFloor] and fully cleared every
+/// floor up to [floorsCleared]: the sum of [goldForFloor] over the floors
+/// cleared in this run. The floor the run ended on pays nothing.
+int goldForRun(int startFloor, int floorsCleared) {
+  var total = 0;
+  for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
+    total += goldForFloor(f);
+  }
+  return total;
+}
+
+/// What a finished run paid out.
+typedef RunReward = ({int gold, int energy});
 
 /// Version of the save format written by [GameState.toJson]. Bump it when
 /// the format changes and teach [GameState.restore] to read older versions.
@@ -608,13 +630,22 @@ class GameState extends ChangeNotifier {
   /// Starts over with a brand-new game (for testing).
   void reset() => restore(GameState().toJson());
 
-  /// Records a finished run and returns the gold earned.
-  int recordRun(int floorReached) {
-    final reward = goldForFloor(floorReached);
+  /// Records a finished run that started on [startFloor] and ended on
+  /// [floorReached] with every floor up to [floorsCleared] cleared (by
+  /// default all floors below [floorReached]). Pays gold for the floors
+  /// cleared in this run and energy for first big boss clears.
+  RunReward recordRun(
+    int floorReached, {
+    int startFloor = 1,
+    int? floorsCleared,
+  }) {
+    final cleared = floorsCleared ?? floorReached - 1;
+    final reward = goldForRun(startFloor, cleared);
     gold += reward;
     bestFloor = math.max(bestFloor, floorReached);
+    final energy = recordFloorsCleared(cleared);
     notifyListeners();
-    return reward;
+    return (gold: reward, energy: energy);
   }
 
   /// Pays out energy for big bosses cleared for the first time, given the

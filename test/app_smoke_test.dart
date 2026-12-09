@@ -13,7 +13,15 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('FLOOR 1 / 1000'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
+    // Fight until a floor is cleared; only cleared floors pay gold.
+    for (
+      var i = 0;
+      i < 600 && find.text('FLOOR 1 / 1000').evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('FLOOR 1 / 1000'), findsNothing);
     await tester.tap(find.text('帰還'));
     await tester.pumpAndSettle();
     expect(find.text('RUN COMPLETE'), findsOneWidget);

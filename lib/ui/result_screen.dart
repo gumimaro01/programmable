@@ -18,7 +18,6 @@ class ResultScreen extends StatelessWidget {
     this.goldEarned,
     this.energyEarned,
     this.onRunEnd,
-    this.onFloorsCleared,
   });
 
   final int floorReached;
@@ -32,8 +31,7 @@ class ResultScreen extends StatelessWidget {
 
   /// Energy from first big boss clears; shown only when above zero.
   final int? energyEarned;
-  final int Function(int floorReached)? onRunEnd;
-  final int Function(int floorsCleared)? onFloorsCleared;
+  final RunEnd? onRunEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +116,6 @@ class ResultScreen extends StatelessWidget {
                       files: files,
                       startFloor: startFloor,
                       onRunEnd: onRunEnd,
-                      onFloorsCleared: onFloorsCleared,
                     ),
                   ),
                 ),

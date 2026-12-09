@@ -124,7 +124,6 @@ class HomeScreen extends StatelessWidget {
                             files: runFiles,
                             startFloor: startFloor,
                             onRunEnd: game.recordRun,
-                            onFloorsCleared: game.recordFloorsCleared,
                           ),
                         ),
                       ),
