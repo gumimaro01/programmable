@@ -26,7 +26,7 @@ void main() {
     await openTab(tester, 'カスタマイズ');
     expect(find.text('HARD Lv1'), findsOneWidget);
     await openTab(tester, 'ガチャ');
-    expect(find.text('排出率'), findsOneWidget);
+    expect(find.text('ノーマルガチャの排出率'), findsOneWidget);
     await openTab(tester, 'ホーム');
     expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
   });
@@ -56,10 +56,37 @@ void main() {
     final state = GameState(gold: gachaSinglePrice);
     await tester.pumpWidget(ProgrammableApp(state: state));
     await openTab(tester, 'ガチャ');
-    await tester.tap(find.text('1回 ${gachaSinglePrice}G'));
+    await tester.tap(find.text('1回 2,000G'));
     await tester.pumpAndSettle();
     expect(find.textContaining('取得:'), findsOneWidget);
     expect(state.gold, 0);
+  });
+
+  testWidgets('the rare gacha is locked before 100F and spins with energy', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final state = GameState(energy: 50, bestFloor: 99);
+    await tester.pumpWidget(ProgrammableApp(state: state));
+    await openTab(tester, 'ガチャ');
+    await tester.tap(find.text('レアガチャ（未解放）'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('100F到達で解放'), findsOneWidget);
+    await tester.tap(find.text('10連 エネルギー45'));
+    await tester.pumpAndSettle();
+    expect(state.energy, 50);
+
+    state.recordRun(100);
+    await tester.pumpAndSettle();
+    expect(find.text('レアガチャ'), findsOneWidget);
+    expect(find.text('レアガチャの排出率'), findsOneWidget);
+    await tester.tap(find.text('10連 エネルギー45'));
+    await tester.pumpAndSettle();
+    expect(state.energy, 5);
+    expect(find.textContaining('取得:'), findsNWidgets(10));
+    expect(find.textContaining('取得: [C]'), findsNothing);
   });
 
   testWidgets('buy a CPU in the shop and swap it in on customize', (

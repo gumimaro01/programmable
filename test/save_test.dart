@@ -164,6 +164,25 @@ void main() {
     expect(state.gold, 1234);
     expect(store, same(device));
   });
+
+  test('energy and boss clears survive save and load', () {
+    final s = GameState()..recordFloorsCleared(200);
+    final l = roundTrip(s);
+    expect(l.energy, 2 * bossFirstClearEnergy);
+    expect(l.bestCleared, 200);
+    expect(l.recordFloorsCleared(200), 0);
+  });
+
+  test('older saves start with no energy and no unpaid boss clears', () {
+    final json = GameState().toJson()
+      ..remove('energy')
+      ..remove('bestCleared')
+      ..['bestFloor'] = 350;
+    final l = GameState()..restore(json);
+    expect(l.energy, 0);
+    expect(l.recordFloorsCleared(349), 0);
+    expect(l.recordFloorsCleared(400), bossFirstClearEnergy);
+  });
 }
 
 class _ThrowingStore implements SaveStore {

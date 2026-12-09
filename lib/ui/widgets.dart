@@ -119,14 +119,20 @@ class ScreenHeader extends StatelessWidget {
   }
 }
 
-String goldText(int gold) {
-  final s = gold.toString();
+String goldText(int gold) => 'G ${withCommas(gold)}';
+
+/// Energy amount, e.g. "E 45".
+String energyText(int energy) => 'E ${withCommas(energy)}';
+
+/// [n] with thousands separators, e.g. "18,000".
+String withCommas(int n) {
+  final s = n.toString();
   final buf = StringBuffer();
   for (var i = 0; i < s.length; i++) {
     if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
     buf.write(s[i]);
   }
-  return 'G $buf';
+  return buf.toString();
 }
 
 /// Small bordered tag, e.g. "ATK" or "SR".

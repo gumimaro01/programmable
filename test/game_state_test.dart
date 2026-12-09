@@ -179,7 +179,7 @@ void main() {
 
     test('single and ten pulls charge their price and add blocks', () {
       final s = emptyState(
-        gold: gachaSinglePrice + gachaTenPrice,
+        gold: gachaSinglePrice + gachaTenPrice, // 2,000G + 18,000G
         random: math.Random(1),
       );
       expect(s.mine(1)!.length, 1);
@@ -195,6 +195,69 @@ void main() {
       for (final r in rates.keys) {
         expect(BlockType.values.any((t) => rarityOf(t) == r), isTrue);
       }
+    });
+
+    test('prices follow the spec', () {
+      expect(GachaKind.normal.price(1, GachaCurrency.gold), 2000);
+      expect(GachaKind.normal.price(10, GachaCurrency.gold), 18000);
+      expect(GachaKind.rare.price(1, GachaCurrency.gold), 10000);
+      expect(GachaKind.rare.price(10, GachaCurrency.gold), 90000);
+      expect(GachaKind.normal.price(1, GachaCurrency.energy), 1);
+      expect(GachaKind.normal.price(10, GachaCurrency.energy), 9);
+      expect(GachaKind.rare.price(1, GachaCurrency.energy), 5);
+      expect(GachaKind.rare.price(10, GachaCurrency.energy), 45);
+    });
+
+    test('energy pays instead of gold', () {
+      final s = emptyState(gold: 0, random: math.Random(2))..energy = 10;
+      expect(s.mine(1, currency: GachaCurrency.energy)!.length, 1);
+      expect(s.mine(10, currency: GachaCurrency.energy)!.length, 10);
+      expect(s.energy, 0);
+      expect(s.mine(1, currency: GachaCurrency.energy), isNull);
+      expect(s.mineError(1, currency: GachaCurrency.energy), 'エネルギーが足りません');
+      expect(s.inventory.length, 11);
+    });
+
+    test('the rare gacha opens at 100F and only gives R or higher', () {
+      final s = emptyState(gold: 1000000, random: math.Random(3));
+      s.bestFloor = 99;
+      expect(s.mine(1, kind: GachaKind.rare), isNull);
+      expect(s.mineError(1, kind: GachaKind.rare), contains('100F'));
+      expect(s.gold, 1000000);
+      s.bestFloor = 100;
+      for (var i = 0; i < 10; i++) {
+        final got = s.mine(10, kind: GachaKind.rare)!;
+        for (final t in got) {
+          expect(rarityOf(t).index, greaterThanOrEqualTo(Rarity.r.index));
+        }
+      }
+      expect(s.gold, 1000000 - 10 * 90000);
+      expect(GachaKind.rare.effectiveRates.keys, isNot(contains(Rarity.c)));
+    });
+
+    test('every 10-pull holds its guaranteed rarity', () {
+      final s = emptyState(gold: 0, random: math.Random(4))
+        ..energy = 100000
+        ..bestFloor = 100;
+      for (final kind in GachaKind.values) {
+        for (var i = 0; i < 200; i++) {
+          final got = s.mine(10, kind: kind, currency: GachaCurrency.energy)!;
+          expect(
+            got.any((t) => rarityOf(t).index >= kind.tenGuarantee.index),
+            isTrue,
+          );
+        }
+      }
+    });
+
+    test('big bosses give energy once, on the first clear', () {
+      final s = emptyState();
+      expect(s.recordFloorsCleared(99), 0);
+      expect(s.recordFloorsCleared(250), 2 * bossFirstClearEnergy);
+      expect(s.recordFloorsCleared(250), 0);
+      expect(s.recordFloorsCleared(300), bossFirstClearEnergy);
+      expect(s.recordFloorsCleared(1000), 7 * bossFirstClearEnergy);
+      expect(s.energy, 10 * bossFirstClearEnergy);
     });
   });
 
