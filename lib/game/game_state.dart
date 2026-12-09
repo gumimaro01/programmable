@@ -273,8 +273,9 @@ class GameState extends ChangeNotifier {
 
   OwnedBlock block(int id) => inventory.firstWhere((b) => b.id == id);
 
-  /// Largest RAM stick; a file must fit it to run anywhere.
-  double get maxRamGb => hardware.ramGb.reduce(math.max);
+  /// All RAM sticks' capacity added together (4GB + 1GB = 5GB). RAM is
+  /// pooled, so one file can use up to this much.
+  double get maxRamGb => hardware.totalRamGb;
 
   // ---- program files ------------------------------------------------------
 
@@ -485,13 +486,33 @@ class GameState extends ChangeNotifier {
     return i < 0 ? null : i;
   }
 
+  /// RAM used by the running files, other than the one on [exceptSlot].
+  double ramUsedGb({int? exceptSlot}) {
+    var used = 0.0;
+    for (var i = 0; i < ramAssignment.length; i++) {
+      final f = ramAssignment[i];
+      if (f != null && i != exceptSlot) used += costOf(f);
+    }
+    return used;
+  }
+
   /// Puts [f] (or nothing) on RAM [slot]. A file runs on one RAM at a time.
-  /// Returns an error message if [f] does not fit that RAM stick.
+  /// RAM is pooled: returns an error message if [f] plus the other running
+  /// files would go over all RAM sticks' combined capacity.
   String? assignRam(int slot, SavedFile? f) {
     if (f != null) {
       final errors = toProgram(f)
-          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[slot]);
+          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: maxRamGb);
       if (errors.isNotEmpty) return errors.join(' / ');
+      final others = [
+        for (var i = 0; i < ramAssignment.length; i++)
+          if (i != slot && ramAssignment[i] != null && ramAssignment[i] != f)
+            ramAssignment[i]!,
+      ];
+      final used = others.fold(0.0, (a, o) => a + costOf(o)) + costOf(f);
+      if (used > maxRamGb + 1e-9) {
+        return 'RAMが足りません（合計 ${gb(used)}/${gb(maxRamGb)}GB）';
+      }
       for (var i = 0; i < ramAssignment.length; i++) {
         if (ramAssignment[i] == f) ramAssignment[i] = null;
       }
@@ -501,42 +522,28 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
-  /// Files to hand the battle engine, in RAM order. Empty RAM slots and
-  /// files that no longer fit are skipped.
+  /// Files to hand the battle engine, in RAM order. Empty RAM slots are
+  /// skipped, and so is a file that no longer fits the RAM left over by the
+  /// files before it (all sticks' capacity is pooled).
   List<ProgramFile> get runFiles {
     final out = <ProgramFile>[];
-    for (var i = 0; i < ramAssignment.length; i++) {
-      final f = ramAssignment[i];
+    var used = 0.0;
+    for (final f in ramAssignment) {
       if (f == null) continue;
       final p = toProgram(f);
       if (p
-          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[i])
+          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: maxRamGb - used)
           .isEmpty) {
         out.add(p);
+        used += p.totalCostGb;
       }
     }
     return out;
   }
 
-  /// Hardware matching [runFiles] (RAM sticks that actually run a file),
-  /// since the battle engine pairs file i with RAM stick i.
-  Hardware get runHardware {
-    final ram = <double>[];
-    for (var i = 0; i < ramAssignment.length; i++) {
-      final f = ramAssignment[i];
-      if (f == null) continue;
-      if (toProgram(f)
-          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: hardware.ramGb[i])
-          .isEmpty) {
-        ram.add(hardware.ramGb[i]);
-      }
-    }
-    return Hardware(
-      cpuSpeed: hardware.cpuSpeed,
-      ramGb: ram.isEmpty ? hardware.ramGb : ram,
-      ssdBlocks: hardware.ssdBlocks,
-    );
-  }
+  /// Hardware for the battle engine. RAM is pooled, so this is the fitted
+  /// hardware as is.
+  Hardware get runHardware => hardware;
 
   // ---- save data ------------------------------------------------------------
 

@@ -136,10 +136,7 @@ class CustomizeScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _spec('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
-                        _spec(
-                          'RAM',
-                          '${gb(hw.ramGb.fold(0.0, (a, b) => a + b))}GB',
-                        ),
+                        _spec('RAM', '${gb(hw.totalRamGb)}GB'),
                         _spec('SSD容量', '${hw.ssdBlocks}ブロック'),
                         _spec('GPU', '—'),
                       ],
@@ -214,6 +211,11 @@ class CustomizeScreen extends StatelessWidget {
               const Text(
                 'RAMで実行するファイル',
                 style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text(
+                'RAMは合計 ${gb(hw.totalRamGb)}GB を共有'
+                '（使用中 ${gb(game.ramUsedGb())}GB）',
+                style: const TextStyle(fontSize: 12, color: muted),
               ),
               const SizedBox(height: 8),
               for (var i = 0; i < hw.ramCount; i++)

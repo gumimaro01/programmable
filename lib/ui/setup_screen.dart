@@ -138,7 +138,7 @@ class _FileTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final errors = file.validate(
       ssdBlocks: hardware.ssdBlocks,
-      ramGb: hardware.ramGb.first,
+      ramGb: hardware.totalRamGb,
     );
     return InkWell(
       onTap: onTap,
@@ -162,7 +162,7 @@ class _FileTile extends StatelessWidget {
                 const Spacer(),
                 Text(
                   '${file.blocks.length}/${hardware.ssdBlocks}ブロック ・ '
-                  '${file.totalCostGb.toStringAsFixed(0)}/${hardware.ramGb.first.toStringAsFixed(0)}GB',
+                  '${file.totalCostGb.toStringAsFixed(0)}/${hardware.totalRamGb.toStringAsFixed(0)}GB',
                   style: const TextStyle(fontSize: 11, color: muted),
                 ),
               ],
