@@ -161,12 +161,50 @@ void main() {
       expect(s.runHardware.ramGb, [2.0]);
     });
 
-    test('recordRun adds gold and keeps the best floor', () {
+    test('recordRun pays for cleared floors and keeps the best floor', () {
       final s = emptyState();
-      expect(s.recordRun(12), goldForFloor(12));
+      expect(s.recordRun(12).gold, goldForRun(1, 11));
       s.recordRun(5);
-      expect(s.gold, goldForFloor(12) + goldForFloor(5));
+      expect(s.gold, goldForRun(1, 11) + goldForRun(1, 4));
       expect(s.bestFloor, 12);
+    });
+
+    test('gold grows with the floor and pays more for bosses', () {
+      expect(goldForFloor(1), 10);
+      expect(goldForFloor(59), 15);
+      expect(goldForFloor(10), 11 * 5);
+      expect(goldForFloor(100), 20 * 20);
+      expect(goldForFloor(1000), 110 * 20);
+    });
+
+    test('run gold matches the spec table', () {
+      expect(goldForRun(1, 50), 865);
+      expect(goldForRun(1, 100), 2380);
+      expect(goldForRun(1, 300), 11790);
+      expect(goldForRun(1, 1000), 93550);
+    });
+
+    test('only floors cleared in this run pay', () {
+      final s = emptyState()..bestFloor = 600;
+      // Started on 491F and lost on 520F: 491F to 519F pay.
+      expect(
+        s.recordRun(520, startFloor: 491, floorsCleared: 519).gold,
+        goldForRun(491, 519),
+      );
+      // Losing on the start floor pays nothing.
+      expect(s.recordRun(491, startFloor: 491).gold, 0);
+      // A full clear pays every floor from the start, 1000F included.
+      expect(
+        s.recordRun(1000, startFloor: 991, floorsCleared: 1000).gold,
+        goldForRun(991, 1000),
+      );
+    });
+
+    test('recordRun also pays first big boss clears in energy', () {
+      final s = emptyState();
+      expect(s.recordRun(101).energy, bossFirstClearEnergy);
+      expect(s.recordRun(101).energy, 0);
+      expect(s.energy, bossFirstClearEnergy);
     });
   });
 

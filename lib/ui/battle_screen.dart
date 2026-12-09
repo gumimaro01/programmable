@@ -6,9 +6,17 @@ import '../battle/battle_engine.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
 import '../game/catalog.dart';
+import '../game/game_state.dart';
 import 'enemy_painter.dart';
 import 'result_screen.dart';
 import 'widgets.dart';
+
+/// Records a finished run; see [GameState.recordRun].
+typedef RunEnd = RunReward Function(
+  int floorReached, {
+  int startFloor,
+  int? floorsCleared,
+});
 
 /// 07 バトル screen from the wireframe, text and simple shapes only.
 class BattleScreen extends StatefulWidget {
@@ -18,7 +26,6 @@ class BattleScreen extends StatefulWidget {
     required this.files,
     this.startFloor = 1,
     this.onRunEnd,
-    this.onFloorsCleared,
   });
 
   final Hardware hardware;
@@ -27,13 +34,9 @@ class BattleScreen extends StatefulWidget {
   /// Floor the run starts on.
   final int startFloor;
 
-  /// Called once with the floor reached when the run ends; returns the gold
-  /// earned. Null for debug runs, which give no reward.
-  final int Function(int floorReached)? onRunEnd;
-
-  /// Called once with the highest floor fully cleared when the run ends;
-  /// returns the energy earned from first big boss clears.
-  final int Function(int floorsCleared)? onFloorsCleared;
+  /// Called once when the run ends; returns the reward. Null for debug
+  /// runs, which give no reward.
+  final RunEnd? onRunEnd;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
@@ -83,8 +86,11 @@ class _BattleScreenState extends State<BattleScreen>
     if (_finished) return;
     _finished = true;
     _ticker.stop();
-    final gold = widget.onRunEnd?.call(_engine.floor);
-    final energy = widget.onFloorsCleared?.call(_engine.floorsCleared);
+    final reward = widget.onRunEnd?.call(
+      _engine.floor,
+      startFloor: widget.startFloor,
+      floorsCleared: _engine.floorsCleared,
+    );
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => ResultScreen(
@@ -93,10 +99,9 @@ class _BattleScreenState extends State<BattleScreen>
           hardware: widget.hardware,
           files: widget.files,
           startFloor: widget.startFloor,
-          goldEarned: gold,
-          energyEarned: energy,
+          goldEarned: reward?.gold,
+          energyEarned: reward?.energy,
           onRunEnd: widget.onRunEnd,
-          onFloorsCleared: widget.onFloorsCleared,
         ),
       ),
     );
