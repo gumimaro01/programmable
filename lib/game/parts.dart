@@ -4,24 +4,28 @@ import '../battle/hardware.dart';
 enum PartKind {
   cpu('CPU'),
   ram('RAM'),
-  ssd('SSD');
+  ssd('SSD'),
+  psu('電源');
 
   const PartKind(this.label);
   final String label;
 }
 
-/// A part model sold in the shop. [value] is the CPU speed, RAM GB or the
-/// SSD block count depending on [kind].
+/// A part model sold in the shop. [value] is the CPU speed, RAM GB, the SSD
+/// block count or the power supply's available power (W) depending on [kind].
 ///
-/// Prices, hard costs and values are PLACEHOLDERS except the initial three
-/// parts' values and hard costs (spec: CPU 1.0x cost 3, RAM 4GB cost 3, SSD 4
-/// blocks cost 2).
+/// [power] is the power (W) the part uses. Faster or bigger parts use more.
+/// A power supply uses none: it provides the budget the other parts share.
+///
+/// Prices, power and values are PLACEHOLDERS except the initial parts' values
+/// and power (spec: CPU 1.0x 30W, RAM 4GB 30W, SSD 4 blocks 20W, 100W power
+/// supply). The power numbers are the old hard costs x10.
 class PartSpec {
   const PartSpec({
     required this.id,
     required this.kind,
     required this.value,
-    required this.hardCost,
+    required this.power,
     required this.price,
     this.role,
   });
@@ -29,7 +33,9 @@ class PartSpec {
   final String id;
   final PartKind kind;
   final double value;
-  final int hardCost;
+
+  /// Power used, in W. 0 for a power supply.
+  final int power;
   final int price;
 
   /// Short role tag shown in the shop (省電力, 高効率, 最上位), or null for
@@ -40,6 +46,7 @@ class PartSpec {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
     PartKind.ssd => 'SSD ${_n(value)}ブロック',
+    PartKind.psu => '電源 ${_n(value)}W',
   };
 
   /// Shop title: the label plus the role tag, if any.
@@ -49,7 +56,12 @@ class PartSpec {
     PartKind.cpu => '処理速度 ${value.toStringAsFixed(1)}x',
     PartKind.ram => '1ファイルを実行。ブロックのコスト合計${_n(value)}GBまで',
     PartKind.ssd => 'ブロック容量 +${_n(value)}ブロック',
+    PartKind.psu => '利用可能電力 ${_n(value)}W',
   };
+
+  /// Power line shown in the shop and on the customize screen.
+  String get powerText =>
+      kind == PartKind.psu ? '供給 ${_n(value)}W' : '消費 ${power}W';
 }
 
 String _n(double v) =>
@@ -59,21 +71,28 @@ const cpu10 = PartSpec(
   id: 'cpu_1_0',
   kind: PartKind.cpu,
   value: 1.0,
-  hardCost: 3,
+  power: 30,
   price: 1000,
 );
 const ram4 = PartSpec(
   id: 'ram_4',
   kind: PartKind.ram,
   value: 4,
-  hardCost: 3,
+  power: 30,
   price: 3000,
+);
+const psu100 = PartSpec(
+  id: 'psu_100',
+  kind: PartKind.psu,
+  value: 100,
+  power: 0,
+  price: 0,
 );
 const ssd4 = PartSpec(
   id: 'ssd_4',
   kind: PartKind.ssd,
   value: 4,
-  hardCost: 2,
+  power: 20,
   price: 1500,
 );
 
@@ -84,9 +103,9 @@ final Map<String, PartSpec> partCatalog = {for (final s in shopParts) s.id: s};
 /// Parts sold in the shop, in display order. PLACEHOLDER numbers.
 ///
 /// Each kind has 10 models (counting the starter parts). Most follow one
-/// curve of value against hard cost; the others have a role:
-/// - 省電力: weak but costs 1-2, to leave hard cost for other parts.
-/// - 高効率: more value for the same hard cost, at a much higher price.
+/// curve of value against power; the others have a role:
+/// - 省電力: weak but uses 10-20W, to leave power for other parts.
+/// - 高効率: more value for the same power, at a much higher price.
 /// - 最上位: the strongest model, for the last HARD levels.
 const shopParts = <PartSpec>[
   cpu10,
@@ -94,7 +113,7 @@ const shopParts = <PartSpec>[
     id: 'cpu_0_8',
     kind: PartKind.cpu,
     value: 0.8,
-    hardCost: 2,
+    power: 20,
     price: 500,
     role: '省電力',
   ),
@@ -102,35 +121,35 @@ const shopParts = <PartSpec>[
     id: 'cpu_1_2',
     kind: PartKind.cpu,
     value: 1.2,
-    hardCost: 4,
+    power: 40,
     price: 1500,
   ),
   PartSpec(
     id: 'cpu_1_5',
     kind: PartKind.cpu,
     value: 1.5,
-    hardCost: 5,
+    power: 50,
     price: 4000,
   ),
   PartSpec(
     id: 'cpu_1_8',
     kind: PartKind.cpu,
     value: 1.8,
-    hardCost: 6,
+    power: 60,
     price: 8000,
   ),
   PartSpec(
     id: 'cpu_2_0',
     kind: PartKind.cpu,
     value: 2.0,
-    hardCost: 7,
+    power: 70,
     price: 15000,
   ),
   PartSpec(
     id: 'cpu_2_2',
     kind: PartKind.cpu,
     value: 2.2,
-    hardCost: 7,
+    power: 70,
     price: 25000,
     role: '高効率',
   ),
@@ -138,21 +157,21 @@ const shopParts = <PartSpec>[
     id: 'cpu_2_5',
     kind: PartKind.cpu,
     value: 2.5,
-    hardCost: 9,
+    power: 90,
     price: 30000,
   ),
   PartSpec(
     id: 'cpu_3_0',
     kind: PartKind.cpu,
     value: 3.0,
-    hardCost: 11,
+    power: 110,
     price: 60000,
   ),
   PartSpec(
     id: 'cpu_3_5',
     kind: PartKind.cpu,
     value: 3.5,
-    hardCost: 13,
+    power: 130,
     price: 120000,
     role: '最上位',
   ),
@@ -160,33 +179,27 @@ const shopParts = <PartSpec>[
     id: 'ram_1',
     kind: PartKind.ram,
     value: 1,
-    hardCost: 1,
+    power: 10,
     price: 300,
     role: '省電力',
   ),
-  PartSpec(id: 'ram_2', kind: PartKind.ram, value: 2, hardCost: 2, price: 1500),
+  PartSpec(id: 'ram_2', kind: PartKind.ram, value: 2, power: 20, price: 1500),
   PartSpec(
     id: 'ram_3',
     kind: PartKind.ram,
     value: 3,
-    hardCost: 2,
+    power: 20,
     price: 4000,
     role: '高効率',
   ),
   ram4,
-  PartSpec(id: 'ram_6', kind: PartKind.ram, value: 6, hardCost: 4, price: 6000),
-  PartSpec(
-    id: 'ram_8',
-    kind: PartKind.ram,
-    value: 8,
-    hardCost: 5,
-    price: 10000,
-  ),
+  PartSpec(id: 'ram_6', kind: PartKind.ram, value: 6, power: 40, price: 6000),
+  PartSpec(id: 'ram_8', kind: PartKind.ram, value: 8, power: 50, price: 10000),
   PartSpec(
     id: 'ram_10',
     kind: PartKind.ram,
     value: 10,
-    hardCost: 5,
+    power: 50,
     price: 25000,
     role: '高効率',
   ),
@@ -194,21 +207,21 @@ const shopParts = <PartSpec>[
     id: 'ram_12',
     kind: PartKind.ram,
     value: 12,
-    hardCost: 7,
+    power: 70,
     price: 20000,
   ),
   PartSpec(
     id: 'ram_16',
     kind: PartKind.ram,
     value: 16,
-    hardCost: 9,
+    power: 90,
     price: 40000,
   ),
   PartSpec(
     id: 'ram_24',
     kind: PartKind.ram,
     value: 24,
-    hardCost: 12,
+    power: 120,
     price: 100000,
     role: '最上位',
   ),
@@ -216,7 +229,7 @@ const shopParts = <PartSpec>[
     id: 'ssd_2',
     kind: PartKind.ssd,
     value: 2,
-    hardCost: 1,
+    power: 10,
     price: 300,
     role: '省電力',
   ),
@@ -225,17 +238,17 @@ const shopParts = <PartSpec>[
     id: 'ssd_5',
     kind: PartKind.ssd,
     value: 5,
-    hardCost: 2,
+    power: 20,
     price: 6000,
     role: '高効率',
   ),
-  PartSpec(id: 'ssd_6', kind: PartKind.ssd, value: 6, hardCost: 3, price: 2000),
-  PartSpec(id: 'ssd_8', kind: PartKind.ssd, value: 8, hardCost: 4, price: 5000),
+  PartSpec(id: 'ssd_6', kind: PartKind.ssd, value: 6, power: 30, price: 2000),
+  PartSpec(id: 'ssd_8', kind: PartKind.ssd, value: 8, power: 40, price: 5000),
   PartSpec(
     id: 'ssd_9',
     kind: PartKind.ssd,
     value: 9,
-    hardCost: 4,
+    power: 40,
     price: 15000,
     role: '高効率',
   ),
@@ -243,47 +256,81 @@ const shopParts = <PartSpec>[
     id: 'ssd_10',
     kind: PartKind.ssd,
     value: 10,
-    hardCost: 5,
+    power: 50,
     price: 10000,
   ),
   PartSpec(
     id: 'ssd_12',
     kind: PartKind.ssd,
     value: 12,
-    hardCost: 6,
+    power: 60,
     price: 20000,
   ),
   PartSpec(
     id: 'ssd_14',
     kind: PartKind.ssd,
     value: 14,
-    hardCost: 7,
+    power: 70,
     price: 40000,
   ),
   PartSpec(
     id: 'ssd_16',
     kind: PartKind.ssd,
     value: 16,
-    hardCost: 8,
+    power: 80,
     price: 80000,
+    role: '最上位',
+  ),
+  // Power supplies. Their capacities match the old HARD cost limits x10, so
+  // the strongest legal build stays the same.
+  psu100,
+  PartSpec(
+    id: 'psu_140',
+    kind: PartKind.psu,
+    value: 140,
+    power: 0,
+    price: 2000,
+  ),
+  PartSpec(
+    id: 'psu_200',
+    kind: PartKind.psu,
+    value: 200,
+    power: 0,
+    price: 5000,
+  ),
+  PartSpec(
+    id: 'psu_280',
+    kind: PartKind.psu,
+    value: 280,
+    power: 0,
+    price: 12000,
+  ),
+  PartSpec(
+    id: 'psu_380',
+    kind: PartKind.psu,
+    value: 380,
+    power: 0,
+    price: 30000,
     role: '最上位',
   ),
 ];
 
-/// HARD (motherboard) levels: how many parts of each kind fit and the total
-/// hard cost limit. Lv1 cost limit 10 is from the spec; the rest are
-/// PLACEHOLDERS.
+/// Power supply given to an old save (made before power supplies existed)
+/// with HARD at [boardIndex]: the one whose capacity equals that level's old
+/// cost limit, so the saved build stays legal.
+const legacyPsuIds = ['psu_100', 'psu_140', 'psu_200', 'psu_280', 'psu_380'];
+
+/// HARD (motherboard) levels: how many parts of each kind fit. HARD only adds
+/// slots; the power budget comes from the power supply. PLACEHOLDERS.
 class BoardLevel {
   const BoardLevel({
     required this.level,
-    required this.costLimit,
     required this.ramSlots,
     required this.ssdSlots,
     required this.price,
   });
 
   final int level;
-  final int costLimit;
   final int ramSlots;
   final int ssdSlots;
 
@@ -294,15 +341,16 @@ class BoardLevel {
     PartKind.cpu => 1,
     PartKind.ram => ramSlots,
     PartKind.ssd => ssdSlots,
+    PartKind.psu => 1,
   };
 }
 
 const boardLevels = <BoardLevel>[
-  BoardLevel(level: 1, costLimit: 10, ramSlots: 2, ssdSlots: 1, price: 0),
-  BoardLevel(level: 2, costLimit: 14, ramSlots: 3, ssdSlots: 2, price: 3000),
-  BoardLevel(level: 3, costLimit: 20, ramSlots: 4, ssdSlots: 2, price: 8000),
-  BoardLevel(level: 4, costLimit: 28, ramSlots: 5, ssdSlots: 2, price: 20000),
-  BoardLevel(level: 5, costLimit: 38, ramSlots: 6, ssdSlots: 3, price: 50000),
+  BoardLevel(level: 1, ramSlots: 2, ssdSlots: 1, price: 0),
+  BoardLevel(level: 2, ramSlots: 3, ssdSlots: 2, price: 3000),
+  BoardLevel(level: 3, ramSlots: 4, ssdSlots: 2, price: 8000),
+  BoardLevel(level: 4, ramSlots: 5, ssdSlots: 2, price: 20000),
+  BoardLevel(level: 5, ramSlots: 6, ssdSlots: 3, price: 50000),
 ];
 
 /// One owned copy of a part.
@@ -315,7 +363,7 @@ class OwnedPart {
 /// Owned parts and what is fitted to the HARD. Pure logic, no UI.
 class Rig {
   Rig({
-    List<PartSpec> fitted = const [cpu10, ram4, ssd4],
+    List<PartSpec> fitted = const [cpu10, ram4, ssd4, psu100],
     this.boardIndex = 0,
   }) {
     for (final s in fitted) {
@@ -324,14 +372,15 @@ class Rig {
   }
 
   /// Builds a rig that matches an existing [Hardware] (used by tests and the
-  /// debug screen). Hard costs come from the closest catalog part.
+  /// debug screen). Power comes from the closest catalog part; the power
+  /// supply is the biggest one, so the build is always legal.
   factory Rig.fromHardware(Hardware h) => Rig(
     fitted: [
       PartSpec(
         id: 'cpu_custom',
         kind: PartKind.cpu,
         value: h.cpuSpeed,
-        hardCost: cpu10.hardCost,
+        power: cpu10.power,
         price: 0,
       ),
       for (final g in h.ramGb)
@@ -339,16 +388,17 @@ class Rig {
           id: 'ram_custom',
           kind: PartKind.ram,
           value: g,
-          hardCost: ram4.hardCost,
+          power: ram4.power,
           price: 0,
         ),
       PartSpec(
         id: 'ssd_custom',
         kind: PartKind.ssd,
         value: h.ssdBlocks.toDouble(),
-        hardCost: ssd4.hardCost,
+        power: ssd4.power,
         price: 0,
       ),
+      partCatalog[legacyPsuIds.last]!,
     ],
     boardIndex: h.ramGb.length > boardLevels.first.ramSlots ? 1 : 0,
   );
@@ -383,8 +433,11 @@ class Rig {
       if (p.spec.kind == kind && !isFitted(p)) p,
   ];
 
-  int get hardCost =>
-      _fitted.fold(0, (sum, id) => sum + part(id).spec.hardCost);
+  /// Power used by the fitted parts, in W.
+  int get powerUsed => _fitted.fold(0, (sum, id) => sum + part(id).spec.power);
+
+  /// Power the fitted power supply provides, in W.
+  int get powerLimit => fitted(PartKind.psu).first.spec.value.round();
 
   Hardware get hardware => Hardware(
     cpuSpeed: fitted(PartKind.cpu).first.spec.value,
@@ -400,10 +453,9 @@ class Rig {
     if (replacing == null && fitted(kind).length >= board.slotsFor(kind)) {
       return '${kind.label}スロットが空いていません';
     }
-    final cost = hardCost + p.spec.hardCost - (replacing?.spec.hardCost ?? 0);
-    if (cost > board.costLimit) {
-      return 'コスト上限を超えます（$cost/${board.costLimit}）';
-    }
+    final used = powerUsed + p.spec.power - (replacing?.spec.power ?? 0);
+    final limit = kind == PartKind.psu ? p.spec.value.round() : powerLimit;
+    if (used > limit) return '電力が足りません（${used}W/${limit}W）';
     return null;
   }
 
@@ -448,7 +500,7 @@ class Rig {
           'spec': p.spec.id,
           'kind': p.spec.kind.name,
           'value': p.spec.value,
-          'hardCost': p.spec.hardCost,
+          'power': p.spec.power,
           'price': p.spec.price,
         },
     ],
@@ -457,7 +509,8 @@ class Rig {
 
   /// Replaces this rig with saved [json]. Parts with an unknown kind are
   /// dropped. If the result has no CPU, RAM or SSD fitted, the starter parts
-  /// are fitted so the game stays playable.
+  /// are fitted so the game stays playable. A save from before power
+  /// supplies gets the one that matches its old HARD cost limit.
   void restore(Map<String, Object?> json) {
     owned.clear();
     _fitted.clear();
@@ -476,10 +529,12 @@ class Rig {
     final maxId = owned.fold(0, (m, p) => p.id > m ? p.id : m);
     final savedNext = (json['nextId'] as int?) ?? 0;
     _nextId = savedNext > maxId ? savedNext : maxId + 1;
+    final legacyPsu = partCatalog[legacyPsuIds[boardIndex]]!;
     for (final (kind, starter) in [
       (PartKind.cpu, cpu10),
       (PartKind.ram, ram4),
       (PartKind.ssd, ssd4),
+      (PartKind.psu, legacyPsu),
     ]) {
       if (fitted(kind).isEmpty) _fitted.add(add(starter).id);
     }
@@ -494,7 +549,8 @@ class Rig {
       id: e['spec'] as String? ?? 'unknown',
       kind: kind,
       value: (e['value'] as num).toDouble(),
-      hardCost: e['hardCost'] as int,
+      // Saves from before power supplies stored a hard cost (1 = 10W).
+      power: (e['power'] as int?) ?? ((e['hardCost'] as int?) ?? 0) * 10,
       price: e['price'] as int,
     );
   }

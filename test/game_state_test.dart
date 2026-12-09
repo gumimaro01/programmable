@@ -302,10 +302,10 @@ void main() {
   group('parts shop and fitting', () {
     PartSpec spec(String id) => shopParts.firstWhere((p) => p.id == id);
 
-    test('initial build is CPU 1.0x + RAM 4GB + SSD 4 = cost 8/10', () {
+    test('initial build is CPU 1.0x + RAM 4GB + SSD 4 = 80W of 100W', () {
       final s = GameState();
-      expect(s.hardCost, 8);
-      expect(s.hardCostLimit, 10);
+      expect(s.powerUsed, 80);
+      expect(s.powerLimit, 100);
       expect(s.hardware.cpuSpeed, 1.0);
       expect(s.hardware.ramGb, [4.0]);
       expect(s.hardware.ssdBlocks, 4);
@@ -325,14 +325,14 @@ void main() {
       expect(s.rig.spare(PartKind.cpu), isEmpty);
     });
 
-    test('swapping the CPU changes speed and cost', () {
+    test('swapping the CPU changes speed and power', () {
       final s = GameState(gold: 10000);
       s.buyPart(spec('cpu_1_2'));
       final old = s.rig.fitted(PartKind.cpu).single;
       final fast = s.rig.spare(PartKind.cpu).single;
       expect(s.fitPart(fast, replacing: old), isNull);
       expect(s.hardware.cpuSpeed, 1.2);
-      expect(s.hardCost, 9);
+      expect(s.powerUsed, 90);
       expect(s.rig.spare(PartKind.cpu).single, old);
     });
 
@@ -342,16 +342,50 @@ void main() {
       expect(s.fitPart(s.rig.spare(PartKind.cpu).single), contains('スロット'));
     });
 
-    test('the cost limit blocks a fit until HARD is upgraded', () {
+    test(
+      'the power budget blocks a fit until the power supply is upgraded',
+      () {
+        final s = GameState(gold: 100000);
+        s.buyPart(ram4);
+        final ram = s.rig.spare(PartKind.ram).single;
+        expect(s.upgradeBoard(), isNull); // a second RAM slot
+        expect(s.fitPart(ram), contains('電力')); // 80 + 30 = 110W > 100W
+        s.buyPart(spec('psu_140'));
+        final psu = s.rig.spare(PartKind.psu).single;
+        expect(
+          s.fitPart(psu, replacing: s.rig.fitted(PartKind.psu).single),
+          isNull,
+        );
+        expect(s.powerLimit, 140);
+        expect(s.fitPart(ram), isNull);
+        expect(s.hardware.ramGb, [4.0, 4.0]);
+        expect(s.ramAssignment.length, 2);
+      },
+    );
+
+    test('HARD upgrades add slots but no power', () {
       final s = GameState(gold: 100000);
-      s.buyPart(ram4);
-      final ram = s.rig.spare(PartKind.ram).single;
-      expect(s.fitPart(ram), contains('コスト上限')); // 8 + 3 = 11 > 10
       expect(s.upgradeBoard(), isNull);
-      expect(s.hardCostLimit, 14);
-      expect(s.fitPart(ram), isNull);
-      expect(s.hardware.ramGb, [4.0, 4.0]);
-      expect(s.ramAssignment.length, 2);
+      expect(s.rig.board.ramSlots, 3);
+      expect(s.powerLimit, 100);
+    });
+
+    test('a smaller power supply cannot replace one the build needs', () {
+      final s = GameState(gold: 100000);
+      s.buyPart(spec('psu_140'));
+      s.fitPart(
+        s.rig.spare(PartKind.psu).single,
+        replacing: s.rig.fitted(PartKind.psu).single,
+      );
+      s.upgradeBoard();
+      s.buyPart(ram4);
+      expect(s.fitPart(s.rig.spare(PartKind.ram).single), isNull); // 110W
+      final small = s.rig.spare(PartKind.psu).single;
+      expect(
+        s.fitPart(small, replacing: s.rig.fitted(PartKind.psu).single),
+        contains('電力'),
+      );
+      expect(s.removePart(s.rig.fitted(PartKind.psu).single), isNotNull);
     });
 
     test('board upgrades stop at the max level', () {
@@ -366,7 +400,7 @@ void main() {
       final s = GameState(gold: 10000);
       s.buyPart(spec('ram_2'));
       final extra = s.rig.spare(PartKind.ram).single;
-      expect(s.fitPart(extra), isNull); // 8 + 2 = 10
+      expect(s.fitPart(extra), isNull); // 80 + 20 = 100W
       expect(s.ramAssignment.length, 2);
       final file = s.files.first;
       expect(s.ramAssignment, [file, null]);

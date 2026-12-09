@@ -252,8 +252,10 @@ class GameState extends ChangeNotifier {
 
   /// Hardware built from the fitted parts.
   Hardware get hardware => rig.hardware;
-  int get hardCost => rig.hardCost;
-  int get hardCostLimit => rig.board.costLimit;
+
+  /// Power used by the fitted parts and the power supply's budget, in W.
+  int get powerUsed => rig.powerUsed;
+  int get powerLimit => rig.powerLimit;
 
   final List<OwnedBlock> inventory = [];
   final List<SavedFile> files = [];
