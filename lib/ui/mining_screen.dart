@@ -6,7 +6,7 @@ import '../game/game_state.dart';
 import 'widgets.dart';
 
 /// 06 データマイニング (gacha): spend gold or energy for random code blocks.
-/// Two gachas: ノーマル and レア (docs/game_spec.md 5.3).
+/// Two gachas: ノーマル and レア (spec on Notion, 5.3).
 class MiningScreen extends StatefulWidget {
   const MiningScreen({super.key});
 

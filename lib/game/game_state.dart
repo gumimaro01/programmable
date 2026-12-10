@@ -40,7 +40,7 @@ class SavedFile {
 enum GachaCurrency { gold, energy }
 
 /// The two gachas (データマイニング). Prices, rates and guarantees are
-/// PLACEHOLDERS from the spec (docs/game_spec.md 5.3).
+/// PLACEHOLDERS from the spec (Notion, 5.3).
 enum GachaKind {
   normal(
     label: 'ノーマル',
@@ -146,7 +146,7 @@ const int bossFirstClearEnergy = 5;
 const int bigBossInterval = 100;
 
 /// Gold for clearing [floor] once: `10 + floor ~/ 10`, x5 for a mid-boss
-/// and x20 for a big boss (docs/game_spec.md 5.1). PLACEHOLDER.
+/// and x20 for a big boss (spec on Notion, 5.1). PLACEHOLDER.
 int goldForFloor(int floor) {
   final base = 10 + floor ~/ 10;
   return switch (rankForFloor(floor)) {
@@ -222,7 +222,7 @@ class GameState extends ChangeNotifier {
   final math.Random _random;
   int gold;
 
-  /// Paid currency, only used for gacha (docs/game_spec.md 5.5).
+  /// Paid currency, only used for gacha (spec on Notion, 5.5).
   int energy;
   int bestFloor;
 
