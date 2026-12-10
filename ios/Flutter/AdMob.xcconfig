@@ -1,0 +1,4 @@
+// AdMob app ID for iOS, read into Info.plist (GADApplicationIdentifier).
+// Test ads are still used unless the app is built with
+// --dart-define=ADMOB_PRODUCTION=true.
+ADMOB_APP_ID = ca-app-pub-1928364241714895~6953085725

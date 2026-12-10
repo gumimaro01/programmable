@@ -1,0 +1,215 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+
+import 'ad_service.dart';
+
+/// AdMob ad unit IDs for one platform.
+class AdMobUnits {
+  const AdMobUnits({required this.banner, required this.rewarded});
+  final String banner;
+  final String rewarded;
+
+  bool get isComplete => banner.isNotEmpty && rewarded.isNotEmpty;
+}
+
+/// Which ad units the app uses.
+///
+/// Test ads are the default. Production ad units are used only when built
+/// with `--dart-define=ADMOB_PRODUCTION=true`, so tapping your own ads
+/// during development can never happen by accident (AdMob may suspend the
+/// account for that).
+///
+/// The AdMob app ID is not set here: it lives in the native config,
+/// android/gradle.properties (`admobAppId`) and ios/Flutter/AdMob.xcconfig
+/// (`ADMOB_APP_ID`), because the SDK reads it before Dart starts.
+class AdMobConfig {
+  const AdMobConfig({required this.units, required this.isProduction});
+
+  final AdMobUnits units;
+  final bool isProduction;
+
+  /// Google's sample ad units, always safe to show and tap.
+  static const testAndroid = AdMobUnits(
+    banner: 'ca-app-pub-3940256099942544/9214589741',
+    rewarded: 'ca-app-pub-3940256099942544/5224354917',
+  );
+  static const testIos = AdMobUnits(
+    banner: 'ca-app-pub-3940256099942544/2435281174',
+    rewarded: 'ca-app-pub-3940256099942544/1712485313',
+  );
+
+  /// The owner's production ad units for Android (AdMob app
+  /// ca-app-pub-1928364241714895~9537344474).
+  static const productionAndroid = AdMobUnits(
+    banner: 'ca-app-pub-1928364241714895/3626542240',
+    rewarded: 'ca-app-pub-1928364241714895/3818113937',
+  );
+
+  /// The owner's production ad units for iOS (AdMob app
+  /// ca-app-pub-1928364241714895~6953085725).
+  static const productionIos = AdMobUnits(
+    banner: 'ca-app-pub-1928364241714895/5256860677',
+    rewarded: 'ca-app-pub-1928364241714895/1780650093',
+  );
+
+  /// The config for [platform] (default: this device), or null where
+  /// AdMob does not run (web, desktop).
+  static AdMobConfig? forPlatform({
+    TargetPlatform? platform,
+    bool production = const bool.fromEnvironment('ADMOB_PRODUCTION'),
+  }) {
+    if (kIsWeb) return null;
+    final (test, prod) = switch (platform ?? defaultTargetPlatform) {
+      TargetPlatform.android => (testAndroid, productionAndroid),
+      TargetPlatform.iOS => (testIos, productionIos),
+      _ => (null, null),
+    };
+    if (test == null || prod == null) return null;
+    if (production && prod.isComplete) {
+      return AdMobConfig(units: prod, isProduction: true);
+    }
+    if (production) {
+      debugPrint(
+        'AdMob: no production ad units for this platform yet; '
+        'showing test ads.',
+      );
+    }
+    return AdMobConfig(units: test, isProduction: false);
+  }
+}
+
+/// Ads through Google AdMob (`google_mobile_ads`).
+///
+/// TODO(owner): before release, add the iOS ATT prompt
+/// (NSUserTrackingUsageDescription) and SKAdNetwork IDs, UMP consent for
+/// the EU/UK, app-ads.txt, and the store privacy declarations.
+class AdMobAdService implements AdService {
+  AdMobAdService(this.config);
+
+  final AdMobConfig config;
+  Future<void>? _started;
+
+  /// Starts the SDK. Safe to call more than once.
+  Future<void> start() => _started ??= MobileAds.instance.initialize();
+
+  @override
+  Future<bool> showRewarded(BuildContext context) async {
+    await start();
+    final loaded = Completer<RewardedAd?>();
+    await RewardedAd.load(
+      adUnitId: config.units.rewarded,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: loaded.complete,
+        onAdFailedToLoad: (error) {
+          debugPrint('AdMob rewarded failed to load: $error');
+          loaded.complete(null);
+        },
+      ),
+    );
+    final ad = await loaded.future.timeout(
+      const Duration(seconds: 15),
+      onTimeout: () => null,
+    );
+    if (ad == null) return false;
+
+    var earned = false;
+    final closed = Completer<void>();
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        if (!closed.isCompleted) closed.complete();
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        debugPrint('AdMob rewarded failed to show: $error');
+        ad.dispose();
+        if (!closed.isCompleted) closed.complete();
+      },
+    );
+    await ad.show(onUserEarnedReward: (_, _) => earned = true);
+    await closed.future;
+    // The reward is paid only for an ad watched to the end.
+    return earned;
+  }
+
+  @override
+  Widget banner(BuildContext context) =>
+      _AdMobBanner(key: const Key('adBanner'), service: this);
+}
+
+/// Adaptive banner as wide as the screen. Takes no space until an ad
+/// loads, and none if it fails.
+class _AdMobBanner extends StatefulWidget {
+  const _AdMobBanner({super.key, required this.service});
+  final AdMobAdService service;
+
+  @override
+  State<_AdMobBanner> createState() => _AdMobBannerState();
+}
+
+class _AdMobBannerState extends State<_AdMobBanner> {
+  BannerAd? _ad;
+  bool _loaded = false;
+  int? _width;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final width = MediaQuery.sizeOf(context).width.truncate();
+    if (width != _width) {
+      _width = width;
+      _load(width, MediaQuery.orientationOf(context));
+    }
+  }
+
+  Future<void> _load(int width, Orientation orientation) async {
+    await widget.service.start();
+    final size =
+        await AdSize.getLargeAnchoredAdaptiveBannerAdSizeWithOrientation(
+          orientation,
+          width,
+        );
+    if (!mounted || size == null) return;
+    await _ad?.dispose();
+    final ad = BannerAd(
+      adUnitId: widget.service.config.units.banner,
+      size: size,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (_) {
+          if (mounted) setState(() => _loaded = true);
+        },
+        onAdFailedToLoad: (ad, error) {
+          debugPrint('AdMob banner failed to load: $error');
+          ad.dispose();
+          if (mounted) setState(() => _loaded = false);
+        },
+      ),
+    );
+    setState(() {
+      _ad = ad;
+      _loaded = false;
+    });
+    await ad.load();
+  }
+
+  @override
+  void dispose() {
+    _ad?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ad = _ad;
+    if (ad == null || !_loaded) return const SizedBox.shrink();
+    return SizedBox(
+      width: ad.size.width.toDouble(),
+      height: ad.size.height.toDouble(),
+      child: AdWidget(ad: ad),
+    );
+  }
+}

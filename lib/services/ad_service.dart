@@ -5,15 +5,8 @@ import '../ui/widgets.dart';
 /// Shows ads: the banner below the bottom tab bar and rewarded ads
 /// (spec on Notion, 5.5).
 ///
-/// TODO(owner): replace [StubAdService] with an AdMob implementation using
-/// the `google_mobile_ads` plugin once the AdMob account exists:
-///   - app IDs in android/app/src/main/AndroidManifest.xml
-///     (com.google.android.gms.ads.APPLICATION_ID) and ios/Runner/Info.plist
-///     (GADApplicationIdentifier)
-///   - banner and rewarded ad unit IDs (use Google's test unit IDs while
-///     developing)
-///   - iOS ATT prompt, UMP consent for the EU/UK, app-ads.txt, store
-///     privacy declarations.
+/// [AdMobAdService] (admob_ad_service.dart) runs on Android and iOS;
+/// [StubAdService] stands in on the web build and in tests.
 abstract class AdService {
   /// Shows a rewarded ad. Completes with true only if it was watched to
   /// the end; false if no ad could load or it was closed early.
@@ -23,7 +16,7 @@ abstract class AdService {
   Widget banner(BuildContext context);
 }
 
-/// Placeholder ads: a grey bar for the banner and a dialog standing in
+/// Placeholder ads for the web build and tests: a grey bar for the banner and a dialog standing in
 /// for a rewarded video. No SDK, no network.
 class StubAdService implements AdService {
   StubAdService({this.autoComplete = false, this.available = true});

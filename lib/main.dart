@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'game/game_state.dart';
 import 'game/save_store.dart';
+import 'services/admob_ad_service.dart';
 import 'services/services.dart';
 import 'ui/home_shell.dart';
 import 'ui/transfer_screens.dart';
@@ -11,6 +14,8 @@ Future<void> main() async {
   final (state, store) = await openGame(PrefsSaveStore());
   GameAutosave(state, store);
   final services = AppServices.fromEnvironment();
+  final ads = services.ads;
+  if (ads is AdMobAdService) unawaited(ads.start());
   runApp(ProgrammableApp(state: state, services: services));
   // Ad removal follows the store (refunds, purchases on another device
   // with the same store account). Unknown keeps the saved value.
