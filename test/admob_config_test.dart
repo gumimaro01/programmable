@@ -20,8 +20,8 @@ void main() {
       production: true,
     )!;
     expect(android.isProduction, isTrue);
-    expect(android.units.banner, 'ca-app-pub-1928364241714895/3626542240');
-    expect(android.units.rewarded, 'ca-app-pub-1928364241714895/3818113937');
+    expect(android.units.banner, 'ca-app-pub-1928364241714895/3818113937');
+    expect(android.units.rewarded, 'ca-app-pub-1928364241714895/3626542240');
     final ios = AdMobConfig.forPlatform(
       platform: TargetPlatform.iOS,
       production: true,
