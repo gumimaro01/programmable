@@ -1,0 +1,4 @@
+// AdMob app ID for iOS, read into Info.plist (GADApplicationIdentifier).
+// TODO(owner): replace with the iOS app ID from AdMob. Until then this is
+// Google's sample iOS app ID, which only shows test ads.
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
