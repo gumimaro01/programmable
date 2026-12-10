@@ -1,12 +1,7 @@
 /// The one in-app purchase: ad removal, 500 yen, non-consumable
-/// (spec on Notion, 5.5).
-///
-/// TODO(owner): replace [StubPurchaseService] with an implementation using
-/// the `in_app_purchase` plugin once the store products exist:
-///   - App Store Connect: non-consumable product with id [removeAdsProductId]
-///   - Google Play Console: one-time product with the same id
-/// The spec says the device's own store purchase info decides ad removal,
-/// with no server receipt check, so no store keys are needed in the app.
+/// (spec on Notion, 5.5). Goes through RevenueCat
+/// ([RevenueCatPurchaseService] in revenuecat_purchase_service.dart) when
+/// its API keys are given at build time; otherwise [StubPurchaseService].
 abstract class PurchaseService {
   /// Store product id of ad removal.
   static const removeAdsProductId = 'remove_ads';
@@ -20,6 +15,11 @@ abstract class PurchaseService {
   /// The store's 購入を復元. True if ad removal is owned by this store
   /// account.
   Future<bool> restoreRemoveAds();
+
+  /// Whether ad removal is active right now, checked at startup so a
+  /// refund or a purchase made elsewhere shows up. Null when unknown
+  /// (offline, or the stub), in which case the saved value stays.
+  Future<bool?> removeAdsActive();
 }
 
 /// Placeholder store: every purchase succeeds and is remembered for the
@@ -42,4 +42,7 @@ class StubPurchaseService implements PurchaseService {
 
   @override
   Future<bool> restoreRemoveAds() async => owned;
+
+  @override
+  Future<bool?> removeAdsActive() async => null;
 }

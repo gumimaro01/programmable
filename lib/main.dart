@@ -10,9 +10,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final (state, store) = await openGame(PrefsSaveStore());
   GameAutosave(state, store);
-  runApp(
-    ProgrammableApp(state: state, services: AppServices.fromEnvironment()),
-  );
+  final services = AppServices.fromEnvironment();
+  runApp(ProgrammableApp(state: state, services: services));
+  // Ad removal follows the store (refunds, purchases on another device
+  // with the same store account). Unknown keeps the saved value.
+  final removed = await services.purchases.removeAdsActive();
+  if (removed != null) state.setAdsRemoved(removed);
 }
 
 class ProgrammableApp extends StatelessWidget {
