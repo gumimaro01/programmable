@@ -20,17 +20,20 @@ void main() {
       production: true,
     )!;
     expect(android.isProduction, isTrue);
-    expect(android.units.banner, 'ca-app-pub-1928364241714895/5256860677');
-    expect(android.units.rewarded, 'ca-app-pub-1928364241714895/1780650093');
-  });
-
-  test('a platform without production units stays on test ads', () {
+    expect(android.units.banner, 'ca-app-pub-1928364241714895/3626542240');
+    expect(android.units.rewarded, 'ca-app-pub-1928364241714895/3818113937');
     final ios = AdMobConfig.forPlatform(
       platform: TargetPlatform.iOS,
       production: true,
     )!;
-    expect(ios.isProduction, isFalse);
-    expect(ios.units.banner, AdMobConfig.testIos.banner);
+    expect(ios.isProduction, isTrue);
+    expect(ios.units.banner, 'ca-app-pub-1928364241714895/5256860677');
+    expect(ios.units.rewarded, 'ca-app-pub-1928364241714895/1780650093');
+  });
+
+  test('a platform without production units stays on test ads', () {
+    const empty = AdMobUnits(banner: '', rewarded: '');
+    expect(empty.isComplete, isFalse);
   });
 
   test('no AdMob on desktop; the stub is used', () {

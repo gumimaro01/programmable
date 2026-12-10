@@ -41,15 +41,19 @@ class AdMobConfig {
     rewarded: 'ca-app-pub-3940256099942544/1712485313',
   );
 
-  /// The owner's production ad units (AdMob app
-  /// ca-app-pub-1928364241714895~6953085725).
+  /// The owner's production ad units for Android (AdMob app
+  /// ca-app-pub-1928364241714895~9537344474).
   static const productionAndroid = AdMobUnits(
+    banner: 'ca-app-pub-1928364241714895/3626542240',
+    rewarded: 'ca-app-pub-1928364241714895/3818113937',
+  );
+
+  /// The owner's production ad units for iOS (AdMob app
+  /// ca-app-pub-1928364241714895~6953085725).
+  static const productionIos = AdMobUnits(
     banner: 'ca-app-pub-1928364241714895/5256860677',
     rewarded: 'ca-app-pub-1928364241714895/1780650093',
   );
-
-  /// TODO(owner): add the iOS app in AdMob and put its ad units here.
-  static const productionIos = AdMobUnits(banner: '', rewarded: '');
 
   /// The config for [platform] (default: this device), or null where
   /// AdMob does not run (web, desktop).
