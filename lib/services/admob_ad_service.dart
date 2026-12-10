@@ -44,8 +44,8 @@ class AdMobConfig {
   /// The owner's production ad units for Android (AdMob app
   /// ca-app-pub-1928364241714895~9537344474).
   static const productionAndroid = AdMobUnits(
-    banner: 'ca-app-pub-1928364241714895/3626542240',
-    rewarded: 'ca-app-pub-1928364241714895/3818113937',
+    banner: 'ca-app-pub-1928364241714895/3818113937',
+    rewarded: 'ca-app-pub-1928364241714895/3626542240',
   );
 
   /// The owner's production ad units for iOS (AdMob app
