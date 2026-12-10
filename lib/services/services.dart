@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'ad_service.dart';
 import 'purchase_service.dart';
+import 'revenuecat_purchase_service.dart';
 import 'transfer_service.dart';
 
 /// Outside services the screens use: ads, the store and data transfer.
@@ -17,12 +18,16 @@ class AppServices {
 
   /// The services for a release build. Data transfer talks to Firebase
   /// only when `FIREBASE_PROJECT_ID` and `FIREBASE_API_KEY` are given with
-  /// `--dart-define` (see [FirebaseConfig]); ads and the store are stubs
-  /// until the owner's AdMob and store setup is done (see the TODOs in
-  /// ad_service.dart and purchase_service.dart).
+  /// `--dart-define` (see [FirebaseConfig]), and ad removal goes through
+  /// RevenueCat only when its key is given (see [RevenueCatConfig]). Ads
+  /// are a stub until the owner's AdMob setup is done (see ad_service.dart).
   factory AppServices.fromEnvironment() {
     final firebase = FirebaseConfig.fromEnvironment();
+    final revenueCat = RevenueCatConfig.fromEnvironment();
     return AppServices(
+      purchases: revenueCat == null
+          ? StubPurchaseService()
+          : RevenueCatPurchaseService(revenueCat),
       transfer: firebase == null
           ? LocalTransferService()
           : FirestoreTransferService(firebase),
