@@ -196,23 +196,56 @@ void main() {
     expect(store, same(device));
   });
 
-  test('energy and boss clears survive save and load', () {
+  test('chips and boss clears survive save and load', () {
     final s = GameState()..recordFloorsCleared(200);
     final l = roundTrip(s);
-    expect(l.energy, 2 * bossFirstClearEnergy);
+    expect(l.chips, 2 * bossFirstClearChips);
     expect(l.bestCleared, 200);
     expect(l.recordFloorsCleared(200), 0);
   });
 
-  test('older saves start with no energy and no unpaid boss clears', () {
+  test('older saves start with no chips and no unpaid boss clears', () {
     final json = GameState().toJson()
-      ..remove('energy')
+      ..remove('chips')
       ..remove('bestCleared')
+      ..['version'] = 1
       ..['bestFloor'] = 350;
     final l = GameState()..restore(json);
-    expect(l.energy, 0);
+    expect(l.chips, 0);
     expect(l.recordFloorsCleared(349), 0);
-    expect(l.recordFloorsCleared(400), bossFirstClearEnergy);
+    expect(l.recordFloorsCleared(400), bossFirstClearChips);
+  });
+
+  test('v1 energy carries over as chips', () {
+    final json = GameState().toJson()
+      ..remove('chips')
+      ..remove('ads')
+      ..remove('adsRemoved')
+      ..remove('transfer')
+      ..['version'] = 1
+      ..['energy'] = 15;
+    final l = GameState()..restore(json);
+    expect(l.chips, 15);
+    expect(l.adsRemoved, isFalse);
+    expect(l.pendingTransferId, isNull);
+  });
+
+  test('ad removal and the transfer lock survive save and load', () {
+    final s = GameState()
+      ..setAdsRemoved(true)
+      ..beginTransfer('ABCD-EFGH-JKMN-PQRS');
+    final l = roundTrip(s);
+    expect(l.adsRemoved, isTrue);
+    expect(l.pendingTransferId, 'ABCD-EFGH-JKMN-PQRS');
+  });
+
+  test('transfer data leaves out ad removal and the lock', () {
+    final s = GameState()
+      ..setAdsRemoved(true)
+      ..beginTransfer('ABCD-EFGH-JKMN-PQRS');
+    final json = s.toJson(forTransfer: true);
+    expect(json.containsKey('adsRemoved'), isFalse);
+    expect(json.containsKey('transfer'), isFalse);
   });
 }
 

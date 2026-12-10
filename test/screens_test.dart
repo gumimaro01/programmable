@@ -25,8 +25,9 @@ void main() {
     expect(find.textContaining('所持'), findsWidgets);
     await openTab(tester, 'カスタマイズ');
     expect(find.text('HARD Lv1'), findsOneWidget);
-    await openTab(tester, 'ガチャ');
-    expect(find.text('ノーマルガチャの排出率'), findsOneWidget);
+    await openTab(tester, 'ショップ');
+    expect(find.text('ノーマルガチャ'), findsOneWidget);
+    expect(find.text('広告除去'), findsOneWidget);
     await openTab(tester, 'ホーム');
     expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
   });
@@ -55,36 +56,40 @@ void main() {
   testWidgets('mining a block shows it in the log', (tester) async {
     final state = GameState(gold: gachaSinglePrice);
     await tester.pumpWidget(ProgrammableApp(state: state));
-    await openTab(tester, 'ガチャ');
+    await openTab(tester, 'ショップ');
+    await tester.tap(find.text('ノーマルガチャ'));
+    await tester.pumpAndSettle();
+    expect(find.text('ノーマルガチャの排出率'), findsOneWidget);
     await tester.tap(find.text('1回 2,000G'));
     await tester.pumpAndSettle();
     expect(find.textContaining('取得:'), findsOneWidget);
     expect(state.gold, 0);
   });
 
-  testWidgets('the rare gacha is locked before 100F and spins with energy', (
+  testWidgets('the rare gacha is locked before 100F and spins with chips', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
-    final state = GameState(energy: 50, bestFloor: 99);
+    final state = GameState(chips: 12, bestFloor: 99);
     await tester.pumpWidget(ProgrammableApp(state: state));
-    await openTab(tester, 'ガチャ');
-    await tester.tap(find.text('レアガチャ（未解放）'));
+    await openTab(tester, 'ショップ');
+    await tester.tap(find.text('レアガチャ（100F到達で解放）'));
     await tester.pumpAndSettle();
     expect(find.textContaining('100F到達で解放'), findsOneWidget);
-    await tester.tap(find.text('10連 エネルギー45'));
+    await tester.tap(find.text('10連 チップ10'));
     await tester.pumpAndSettle();
-    expect(state.energy, 50);
+    expect(state.chips, 12);
 
     state.recordRun(100);
     await tester.pumpAndSettle();
     expect(find.text('レアガチャ'), findsOneWidget);
     expect(find.text('レアガチャの排出率'), findsOneWidget);
-    await tester.tap(find.text('10連 エネルギー45'));
+    expect(find.textContaining('広告で'), findsNothing);
+    await tester.tap(find.text('10連 チップ10'));
     await tester.pumpAndSettle();
-    expect(state.energy, 5);
+    expect(state.chips, 2);
     expect(find.textContaining('取得:'), findsNWidgets(10));
     expect(find.textContaining('取得: [C]'), findsNothing);
   });

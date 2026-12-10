@@ -1,0 +1,24 @@
+rules_version = '2';
+
+// Draft rules for ID-only data transfer (spec on Notion, 5.7).
+// TODO(owner): deploy with the Firebase CLI after creating the project,
+// turning on Anonymous sign-in and Firestore (asia-northeast1), and adding
+// a TTL policy on the `expireAt` field of `transfers` (5 years).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /transfers/{id} {
+      // Anyone signed in (anonymously) may upload once under a new ID.
+      allow create: if request.auth != null
+        && id.matches('^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$')
+        && request.resource.data.keys().hasOnly(['data', 'createdAt', 'expireAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 512000;
+      // Reading needs the exact ID; listing is never allowed.
+      allow get: if request.auth != null;
+      allow list: if false;
+      // Whoever knows the ID may delete it (restore done, or cancelled).
+      allow delete: if request.auth != null;
+      allow update: if false;
+    }
+  }
+}

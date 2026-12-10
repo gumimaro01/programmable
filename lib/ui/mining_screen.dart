@@ -3,33 +3,58 @@ import 'package:flutter/material.dart';
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
+import 'ad_reward.dart';
 import 'widgets.dart';
 
-/// 06 データマイニング (gacha): spend gold or energy for random code blocks.
-/// Two gachas: ノーマル and レア (spec on Notion, 5.3).
+/// 06 データマイニング (gacha), opened from the shop. The normal gacha takes
+/// gold or an ad; the rare gacha takes gold or chips (spec on Notion, 5.3).
 class MiningScreen extends StatefulWidget {
-  const MiningScreen({super.key});
+  const MiningScreen({super.key, this.kind = GachaKind.normal});
+
+  final GachaKind kind;
 
   @override
   State<MiningScreen> createState() => _MiningScreenState();
 }
 
-/// Label of a gacha button, e.g. "10連 18,000G" or "1回 エネルギー1".
-String miningButtonLabel(GachaKind kind, int count, GachaCurrency currency) {
+/// Label of a gacha button, e.g. "10連 18,000G", "1回 チップ1" or
+/// "広告で1回（あと3回）".
+String miningButtonLabel(
+  GachaKind kind,
+  int count,
+  GachaCurrency currency, {
+  GameState? game,
+}) {
   final times = count >= 10 ? '10連' : '1回';
   final price = kind.price(count, currency);
   return switch (currency) {
     GachaCurrency.gold => '$times ${withCommas(price)}G',
-    GachaCurrency.energy => '$times エネルギー$price',
+    GachaCurrency.chip => '$times チップ$price',
+    GachaCurrency.ad => () {
+      final left = game?.adPullsLeft(count);
+      final via = game?.adsRemoved ?? false ? '無料で' : '広告で';
+      final per = count >= 10 ? '今週' : '今日';
+      return '$via$times${left == null ? '' : '（$perあと$left回）'}';
+    }(),
   };
 }
 
 class _MiningScreenState extends State<MiningScreen> {
   final _log = <String>['> ready_'];
-  GachaKind _kind = GachaKind.normal;
+  bool _busy = false;
 
-  void _mine(GameState game, int count, GachaCurrency currency) {
-    final error = game.mineError(count, kind: _kind, currency: currency);
+  GachaKind get _kind => widget.kind;
+
+  Future<void> _mine(GameState game, int count, GachaCurrency currency) async {
+    var error = game.mineError(count, kind: _kind, currency: currency);
+    if (error == null && currency == GachaCurrency.ad) {
+      setState(() => _busy = true);
+      final ok = await earnAdReward(context, game);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (!ok) return;
+      error = game.mineError(count, kind: _kind, currency: currency);
+    }
     final got = error == null
         ? game.mine(count, kind: _kind, currency: currency)
         : null;
@@ -50,32 +75,15 @@ class _MiningScreenState extends State<MiningScreen> {
     });
   }
 
-  Widget _kindTab(GameState game, GachaKind kind) {
-    final selected = kind == _kind;
-    final locked = !game.isGachaUnlocked(kind);
-    final label = '${kind.label}ガチャ${locked ? '（未解放）' : ''}';
-    void select() => setState(() => _kind = kind);
-    return Expanded(
-      child: selected
-          ? FilledButton(
-              style: primaryButton(),
-              onPressed: select,
-              child: Text(label),
-            )
-          : OutlinedButton(
-              style: secondaryButton(),
-              onPressed: select,
-              child: Text(label),
-            ),
-    );
-  }
-
   Widget _pullButton(GameState game, int count, GachaCurrency currency) {
     final label = Text(
-      miningButtonLabel(_kind, count, currency),
+      miningButtonLabel(_kind, count, currency, game: game),
       style: const TextStyle(fontSize: 14),
     );
-    final enabled = game.isGachaUnlocked(_kind);
+    final enabled =
+        !_busy &&
+        game.isGachaUnlocked(_kind) &&
+        (currency != GachaCurrency.ad || game.adPullsLeft(count) > 0);
     void pull() => _mine(game, count, currency);
     return Expanded(
       child: count >= 10
@@ -97,118 +105,128 @@ class _MiningScreenState extends State<MiningScreen> {
     final game = GameScope.of(context);
     final rates = _kind.effectiveRates;
     final locked = !game.isGachaUnlocked(_kind);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ScreenHeader(
-          title: 'データマイニング',
-          trailing: '${goldText(game.gold)}  ${energyText(game.energy)}',
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Row(
-                children: [
-                  _kindTab(game, GachaKind.normal),
-                  const SizedBox(width: 8),
-                  _kindTab(game, GachaKind.rare),
-                ],
+    final second = _kind.currencies.firstWhere(
+      (c) => c != GachaCurrency.gold,
+      orElse: () => GachaCurrency.gold,
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenHeader(
+              leading: IconButton(
+                tooltip: '戻る',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.of(context).pop(),
               ),
-              const SizedBox(height: 12),
-              Container(
-                constraints: const BoxConstraints(minHeight: 140),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: ink,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final line in _log)
-                      Text(
-                        line,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          height: 1.5,
+              title: '${_kind.label}ガチャ',
+              trailing: '${goldText(game.gold)}  ${chipText(game.chips)}',
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 140),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: ink,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final line in _log)
+                          Text(
+                            line,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (locked) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      '${_kind.label}ガチャは${_kind.unlockFloor}F到達で解放されます'
+                      '（最高到達 ${game.bestFloor}F）',
+                      style: const TextStyle(fontSize: 12, color: Colors.red),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '${_kind.label}ガチャの排出率',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              if (locked) ...[
-                const SizedBox(height: 12),
-                Text(
-                  '${_kind.label}ガチャは${_kind.unlockFloor}F到達で解放されます'
-                  '（最高到達 ${game.bestFloor}F）',
-                  style: const TextStyle(fontSize: 12, color: Colors.red),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      '${_kind.label}ガチャの排出率',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    for (final e in rates.entries)
-                      Row(
-                        children: [
-                          Text(
-                            e.key.label,
-                            style: const TextStyle(fontSize: 12),
+                        const SizedBox(height: 4),
+                        for (final e in rates.entries)
+                          Row(
+                            children: [
+                              Text(
+                                e.key.label,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '${(e.value * 100).toStringAsFixed(1)}%',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ],
                           ),
-                          const Spacer(),
-                          Text(
-                            '${(e.value * 100).toStringAsFixed(1)}%',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '10連は${_kind.tenGuarantee.label}以上が1枚以上確定',
-                      style: const TextStyle(fontSize: 12, color: muted),
+                        const SizedBox(height: 4),
+                        Text(
+                          '10連は${_kind.tenGuarantee.label}以上が1枚以上確定',
+                          style: const TextStyle(fontSize: 12, color: muted),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                '重複したコードブロックは別ファイルで同時に使えます',
-                style: TextStyle(fontSize: 11, color: muted),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  _pullButton(game, 1, GachaCurrency.gold),
-                  const SizedBox(width: 8),
-                  _pullButton(game, 10, GachaCurrency.gold),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    _kind.allowsAd
+                        ? '広告で回せるのは1回が1日$adSinglePullsPerDay回、'
+                              '10連が週$adTenPullsPerWeek回まで（日本時間0時、週は月曜0時に回復）'
+                        : 'チップは100Fごとの大ボスを初めて倒すと$bossFirstClearChips個もらえます',
+                    style: const TextStyle(fontSize: 11, color: muted),
+                  ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Row(
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Column(
                 children: [
-                  _pullButton(game, 1, GachaCurrency.energy),
-                  const SizedBox(width: 8),
-                  _pullButton(game, 10, GachaCurrency.energy),
+                  Row(
+                    children: [
+                      _pullButton(game, 1, GachaCurrency.gold),
+                      const SizedBox(width: 8),
+                      _pullButton(game, 10, GachaCurrency.gold),
+                    ],
+                  ),
+                  if (second != GachaCurrency.gold) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _pullButton(game, 1, second),
+                        const SizedBox(width: 8),
+                        _pullButton(game, 10, second),
+                      ],
+                    ),
+                  ],
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

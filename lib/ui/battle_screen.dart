@@ -100,7 +100,7 @@ class _BattleScreenState extends State<BattleScreen>
           files: widget.files,
           startFloor: widget.startFloor,
           goldEarned: reward?.gold,
-          energyEarned: reward?.energy,
+          chipsEarned: reward?.chips,
           onRunEnd: widget.onRunEnd,
         ),
       ),

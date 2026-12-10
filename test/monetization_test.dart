@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:programmable/game/game_state.dart';
+import 'package:programmable/game/jst_clock.dart';
+import 'package:programmable/main.dart';
+import 'package:programmable/services/ad_service.dart';
+import 'package:programmable/services/purchase_service.dart';
+import 'package:programmable/services/services.dart';
+
+/// A clock the test can move.
+class FakeClock {
+  FakeClock(this.now);
+  DateTime now;
+  DateTime call() => now;
+}
+
+void main() {
+  group('0:00 JST day and Monday week', () {
+    test('the day changes at 15:00 UTC (0:00 JST)', () {
+      final before = DateTime.utc(2026, 12, 10, 14, 59);
+      final after = DateTime.utc(2026, 12, 10, 15, 0);
+      expect(jstDayKey(after), jstDayKey(before) + 1);
+      expect(jstDayKey(DateTime.utc(2026, 12, 10, 0)), jstDayKey(before));
+    });
+
+    test('the week changes at Monday 0:00 JST', () {
+      // 2026-12-13 is a Sunday; Monday 0:00 JST = Sunday 15:00 UTC.
+      final sunday = DateTime.utc(2026, 12, 13, 14, 59);
+      final monday = DateTime.utc(2026, 12, 13, 15, 0);
+      expect(jstWeekKey(monday), jstWeekKey(sunday) + 1);
+      // Tuesday to Sunday share a week with that Monday.
+      expect(
+        jstWeekKey(DateTime.utc(2026, 12, 20, 14, 59)),
+        jstWeekKey(monday),
+      );
+    });
+  });
+
+  group('ad limits', () {
+    test('three free 1-pulls a day, back at 0:00 JST', () {
+      final clock = FakeClock(DateTime.utc(2026, 12, 10, 3));
+      final s = GameState(gold: 0, inventory: [], files: [], clock: clock.call);
+      for (var i = 0; i < adSinglePullsPerDay; i++) {
+        expect(s.mine(1, currency: GachaCurrency.ad), hasLength(1));
+      }
+      expect(s.adSinglePullsLeft, 0);
+      expect(s.mine(1, currency: GachaCurrency.ad), isNull);
+      expect(s.mineError(1, currency: GachaCurrency.ad), contains('今日'));
+      clock.now = DateTime.utc(2026, 12, 10, 14, 59);
+      expect(s.adSinglePullsLeft, 0);
+      clock.now = DateTime.utc(2026, 12, 10, 15, 0);
+      expect(s.adSinglePullsLeft, adSinglePullsPerDay);
+      expect(s.mine(1, currency: GachaCurrency.ad), hasLength(1));
+    });
+
+    test('one free 10-pull a week, back on Monday', () {
+      final clock = FakeClock(DateTime.utc(2026, 12, 10, 3)); // Thursday
+      final s = GameState(gold: 0, inventory: [], files: [], clock: clock.call);
+      expect(s.mine(10, currency: GachaCurrency.ad), hasLength(10));
+      expect(s.mine(10, currency: GachaCurrency.ad), isNull);
+      clock.now = DateTime.utc(2026, 12, 12, 3); // Saturday
+      expect(s.adTenPullsLeft, 0);
+      clock.now = DateTime.utc(2026, 12, 13, 15); // Monday 0:00 JST
+      expect(s.adTenPullsLeft, 1);
+    });
+
+    test('ad limits survive save and load', () {
+      final clock = FakeClock(DateTime.utc(2026, 12, 10, 3));
+      final s = GameState(clock: clock.call)
+        ..mine(1, currency: GachaCurrency.ad);
+      final l = GameState(clock: clock.call)..restore(s.toJson());
+      expect(l.adSinglePullsLeft, adSinglePullsPerDay - 1);
+    });
+
+    test('daily bonus once a day', () {
+      final clock = FakeClock(DateTime.utc(2026, 12, 10, 3));
+      final s = GameState(gold: 0, clock: clock.call);
+      expect(s.claimDailyBonus(), isTrue);
+      expect(s.claimDailyBonus(), isFalse);
+      expect(s.gold, dailyBonusGold);
+      clock.now = DateTime.utc(2026, 12, 10, 15);
+      expect(s.dailyBonusAvailable, isTrue);
+    });
+  });
+
+  group('screens', () {
+    setUp(() {});
+
+    Future<void> openTab(WidgetTester tester, String label) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the ad bar sits below the tab bar until ads are removed', (
+      tester,
+    ) async {
+      final state = GameState();
+      final store = StubPurchaseService();
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: state,
+          services: AppServices(purchases: store),
+        ),
+      );
+      final banner = find.byKey(const Key('adBanner'));
+      expect(banner, findsOneWidget);
+      expect(
+        tester.getTopLeft(banner).dy,
+        greaterThan(tester.getBottomLeft(find.byType(NavigationBar)).dy - 1),
+      );
+
+      await openTab(tester, 'ショップ');
+      await tester.tap(find.text('広告除去'));
+      await tester.pumpAndSettle();
+      expect(state.adsRemoved, isTrue);
+      expect(store.owned, isTrue);
+      expect(banner, findsNothing);
+      expect(find.text('広告除去（購入済み）'), findsOneWidget);
+    });
+
+    testWidgets('restore purchases brings ad removal back', (tester) async {
+      final state = GameState();
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: state,
+          services: AppServices(purchases: StubPurchaseService(owned: true)),
+        ),
+      );
+      await openTab(tester, 'ショップ');
+      await tester.tap(find.text('購入を復元'));
+      await tester.pumpAndSettle();
+      expect(state.adsRemoved, isTrue);
+    });
+
+    testWidgets('an ad pays for a normal pull and counts down', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      final state = GameState(gold: 0);
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: state,
+          services: AppServices(ads: StubAdService(autoComplete: true)),
+        ),
+      );
+      await openTab(tester, 'ショップ');
+      await tester.tap(find.text('ノーマルガチャ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('広告で1回（今日あと3回）'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('取得:'), findsOneWidget);
+      expect(find.text('広告で1回（今日あと2回）'), findsOneWidget);
+      expect(state.adSinglePullsLeft, 2);
+    });
+
+    testWidgets('no ad means no pull and no count used', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      final state = GameState(gold: 0);
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: state,
+          services: AppServices(
+            ads: StubAdService(autoComplete: true, available: false),
+          ),
+        ),
+      );
+      await openTab(tester, 'ショップ');
+      await tester.tap(find.text('ノーマルガチャ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('広告で1回（今日あと3回）'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('今は広告がありません'), findsOneWidget);
+      expect(state.adSinglePullsLeft, 3);
+    });
+
+    testWidgets('with ad removal the pull is free without an ad', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      final state = GameState(gold: 0)..setAdsRemoved(true);
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: state,
+          // An ad would fail; ad removal must not need one.
+          services: AppServices(ads: StubAdService(available: false)),
+        ),
+      );
+      await openTab(tester, 'ショップ');
+      await tester.tap(find.text('ノーマルガチャ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('無料で10連（今週あと1回）'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('取得:'), findsNWidgets(10));
+      expect(state.adTenPullsLeft, 0);
+    });
+
+    testWidgets('daily bonus from home with the stub ad dialog', (
+      tester,
+    ) async {
+      final state = GameState(gold: 0);
+      await tester.pumpWidget(ProgrammableApp(state: state));
+      await tester.tap(find.text('広告を見てデイリーボーナス 1,000G'));
+      await tester.pumpAndSettle();
+      expect(find.text('広告（仮）'), findsOneWidget);
+      await tester.tap(find.text('最後まで見た'));
+      await tester.pumpAndSettle();
+      expect(state.gold, dailyBonusGold);
+      expect(find.text('デイリーボーナス受け取り済み（0時に回復）'), findsOneWidget);
+    });
+  });
+}

@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../battle/battle_engine.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
+import '../game/game_state.dart';
+import 'ad_reward.dart';
 import 'battle_screen.dart';
 import 'widgets.dart';
 
 /// 08 リザルト screen. Debug runs show no reward.
-class ResultScreen extends StatelessWidget {
+class ResultScreen extends StatefulWidget {
   const ResultScreen({
     super.key,
     required this.floorReached,
@@ -16,7 +18,7 @@ class ResultScreen extends StatelessWidget {
     required this.files,
     this.startFloor = 1,
     this.goldEarned,
-    this.energyEarned,
+    this.chipsEarned,
     this.onRunEnd,
   });
 
@@ -29,12 +31,36 @@ class ResultScreen extends StatelessWidget {
   final int startFloor;
   final int? goldEarned;
 
-  /// Energy from first big boss clears; shown only when above zero.
-  final int? energyEarned;
+  /// Chips from first big boss clears; shown only when above zero.
+  final int? chipsEarned;
   final RunEnd? onRunEnd;
 
   @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> {
+  /// 報酬2倍 can be claimed once per run.
+  bool _doubled = false;
+  bool _busy = false;
+
+  Future<void> _double() async {
+    final game = GameScope.of(context);
+    setState(() => _busy = true);
+    final ok = await earnAdReward(context, game);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok || _doubled) return;
+    game.claimDoubleReward((gold: widget.goldEarned!, chips: 0));
+    setState(() => _doubled = true);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final floorReached = widget.floorReached;
+    final state = widget.state;
+    final goldEarned = widget.goldEarned;
+    final chipsEarned = widget.chipsEarned;
     final reason = switch (state) {
       BattleState.timeOver => 'タイムオーバー',
       BattleState.retreated => '帰還',
@@ -86,12 +112,23 @@ class ResultScreen extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Spacer(),
-                      Text('+${goldText(goldEarned!)}'),
+                      Text(
+                        '+${goldText(_doubled ? goldEarned * 2 : goldEarned)}'
+                        '${_doubled ? '（2倍）' : ''}',
+                      ),
                     ],
                   ),
                 ),
+                if (goldEarned > 0 && !_doubled) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    style: secondaryButton(),
+                    onPressed: _busy ? null : _double,
+                    child: Text('${adPrefix(GameScope.of(context))}報酬2倍'),
+                  ),
+                ],
               ],
-              if ((energyEarned ?? 0) > 0) ...[
+              if ((chipsEarned ?? 0) > 0) ...[
                 const SizedBox(height: 8),
                 Panel(
                   child: Row(
@@ -101,7 +138,7 @@ class ResultScreen extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Spacer(),
-                      Text('+${energyText(energyEarned!)}'),
+                      Text('+${chipText(chipsEarned!)}'),
                     ],
                   ),
                 ),
@@ -112,10 +149,10 @@ class ResultScreen extends StatelessWidget {
                 onPressed: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
                     builder: (_) => BattleScreen(
-                      hardware: hardware,
-                      files: files,
-                      startFloor: startFloor,
-                      onRunEnd: onRunEnd,
+                      hardware: widget.hardware,
+                      files: widget.files,
+                      startFloor: widget.startFloor,
+                      onRunEnd: widget.onRunEnd,
                     ),
                   ),
                 ),
@@ -125,7 +162,7 @@ class ResultScreen extends StatelessWidget {
               OutlinedButton(
                 style: secondaryButton(),
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(onRunEnd != null ? 'ホームへ' : 'ファイル選択に戻る'),
+                child: Text(widget.onRunEnd != null ? 'ホームへ' : 'ファイル選択に戻る'),
               ),
             ],
           ),
