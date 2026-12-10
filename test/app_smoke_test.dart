@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
+import 'package:programmable/services/ad_service.dart';
+import 'package:programmable/services/services.dart';
 
 void main() {
   testWidgets('dive from home, retreat, earn gold and return home', (
     tester,
   ) async {
     final state = GameState(gold: 0);
-    await tester.pumpWidget(ProgrammableApp(state: state));
+    await tester.pumpWidget(
+      ProgrammableApp(
+        state: state,
+        services: AppServices(ads: StubAdService(autoComplete: true)),
+      ),
+    );
     await tester.tap(find.text('ダイブ開始（1Fから）'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -27,6 +34,12 @@ void main() {
     expect(find.text('RUN COMPLETE'), findsOneWidget);
     expect(find.text('獲得ゴールド'), findsOneWidget);
     expect(state.gold, greaterThan(0));
+    // Watching an ad doubles the run's gold, once.
+    final earned = state.gold;
+    await tester.tap(find.text('広告を見て報酬2倍'));
+    await tester.pumpAndSettle();
+    expect(state.gold, earned * 2);
+    expect(find.text('広告を見て報酬2倍'), findsNothing);
     await tester.tap(find.text('ホームへ'));
     await tester.pumpAndSettle();
     expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);

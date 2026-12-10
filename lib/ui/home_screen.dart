@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../battle/balance.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
+import 'ad_reward.dart';
 import 'battle_screen.dart';
+import 'settings_screen.dart';
 import 'setup_screen.dart';
 import 'widgets.dart';
 
@@ -20,7 +22,18 @@ class HomeScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'PROGRAMMABLE', trailing: goldText(game.gold)),
+        ScreenHeader(
+          title: 'PROGRAMMABLE',
+          trailing: '${goldText(game.gold)}  ${chipText(game.chips)}',
+          action: IconButton(
+            tooltip: '設定',
+            icon: const Icon(Icons.settings_outlined),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          ),
+        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(16),
@@ -35,6 +48,24 @@ class HomeScreen extends StatelessWidget {
                 child: Text(
                   '最高到達 ${game.bestFloor}F / ${maxFloor}F',
                   style: const TextStyle(fontSize: 12, color: muted),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                key: const Key('dailyBonus'),
+                style: secondaryButton(),
+                onPressed: game.dailyBonusAvailable
+                    ? () async {
+                        if (await earnAdReward(context, game)) {
+                          game.claimDailyBonus();
+                        }
+                      }
+                    : null,
+                child: Text(
+                  game.dailyBonusAvailable
+                      ? '${adPrefix(game)}デイリーボーナス ${withCommas(dailyBonusGold)}G'
+                      : 'デイリーボーナス受け取り済み（0時に回復）',
+                  style: const TextStyle(fontSize: 13),
                 ),
               ),
               const SizedBox(height: 16),

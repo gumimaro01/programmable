@@ -88,11 +88,15 @@ class ScreenHeader extends StatelessWidget {
     required this.title,
     this.trailing,
     this.leading,
+    this.action,
   });
 
   final String title;
   final String? trailing;
   final Widget? leading;
+
+  /// Widget after [trailing], e.g. a settings button.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +117,7 @@ class ScreenHeader extends StatelessWidget {
           ),
           if (trailing != null)
             Text(trailing!, style: const TextStyle(fontSize: 12)),
+          ?action,
         ],
       ),
     );
@@ -121,8 +126,8 @@ class ScreenHeader extends StatelessWidget {
 
 String goldText(int gold) => 'G ${withCommas(gold)}';
 
-/// Energy amount, e.g. "E 45".
-String energyText(int energy) => 'E ${withCommas(energy)}';
+/// Chip count, e.g. "チップ 5".
+String chipText(int chips) => 'チップ ${withCommas(chips)}';
 
 /// [n] with thousands separators, e.g. "18,000".
 String withCommas(int n) {

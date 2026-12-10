@@ -239,11 +239,19 @@ void main() {
       );
     });
 
-    test('recordRun also pays first big boss clears in energy', () {
+    test('recordRun also pays first big boss clears in chips', () {
       final s = emptyState();
-      expect(s.recordRun(101).energy, bossFirstClearEnergy);
-      expect(s.recordRun(101).energy, 0);
-      expect(s.energy, bossFirstClearEnergy);
+      expect(s.recordRun(101).chips, bossFirstClearChips);
+      expect(s.recordRun(101).chips, 0);
+      expect(s.chips, bossFirstClearChips);
+    });
+
+    test('double reward pays the run gold again, not chips', () {
+      final s = emptyState(gold: 0);
+      final reward = s.recordRun(101);
+      expect(s.claimDoubleReward(reward), reward.gold);
+      expect(s.gold, reward.gold * 2);
+      expect(s.chips, bossFirstClearChips);
     });
   });
 
@@ -279,19 +287,43 @@ void main() {
       expect(GachaKind.normal.price(10, GachaCurrency.gold), 18000);
       expect(GachaKind.rare.price(1, GachaCurrency.gold), 10000);
       expect(GachaKind.rare.price(10, GachaCurrency.gold), 90000);
-      expect(GachaKind.normal.price(1, GachaCurrency.energy), 1);
-      expect(GachaKind.normal.price(10, GachaCurrency.energy), 9);
-      expect(GachaKind.rare.price(1, GachaCurrency.energy), 5);
-      expect(GachaKind.rare.price(10, GachaCurrency.energy), 45);
+      expect(GachaKind.rare.price(1, GachaCurrency.chip), 1);
+      expect(GachaKind.rare.price(10, GachaCurrency.chip), 10);
     });
 
-    test('energy pays instead of gold', () {
-      final s = emptyState(gold: 0, random: math.Random(2))..energy = 10;
-      expect(s.mine(1, currency: GachaCurrency.energy)!.length, 1);
-      expect(s.mine(10, currency: GachaCurrency.energy)!.length, 10);
-      expect(s.energy, 0);
-      expect(s.mine(1, currency: GachaCurrency.energy), isNull);
-      expect(s.mineError(1, currency: GachaCurrency.energy), 'エネルギーが足りません');
+    test('the normal gacha takes gold or ads, the rare gold or chips', () {
+      expect(GachaKind.normal.currencies, [
+        GachaCurrency.gold,
+        GachaCurrency.ad,
+      ]);
+      expect(GachaKind.rare.currencies, [
+        GachaCurrency.gold,
+        GachaCurrency.chip,
+      ]);
+      final s = emptyState(gold: 0)
+        ..chips = 100
+        ..bestFloor = 100;
+      expect(s.mine(1, currency: GachaCurrency.chip), isNull);
+      expect(
+        s.mine(1, kind: GachaKind.rare, currency: GachaCurrency.ad),
+        isNull,
+      );
+      expect(s.chips, 100);
+    });
+
+    test('chips pay for the rare gacha, 1 per pull', () {
+      final s = emptyState(gold: 0, random: math.Random(2))
+        ..chips = 11
+        ..bestFloor = 100;
+      const rare = GachaKind.rare;
+      expect(s.mine(1, kind: rare, currency: GachaCurrency.chip)!.length, 1);
+      expect(s.mine(10, kind: rare, currency: GachaCurrency.chip)!.length, 10);
+      expect(s.chips, 0);
+      expect(s.mine(1, kind: rare, currency: GachaCurrency.chip), isNull);
+      expect(
+        s.mineError(1, kind: rare, currency: GachaCurrency.chip),
+        'チップが足りません',
+      );
       expect(s.inventory.length, 11);
     });
 
@@ -313,12 +345,11 @@ void main() {
     });
 
     test('every 10-pull holds its guaranteed rarity', () {
-      final s = emptyState(gold: 0, random: math.Random(4))
-        ..energy = 100000
+      final s = emptyState(gold: 1 << 40, random: math.Random(4))
         ..bestFloor = 100;
       for (final kind in GachaKind.values) {
         for (var i = 0; i < 200; i++) {
-          final got = s.mine(10, kind: kind, currency: GachaCurrency.energy)!;
+          final got = s.mine(10, kind: kind)!;
           expect(
             got.any((t) => rarityOf(t).index >= kind.tenGuarantee.index),
             isTrue,
@@ -327,14 +358,15 @@ void main() {
       }
     });
 
-    test('big bosses give energy once, on the first clear', () {
+    test('big bosses give 5 chips once, on the first clear', () {
       final s = emptyState();
+      expect(bossFirstClearChips, 5);
       expect(s.recordFloorsCleared(99), 0);
-      expect(s.recordFloorsCleared(250), 2 * bossFirstClearEnergy);
+      expect(s.recordFloorsCleared(250), 2 * bossFirstClearChips);
       expect(s.recordFloorsCleared(250), 0);
-      expect(s.recordFloorsCleared(300), bossFirstClearEnergy);
-      expect(s.recordFloorsCleared(1000), 7 * bossFirstClearEnergy);
-      expect(s.energy, 10 * bossFirstClearEnergy);
+      expect(s.recordFloorsCleared(300), bossFirstClearChips);
+      expect(s.recordFloorsCleared(1000), 7 * bossFirstClearChips);
+      expect(s.chips, 50);
     });
   });
 

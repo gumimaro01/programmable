@@ -2,37 +2,52 @@ import 'package:flutter/material.dart';
 
 import 'game/game_state.dart';
 import 'game/save_store.dart';
+import 'services/services.dart';
 import 'ui/home_shell.dart';
+import 'ui/transfer_screens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final (state, store) = await openGame(PrefsSaveStore());
   GameAutosave(state, store);
-  runApp(ProgrammableApp(state: state));
+  runApp(
+    ProgrammableApp(state: state, services: AppServices.fromEnvironment()),
+  );
 }
 
 class ProgrammableApp extends StatelessWidget {
-  ProgrammableApp({super.key, GameState? state}) : state = state ?? GameState();
+  ProgrammableApp({super.key, GameState? state, AppServices? services})
+    : state = state ?? GameState(),
+      services = services ?? AppServices();
 
   final GameState state;
 
+  /// Ads, store and data transfer. Stubs unless set up (see services.dart).
+  final AppServices services;
+
   @override
   Widget build(BuildContext context) {
-    return GameScope(
-      state: state,
-      child: MaterialApp(
-        title: 'PROGRAMMABLE',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.black,
-            brightness: Brightness.light,
-          ).copyWith(primary: const Color(0xFF222222)),
-          scaffoldBackgroundColor: Colors.white,
-          fontFamily: 'monospace',
-          useMaterial3: true,
+    return ServicesScope(
+      services: services,
+      child: GameScope(
+        state: state,
+        child: MaterialApp(
+          title: 'PROGRAMMABLE',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: Colors.black,
+              brightness: Brightness.light,
+            ).copyWith(primary: const Color(0xFF222222)),
+            scaffoldBackgroundColor: Colors.white,
+            fontFamily: 'monospace',
+            useMaterial3: true,
+          ),
+          // While a transfer upload waits, the whole app is locked on the ID
+          // screen (spec on Notion, 5.7).
+          builder: (context, child) => TransferGate(child: child!),
+          home: const HomeShell(),
         ),
-        home: const HomeShell(),
       ),
     );
   }

@@ -7,6 +7,7 @@ import '../battle/blocks.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
 import 'catalog.dart';
+import 'jst_clock.dart';
 import 'parts.dart';
 
 /// One owned copy of a code block (a card). Each copy can sit in at most
@@ -36,8 +37,9 @@ class SavedFile {
   final List<int> blockIds;
 }
 
-/// What a gacha pull is paid with.
-enum GachaCurrency { gold, energy }
+/// What a gacha pull is paid with. Normal gacha: gold or an ad.
+/// Rare gacha: gold or chips (spec on Notion, 5.3).
+enum GachaCurrency { gold, chip, ad }
 
 /// The two gachas (データマイニング). Prices, rates and guarantees are
 /// PLACEHOLDERS from the spec (Notion, 5.3).
@@ -46,8 +48,9 @@ enum GachaKind {
     label: 'ノーマル',
     singleGold: 2000,
     tenGold: 18000,
-    singleEnergy: 1,
-    tenEnergy: 9,
+    singleChip: null,
+    tenChip: null,
+    allowsAd: true,
     rates: {
       Rarity.c: 500,
       Rarity.uc: 250,
@@ -64,8 +67,9 @@ enum GachaKind {
     label: 'レア',
     singleGold: 10000,
     tenGold: 90000,
-    singleEnergy: 5,
-    tenEnergy: 45,
+    singleChip: 1,
+    tenChip: 10,
+    allowsAd: false,
     rates: {
       Rarity.r: 550,
       Rarity.sr: 280,
@@ -81,8 +85,9 @@ enum GachaKind {
     required this.label,
     required this.singleGold,
     required this.tenGold,
-    required this.singleEnergy,
-    required this.tenEnergy,
+    required this.singleChip,
+    required this.tenChip,
+    required this.allowsAd,
     required this.rates,
     required this.tenGuarantee,
     required this.unlockFloor,
@@ -91,8 +96,20 @@ enum GachaKind {
   final String label;
   final int singleGold;
   final int tenGold;
-  final int singleEnergy;
-  final int tenEnergy;
+
+  /// Chips per pull; null when this gacha does not take chips.
+  final int? singleChip;
+  final int? tenChip;
+
+  /// Whether watching an ad pays for a pull (normal gacha only).
+  final bool allowsAd;
+
+  /// Currencies this gacha takes.
+  List<GachaCurrency> get currencies => [
+    GachaCurrency.gold,
+    if (singleChip != null) GachaCurrency.chip,
+    if (allowsAd) GachaCurrency.ad,
+  ];
 
   /// Drop weight per rarity, adding up to 1000. Rarities with no blocks yet
   /// are left out and the rest are re-weighted.
@@ -104,10 +121,13 @@ enum GachaKind {
   /// Best floor needed before this gacha opens.
   final int unlockFloor;
 
-  /// Price of [count] pulls (1 or 10) in [currency].
+  /// Price of [count] pulls (1 or 10) in [currency]. An ad pull costs one
+  /// of the day's (1-pull) or week's (10-pull) free ad pulls.
   int price(int count, GachaCurrency currency) => switch (currency) {
     GachaCurrency.gold => count >= 10 ? tenGold : singleGold * count,
-    GachaCurrency.energy => count >= 10 ? tenEnergy : singleEnergy * count,
+    GachaCurrency.chip =>
+      count >= 10 ? (tenChip ?? 0) : (singleChip ?? 0) * count,
+    GachaCurrency.ad => 1,
   };
 
   /// Drop rate of each rarity that has blocks, as a fraction.
@@ -139,8 +159,17 @@ final int gachaTenPrice = GachaKind.normal.tenGold;
 /// LR 1.2%, XR 0.3%).
 final Map<Rarity, int> gachaRates = GachaKind.normal.rates;
 
-/// Energy for the first clear of each big boss (every 100F). PLACEHOLDER.
-const int bossFirstClearEnergy = 5;
+/// Chips for the first clear of each big boss (every 100F). One chip pays
+/// for one rare gacha pull (spec on Notion, 5.1).
+const int bossFirstClearChips = 5;
+
+/// Free normal gacha pulls from ads: 1-pulls per day, 10-pulls per week
+/// (spec on Notion, 5.3 / 5.5).
+const int adSinglePullsPerDay = 3;
+const int adTenPullsPerWeek = 1;
+
+/// Daily bonus gold from an ad, once a day. PLACEHOLDER (spec 5.5).
+const int dailyBonusGold = 1000;
 
 /// Floors with a big boss.
 const int bigBossInterval = 100;
@@ -168,25 +197,28 @@ int goldForRun(int startFloor, int floorsCleared) {
 }
 
 /// What a finished run paid out.
-typedef RunReward = ({int gold, int energy});
+typedef RunReward = ({int gold, int chips});
 
 /// Version of the save format written by [GameState.toJson]. Bump it when
 /// the format changes and teach [GameState.restore] to read older versions.
-const int saveVersion = 1;
+/// v2: energy replaced by chips, ad limits, ad removal and transfer state.
+const int saveVersion = 2;
 
 /// Player progress shared by every tab. Saved on the device by
 /// `GameAutosave` (see save_store.dart).
 class GameState extends ChangeNotifier {
   GameState({
     this.gold = 3000,
-    this.energy = 0,
+    this.chips = 0,
     this.bestFloor = 0,
     int? bestCleared,
     Hardware? hardware,
     List<BlockType>? inventory,
     List<SavedFile>? files,
     math.Random? random,
+    DateTime Function()? clock,
   }) : _random = random ?? math.Random(),
+       clock = clock ?? DateTime.now,
        bestCleared = bestCleared ?? math.max(0, bestFloor - 1),
        rig = hardware == null ? Rig() : Rig.fromHardware(hardware) {
     for (final t in inventory ?? _starterInventory) {
@@ -220,15 +252,43 @@ class GameState extends ChangeNotifier {
   ];
 
   final math.Random _random;
+
+  /// Device clock, for the daily (0:00 JST) and weekly limits.
+  final DateTime Function() clock;
   int gold;
 
-  /// Paid currency, only used for gacha (spec on Notion, 5.5).
-  int energy;
+  /// Chips from first big boss clears. 1 chip = 1 rare gacha pull.
+  int chips;
   int bestFloor;
 
-  /// Highest floor ever fully cleared. Big boss energy is paid once for
+  /// Highest floor ever fully cleared. Big boss chips are paid once for
   /// each boss floor up to here.
   int bestCleared;
+
+  // ---- ads and ad removal (spec on Notion, 5.5) ------------------------------
+
+  /// Whether ad removal (500 yen, one-time) is bought on this device. Comes
+  /// from the store's purchase info, so it is not part of a data transfer.
+  bool adsRemoved = false;
+
+  int _adSingleDay = -1;
+  int _adSingleUsed = 0;
+  int _adTenWeek = -1;
+  int _adTenUsed = 0;
+  int _dailyBonusDay = -1;
+
+  // ---- data transfer (spec on Notion, 5.7) -----------------------------------
+
+  /// ID of an upload waiting to be picked up by another device. While set,
+  /// this device is locked on the transfer screen.
+  String? pendingTransferId;
+
+  /// Day (0:00 JST) of the last upload; one upload per day.
+  int _lastTransferDay = -1;
+
+  /// Wrong ID entries in a row, and when the 1-hour lock ends.
+  int transferFailures = 0;
+  DateTime? transferLockedUntil;
 
   int _startFloor = 1;
 
@@ -548,10 +608,29 @@ class GameState extends ChangeNotifier {
   // ---- save data ------------------------------------------------------------
 
   /// Everything needed to rebuild this state, as JSON-safe values.
-  Map<String, Object?> toJson() => {
+  ///
+  /// With [forTransfer], leaves out what stays on this device: ad removal
+  /// (restored from the store instead) and the transfer lock.
+  Map<String, Object?> toJson({bool forTransfer = false}) => {
     'version': saveVersion,
     'gold': gold,
-    'energy': energy,
+    'chips': chips,
+    'ads': {
+      'singleDay': _adSingleDay,
+      'singleUsed': _adSingleUsed,
+      'tenWeek': _adTenWeek,
+      'tenUsed': _adTenUsed,
+      'bonusDay': _dailyBonusDay,
+    },
+    if (!forTransfer) ...{
+      'adsRemoved': adsRemoved,
+      'transfer': {
+        'pendingId': pendingTransferId,
+        'lastDay': _lastTransferDay,
+        'failures': transferFailures,
+        'lockedUntil': transferLockedUntil?.toUtc().toIso8601String(),
+      },
+    },
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
     'startFloor': startFloor,
@@ -610,9 +689,26 @@ class GameState extends ChangeNotifier {
     rig.restore((json['rig'] as Map).cast<String, Object?>());
     gold = json['gold'] as int;
     bestFloor = json['bestFloor'] as int;
-    // Older saves have no energy, and count every floor below the best as
-    // cleared so old boss clears pay nothing.
-    energy = (json['energy'] as int?) ?? 0;
+    // v1 saves had energy (5 per first big boss clear, same as chips now):
+    // it carries over as chips. Older saves count every floor below the
+    // best as cleared so old boss clears pay nothing.
+    chips = (json['chips'] as int?) ?? (json['energy'] as int?) ?? 0;
+    final ads = (json['ads'] as Map?)?.cast<String, Object?>() ?? const {};
+    _adSingleDay = (ads['singleDay'] as int?) ?? -1;
+    _adSingleUsed = (ads['singleUsed'] as int?) ?? 0;
+    _adTenWeek = (ads['tenWeek'] as int?) ?? -1;
+    _adTenUsed = (ads['tenUsed'] as int?) ?? 0;
+    _dailyBonusDay = (ads['bonusDay'] as int?) ?? -1;
+    adsRemoved = (json['adsRemoved'] as bool?) ?? false;
+    final transfer =
+        (json['transfer'] as Map?)?.cast<String, Object?>() ?? const {};
+    pendingTransferId = transfer['pendingId'] as String?;
+    _lastTransferDay = (transfer['lastDay'] as int?) ?? -1;
+    transferFailures = (transfer['failures'] as int?) ?? 0;
+    final lockedUntil = transfer['lockedUntil'] as String?;
+    transferLockedUntil = lockedUntil == null
+        ? null
+        : DateTime.tryParse(lockedUntil);
     bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
     // Older saves have no start floor; locked values fall back to 1F.
     _startFloor = (json['startFloor'] as int?) ?? 1;
@@ -642,7 +738,7 @@ class GameState extends ChangeNotifier {
   /// Records a finished run that started on [startFloor] and ended on
   /// [floorReached] with every floor up to [floorsCleared] cleared (by
   /// default all floors below [floorReached]). Pays gold for the floors
-  /// cleared in this run and energy for first big boss clears.
+  /// cleared in this run and chips for first big boss clears.
   RunReward recordRun(
     int floorReached, {
     int startFloor = 1,
@@ -652,22 +748,139 @@ class GameState extends ChangeNotifier {
     final reward = goldForRun(startFloor, cleared);
     gold += reward;
     bestFloor = math.max(bestFloor, floorReached);
-    final energy = recordFloorsCleared(cleared);
+    final chips = recordFloorsCleared(cleared);
     notifyListeners();
-    return (gold: reward, energy: energy);
+    return (gold: reward, chips: chips);
   }
 
-  /// Pays out energy for big bosses cleared for the first time, given the
-  /// highest floor fully cleared in a run. Returns the energy earned.
+  /// Pays out chips for big bosses cleared for the first time, given the
+  /// highest floor fully cleared in a run. Returns the chips earned.
   int recordFloorsCleared(int floorsCleared) {
     var earned = 0;
     for (var f = bigBossInterval; f <= floorsCleared; f += bigBossInterval) {
-      if (f > bestCleared) earned += bossFirstClearEnergy;
+      if (f > bestCleared) earned += bossFirstClearChips;
     }
     if (floorsCleared > bestCleared) bestCleared = floorsCleared;
-    energy += earned;
+    chips += earned;
     notifyListeners();
     return earned;
+  }
+
+  /// Pays a run's gold a second time (報酬2倍 after an ad, or free with ad
+  /// removal). Chips are not doubled. The result screen allows it once per
+  /// run. Returns the extra gold.
+  int claimDoubleReward(RunReward reward) {
+    gold += reward.gold;
+    notifyListeners();
+    return reward.gold;
+  }
+
+  // ---- daily / weekly ad limits (reset at 0:00 JST, Monday for weeks) --------
+
+  int get _today => jstDayKey(clock());
+  int get _thisWeek => jstWeekKey(clock());
+
+  /// Free 1-pulls from ads left today.
+  int get adSinglePullsLeft =>
+      adSinglePullsPerDay - (_adSingleDay == _today ? _adSingleUsed : 0);
+
+  /// Free 10-pulls from ads left this week.
+  int get adTenPullsLeft =>
+      adTenPullsPerWeek - (_adTenWeek == _thisWeek ? _adTenUsed : 0);
+
+  /// Free ad pulls of [count] (1 or 10) left in the current day or week.
+  int adPullsLeft(int count) =>
+      count >= 10 ? adTenPullsLeft : adSinglePullsLeft;
+
+  void _useAdPull(int count) {
+    if (count >= 10) {
+      if (_adTenWeek != _thisWeek) _adTenUsed = 0;
+      _adTenWeek = _thisWeek;
+      _adTenUsed++;
+    } else {
+      if (_adSingleDay != _today) _adSingleUsed = 0;
+      _adSingleDay = _today;
+      _adSingleUsed++;
+    }
+  }
+
+  /// Whether today's daily bonus can still be claimed.
+  bool get dailyBonusAvailable => _dailyBonusDay != _today;
+
+  /// Pays the daily bonus (after an ad, or free with ad removal). Returns
+  /// false if it was already claimed today.
+  bool claimDailyBonus() {
+    if (!dailyBonusAvailable) return false;
+    _dailyBonusDay = _today;
+    gold += dailyBonusGold;
+    notifyListeners();
+    return true;
+  }
+
+  void setAdsRemoved(bool value) {
+    if (adsRemoved == value) return;
+    adsRemoved = value;
+    notifyListeners();
+  }
+
+  // ---- data transfer state ----------------------------------------------------
+
+  /// Why an upload cannot start now, or null. One upload per day (JST).
+  String? transferUploadError() =>
+      _lastTransferDay == _today ? '引き継ぎは1日1回までです。明日以降にお試しください' : null;
+
+  /// Locks this device on the transfer screen with [id] after an upload.
+  void beginTransfer(String id) {
+    pendingTransferId = id;
+    _lastTransferDay = _today;
+    notifyListeners();
+  }
+
+  /// Unlocks this device (the transfer was called off).
+  void cancelTransfer() {
+    pendingTransferId = null;
+    notifyListeners();
+  }
+
+  /// Another device took the data: start over with a new game here.
+  void finishTransferAway() {
+    final keepAdsRemoved = adsRemoved;
+    final lastDay = _lastTransferDay;
+    restore(GameState().toJson());
+    adsRemoved = keepAdsRemoved;
+    _lastTransferDay = lastDay;
+    pendingTransferId = null;
+    notifyListeners();
+  }
+
+  /// Whether ID entry is locked after too many wrong IDs.
+  bool get transferInputLocked {
+    final until = transferLockedUntil;
+    return until != null && clock().isBefore(until);
+  }
+
+  /// Counts a wrong ID. Five in a row lock entry for an hour.
+  void recordTransferFailure() {
+    transferFailures++;
+    if (transferFailures >= 5) {
+      transferFailures = 0;
+      transferLockedUntil = clock().add(const Duration(hours: 1));
+    }
+    notifyListeners();
+  }
+
+  /// Replaces this game with data from another device. Ad removal stays as
+  /// this device's store says (spec 5.5).
+  void restoreFromTransfer(Map<String, Object?> json) {
+    final keepAdsRemoved = adsRemoved;
+    final lastDay = _lastTransferDay;
+    restore(json);
+    adsRemoved = keepAdsRemoved;
+    _lastTransferDay = lastDay;
+    pendingTransferId = null;
+    transferFailures = 0;
+    transferLockedUntil = null;
+    notifyListeners();
   }
 
   // ---- data mining (gacha) ------------------------------------------------
@@ -684,10 +897,19 @@ class GameState extends ChangeNotifier {
     if (!isGachaUnlocked(kind)) {
       return '${kind.label}ガチャは${kind.unlockFloor}F到達で解放されます';
     }
+    if (!kind.currencies.contains(currency)) {
+      return switch (currency) {
+        GachaCurrency.ad => '${kind.label}ガチャは広告では回せません',
+        GachaCurrency.chip => '${kind.label}ガチャはチップでは回せません',
+        GachaCurrency.gold => '${kind.label}ガチャはゴールドでは回せません',
+      };
+    }
     final price = kind.price(count, currency);
     return switch (currency) {
       GachaCurrency.gold when gold < price => 'ゴールドが足りません',
-      GachaCurrency.energy when energy < price => 'エネルギーが足りません',
+      GachaCurrency.chip when chips < price => 'チップが足りません',
+      GachaCurrency.ad when adPullsLeft(count) <= 0 =>
+        count >= 10 ? '広告の10連は今週の分を使い切りました' : '広告の1回は今日の分を使い切りました',
       _ => null,
     };
   }
@@ -705,8 +927,10 @@ class GameState extends ChangeNotifier {
     switch (currency) {
       case GachaCurrency.gold:
         gold -= price;
-      case GachaCurrency.energy:
-        energy -= price;
+      case GachaCurrency.chip:
+        chips -= price;
+      case GachaCurrency.ad:
+        _useAdPull(count);
     }
     final got = [
       for (var i = 0; i < count; i++) _rollBlock(kind.effectiveRates),
