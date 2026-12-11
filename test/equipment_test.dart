@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:programmable/main.dart';
+import 'package:programmable/game/game_state.dart';
+import 'package:programmable/game/catalog.dart';
+import 'package:programmable/battle/blocks.dart';
+import 'package:programmable/ui/home_shell.dart';
+
+void main() {
+  test('fusion descriptions scale only the battle values', () {
+    expect(blockDescription(BlockType.normalAttack, 1), '威力17の基本攻撃');
+    expect(blockDescription(BlockType.virus, 1), contains('13ダメージを5回'));
+    expect(blockDescription(BlockType.boost, 2), contains('威力+120%'));
+    expect(
+      blockDescription(BlockType.compress, 1),
+      contains('処理速度+44%、威力-20%'),
+    );
+    expect(blockDescription(BlockType.firewall, 5), contains('最大3'));
+    expect(
+      blockDescription(BlockType.timeExtend, 1),
+      contains('+2.2秒（1階層で最大+6.6秒）'),
+    );
+    expect(blockDescription(BlockType.deepStrike, 1), contains('1000Fで53'));
+    expect(blockDescription(BlockType.loop, 10), BlockType.loop.desc);
+    expect(blockDescription(BlockType.combo, 1), contains('威力+13'));
+    for (final b in BlockType.values.where((b) => b.isAction)) {
+      for (var level = 1; level <= 10; level++) {
+        final power = b.powerAt(level);
+        expect(
+          blockDescription(b, level),
+          contains(b.effect == BlockEffect.virus ? '$powerダメージ' : '威力$power'),
+          reason: b.label,
+        );
+      }
+    }
+  });
+  testWidgets('the running chip fuses once, then the notice fades', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final state = GameState();
+    await t.pumpWidget(ProgrammableApp(state: state));
+    await t.tap(find.text('チップ一覧'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('通常攻撃'));
+    await t.pumpAndSettle();
+    final button = find.byKey(const Key('fuse-chip'));
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(find.text('威力17の基本攻撃'), findsOneWidget);
+    expect(find.textContaining('効果数値'), findsNothing);
+    expect(find.textContaining('使用中'), findsNothing);
+    expect(
+      t.getCenter(find.text('範囲')).dy,
+      greaterThan(t.getCenter(find.text('コスト')).dy),
+    );
+    final card = find.byKey(const Key('chip-normalAttack-1'));
+    expect(
+      t.getCenter(find.descendant(of: card, matching: find.text('強化+1'))).dx,
+      lessThan(
+        t.getCenter(find.descendant(of: card, matching: find.text('1GB'))).dx,
+      ),
+    );
+    await t.tap(button);
+    await t.pump();
+    final notice = find.byKey(const Key('fusion-notice'));
+    expect(t.getCenter(notice), const Offset(195, 422));
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    expect(notice, findsNothing);
+    expect(state.bestLevel(BlockType.normalAttack), 1);
+  });
+  testWidgets('program slot inline picker assigns and clears a file', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final game = GameState();
+    final f = game.createFile();
+    game.addBlock(f, BlockType.boost);
+    await t.pumpWidget(ProgrammableApp(state: game));
+    expect(
+      MainTab.values.map((v) => v.label),
+      orderedEquals(['ホーム', 'カスタマイズ', 'プログラム', 'チップ一覧', 'ショップ']),
+    );
+    await t.tap(find.text('カスタマイズ'));
+    await t.pumpAndSettle();
+    final slot = find.byKey(const Key('program-slot-0'));
+    await t.ensureVisible(slot);
+    await t.tap(slot);
+    await t.pumpAndSettle();
+    final tray = find.byKey(const Key('equipment-tray'));
+    await t.tap(find.descendant(of: tray, matching: find.text(f.name)));
+    await t.pumpAndSettle();
+    expect(game.ramAssignment.first, f);
+    expect(tray, findsNothing);
+    await t.tap(slot);
+    await t.pumpAndSettle();
+    await t.tap(find.text('解除'));
+    await t.pumpAndSettle();
+    expect(game.ramAssignment.first, isNull);
+  });
+}

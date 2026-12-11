@@ -283,15 +283,6 @@ class ChipCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (level > 0)
-                          Text(
-                            '+$level',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: rare,
-                            ),
-                          ),
                       ],
                     ),
                     Text(
@@ -311,24 +302,49 @@ class ChipCard extends StatelessWidget {
             const SizedBox(height: 3),
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: _plate,
-                    boxShadow: raised ? _inset : null,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  child: Text(
-                    '${gb(type.costGb)}GB',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      height: 1.3,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFE7D9A8),
+                Expanded(
+                  child: FittedBox(
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (level > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 3),
+                            child: Text(
+                              '強化+$level',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: white,
+                                shadows: [
+                                  Shadow(color: Colors.black87, blurRadius: 3),
+                                ],
+                              ),
+                            ),
+                          ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: _plate,
+                            boxShadow: raised ? _inset : null,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Text(
+                            '${gb(type.costGb)}GB',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              height: 1.3,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFE7D9A8),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                const Spacer(),
                 if (count != null)
                   Text(
                     'x$count',

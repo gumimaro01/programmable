@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../battle/blocks.dart';
-import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'block_query.dart';
 import 'chip_card.dart';
@@ -20,6 +19,55 @@ class CodeListScreen extends StatefulWidget {
 class _CodeListScreenState extends State<CodeListScreen> {
   BlockQuery _query = const BlockQuery();
   CardKind? _selected;
+  OverlayEntry? _notice;
+  void _clear() {
+    _notice?.remove();
+    _notice?.dispose();
+    _notice = null;
+  }
+
+  @override
+  void dispose() {
+    _clear();
+    super.dispose();
+  }
+
+  void _notify(String message) {
+    _clear();
+    _notice = OverlayEntry(
+      builder: (context) => IgnorePointer(
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 1, end: 0),
+            duration: const Duration(milliseconds: 1900),
+            curve: const Interval(.68, 1, curve: Curves.easeOut),
+            onEnd: _clear,
+            builder: (context, v, child) => Opacity(opacity: v, child: child),
+            child: Material(
+              key: const Key('fusion-notice'),
+              elevation: 10,
+              color: const Color(0xff182434),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 270),
+                padding: const EdgeInsets.all(18),
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Overlay.of(context).insert(_notice!);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,24 +119,40 @@ class _CodeListScreenState extends State<CodeListScreen> {
         ),
         if (selected != null &&
             game.ownedCountAt(selected.type, selected.level) > 0)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: _Detail(
-              type: selected.type,
-              level: selected.level,
-              game: game,
-              // The fused copy is now a +1 card, so follow it there.
-              onFuse: () {
-                final err = game.fuseCard(selected.type, selected.level);
-                if (err == null) {
-                  setState(
-                    () => _selected = (
-                      type: selected.type,
-                      level: selected.level + 1,
-                    ),
-                  );
-                }
-              },
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .43,
+            ),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _Detail(
+                  type: selected.type,
+                  level: selected.level,
+                  game: game,
+                  // The fused copy is now a +1 card, so follow it there.
+                  onFuse: () {
+                    final err = game.fuseCard(selected.type, selected.level);
+                    if (err != null) {
+                      final inUse = game
+                          .copiesAt(selected.type, selected.level)
+                          .any((b) => game.fileUsing(b.id) != null);
+                      _notify(
+                        inUse && selected.level < maxBlockLevel
+                            ? '使用中のチップは素材にできません。同じ強化値以下の未使用チップがもう1枚必要です。'
+                            : err,
+                      );
+                    } else {
+                      setState(
+                        () => _selected = (
+                          type: selected.type,
+                          level: selected.level + 1,
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
             ),
           ),
       ],
@@ -110,79 +174,28 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final copies = game.copiesAt(type, level);
-    final usedBy = {for (final b in copies) game.fileUsing(b.id)?.name}
-        .whereType<String>()
-        .toList();
-    final others = [
-      for (final c in game.cardKinds)
-        if (c.type == type && c.level != level)
-          '+${c.level} x${game.ownedCountAt(type, c.level)}',
-    ];
     final target = game.cardFusionTarget(type, level);
     final material = target == null ? null : game.fusionMaterial(type, target);
-    final fuseError = target == null
-        ? '${blockName(type, level)}を持っていません'
-        : game.fuseError(target, material);
     final maxed = level >= maxBlockLevel;
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Text(
-                blockName(type, level),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const Spacer(),
-              Text(
-                '${rarityOf(type).label} ・ ${type.category.label}',
-                style: const TextStyle(fontSize: Fs.caption),
-              ),
-            ],
+    return BlockDetailBody(
+      type: type,
+      level: level,
+      owned: game.ownedCountAt(type, level),
+      footer: FilledButton(
+        key: const Key('fuse-chip'),
+        style: primaryButton(),
+        onPressed: onFuse,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            maxed
+                ? '強化合成（最大 +$maxBlockLevel）'
+                : material == null
+                ? '強化合成　+${level + 1}へ'
+                : '強化合成　+${level + 1}へ（+${material.level}を1枚消費）',
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${blockDescription(type)}。コスト ${gb(type.costGb)}GB'
-            '・範囲 ${blockRange(type)}',
-            style: const TextStyle(fontSize: Fs.body),
-          ),
-          Text(
-            '所持 ${copies.length} ・ 空き ${game.freeCountAt(type, level)}'
-            '${usedBy.isEmpty ? '' : '（使用中: ${usedBy.join(', ')}）'}',
-            style: TextStyle(fontSize: Fs.caption, color: p.muted),
-          ),
-          Text(
-            '効果数値 x${_factor(level)}'
-            '（+$maxBlockLevelで x${_factor(maxBlockLevel)}）'
-            '${others.isEmpty ? '' : '　他の強化値: ${others.join(' / ')}'}',
-            style: TextStyle(fontSize: Fs.caption, color: p.muted),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            style: secondaryButton(),
-            onPressed: fuseError == null ? onFuse : null,
-            child: Text(
-              maxed
-                  ? '強化合成（最大 +$maxBlockLevel）'
-                  : '強化合成 +$level → +${level + 1}'
-                        '（${material == null ? '重複' : '+${material.level}'}を1枚消費）',
-            ),
-          ),
-          if (fuseError != null && !maxed)
-            Text(
-              fuseError,
-              style: TextStyle(fontSize: Fs.caption, color: p.muted),
-            ),
-        ],
+        ),
       ),
     );
   }
-}
-
-String _factor(int level) {
-  final v = levelFactor(level);
-  return v.toStringAsFixed(1);
 }

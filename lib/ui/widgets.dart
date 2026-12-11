@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import 'theme.dart';
+import 'chip_card.dart';
 
 export 'theme.dart';
 
@@ -531,15 +532,6 @@ class BlockCard extends StatelessWidget {
                     color: fg,
                   ),
                 ),
-                if (level > 0)
-                  Text(
-                    '+$level',
-                    style: TextStyle(
-                      fontSize: Fs.caption,
-                      fontWeight: FontWeight.bold,
-                      color: fg,
-                    ),
-                  ),
                 if (progress != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
@@ -554,14 +546,32 @@ class BlockCard extends StatelessWidget {
                   ),
                 Row(
                   children: [
-                    Text(
-                      '${gb(type.costGb)}GB',
-                      style: TextStyle(
-                        fontSize: Fs.caption,
-                        color: active ? p.onAccent : p.muted,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (level > 0)
+                              Text(
+                                '強化+$level ',
+                                style: TextStyle(
+                                  fontSize: Fs.caption,
+                                  fontWeight: FontWeight.bold,
+                                  color: fg,
+                                ),
+                              ),
+                            Text(
+                              '${gb(type.costGb)}GB',
+                              style: TextStyle(
+                                fontSize: Fs.caption,
+                                color: active ? p.onAccent : p.muted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     if (count != null)
                       Text(
                         'x$count',
@@ -588,11 +598,14 @@ Future<void> showBlockDetail(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) => CurveSafeArea(
-      child: Padding(
-        key: const Key('block-detail'),
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: BlockDetailBody(type: type, level: level, note: note),
+    isScrollControlled: true,
+    builder: (context) => SingleChildScrollView(
+      child: CurveSafeArea(
+        child: Padding(
+          key: const Key('block-detail'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: BlockDetailBody(type: type, level: level, note: note),
+        ),
       ),
     ),
   );
@@ -605,62 +618,164 @@ class BlockDetailBody extends StatelessWidget {
     required this.type,
     this.level = 0,
     this.note,
+    this.footer,
+    this.owned,
   });
-
   final BlockType type;
   final int level;
   final String? note;
+  final Widget? footer;
+  final int? owned;
 
+  Widget _line(String label, String value) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: const Color(0xff141f2b),
+      borderRadius: BorderRadius.circular(5),
+      border: Border.all(color: Colors.white24),
+    ),
+    child: Row(
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Color(0xffb4c3d4), fontSize: 12),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final rare = p.rarity(rarityOf(type));
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            BlockTag(type),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                blockName(type, level),
-                style: const TextStyle(
-                  fontSize: Fs.title,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            Text(
-              rarityOf(type).label,
-              style: TextStyle(
-                fontSize: Fs.title,
-                fontWeight: FontWeight.bold,
-                color: rare,
-              ),
-            ),
+    final rare = context.pal.rarity(type.rarity);
+    final body = chipBodyColors[type.category]!;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(body, Colors.white, .42)!,
+            body,
+            Color.lerp(body, Colors.black, .44)!,
           ],
         ),
-        const SizedBox(height: 4),
-        Text(
-          '${type.category.label} ・ コスト ${gb(type.costGb)}GB'
-          '${level > 0 ? ' ・ 効果 x${levelFactor(level).toStringAsFixed(1)}' : ''}',
-          style: TextStyle(fontSize: Fs.caption, color: p.muted),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          blockDescription(type),
-          style: const TextStyle(fontSize: Fs.body, height: 1.5),
-        ),
-        if (note case final note?) ...[
-          const SizedBox(height: 8),
-          Text(
-            note,
-            style: TextStyle(fontSize: Fs.caption, color: p.danger),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              border: Border.all(color: rare, width: 1.6),
+              borderRadius: BorderRadius.circular(8),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xff263441),
+                  Color(0xff0c111a),
+                  Color(0xff0c111a),
+                ],
+                stops: [0, .45, 1],
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 15,
+                      backgroundColor: body,
+                      child: Icon(
+                        chipGlyph(type),
+                        size: 19,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        level > 0 ? '${type.label} 強化+$level' : type.label,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${blockTag(type)}  ${type.rarity.label}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color.lerp(rare, Colors.white, .24),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  blockDescription(type, level),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                _line('コスト', '${gb(type.costGb)}GB'),
+                const SizedBox(height: 4),
+                _line('範囲', blockRange(type)),
+                if (note != null)
+                  Text(note!, style: const TextStyle(color: Color(0xffff9ba5))),
+                if (footer != null) ...[const SizedBox(height: 6), footer!],
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 18,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (owned != null)
+                  Text(
+                    '所持 $owned枚',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                const SizedBox(width: 10),
+                const SizedBox(
+                  width: 105,
+                  height: 12,
+                  child: CustomPaint(
+                    painter: ChipContactsPainter(raised: true),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -675,41 +790,27 @@ Future<void> showBlockPopup(
   String? actionLabel,
   VoidCallback? action,
 }) {
-  final p = context.pal;
   return showDialog<void>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.35),
     builder: (ctx) => Dialog(
       key: const Key('block-detail'),
-      backgroundColor: p.surface,
-      insetPadding: const EdgeInsets.all(24),
-      shape: RoundedRectangleBorder(
-        borderRadius: p.br,
-        side: BorderSide(
-          color: p.rarity(rarityOf(type)),
-          width: p.border + 0.5,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            BlockDetailBody(type: type, level: level),
-            if (action != null) ...[
-              const SizedBox(height: 16),
-              FilledButton(
-                key: const Key('block-detail-action'),
-                style: primaryButton(),
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  action();
-                },
-                child: Text(actionLabel ?? 'OK'),
-              ),
-            ],
-          ],
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(20),
+      child: SingleChildScrollView(
+        child: BlockDetailBody(
+          type: type,
+          level: level,
+          footer: action == null
+              ? null
+              : FilledButton(
+                  key: const Key('block-detail-action'),
+                  style: primaryButton(),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    action();
+                  },
+                  child: Text(actionLabel ?? 'OK'),
+                ),
         ),
       ),
     ),

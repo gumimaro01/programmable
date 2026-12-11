@@ -70,6 +70,9 @@ void main() {
     await openCustomize(tester, state);
     final spare = state.rig.spare(PartKind.cpu).single;
     final fitted = state.rig.fitted(PartKind.cpu).single;
+    expect(find.byKey(const Key('equipment-tray')), findsNothing);
+    await tester.tap(find.byKey(Key('slot-cpu-${fitted.id}')));
+    await tester.pumpAndSettle();
     final from = find.byKey(Key('spare-${spare.id}'));
     await tester.ensureVisible(from);
     await tester.pumpAndSettle();
@@ -85,6 +88,8 @@ void main() {
     state.buyPart(ram4);
     await openCustomize(tester, state);
     final spare = state.rig.spare(PartKind.ram).single;
+    await tester.tap(find.byKey(const Key('slot-ram-empty-1')));
+    await tester.pumpAndSettle();
     final from = find.byKey(Key('spare-${spare.id}'));
     await tester.ensureVisible(from);
     await tester.pumpAndSettle();
@@ -92,6 +97,8 @@ void main() {
     expect(state.rig.isFitted(spare), isTrue);
     expect(state.ramAssignment.length, 2);
     final slot = find.byKey(Key('slot-ram-${spare.id}'));
+    await tester.tap(slot);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('spare-drop')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(slot);
@@ -108,7 +115,9 @@ void main() {
     state.buyPart(shopParts.firstWhere((s) => s.id == 'cpu_1_2'));
     await openCustomize(tester, state);
     final spare = state.rig.spare(PartKind.cpu).single;
-    expect(find.textContaining('ドラッグで入れ替え'), findsOneWidget);
+    await tester.tap(find.text('CPU 1.0x'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('長押しでドラッグ'), findsOneWidget);
     await tester.tap(find.byKey(Key('spare-${spare.id}')));
     await tester.pumpAndSettle();
     expect(state.rig.isFitted(spare), isTrue);
