@@ -15,6 +15,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     final hw = game.hardware;
     final runFiles = game.runFiles;
@@ -41,13 +42,16 @@ class HomeScreen extends StatelessWidget {
               const Center(
                 child: Text(
                   'PROGRAMMABLE',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+                  style: TextStyle(
+                    fontSize: Fs.heading,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
               Center(
                 child: Text(
                   '最高到達 ${game.bestFloor}F / ${maxFloor}F',
-                  style: const TextStyle(fontSize: 12, color: muted),
+                  style: TextStyle(fontSize: Fs.body, color: p.muted),
                 ),
               ),
               const SizedBox(height: 12),
@@ -65,7 +69,7 @@ class HomeScreen extends StatelessWidget {
                   game.dailyBonusAvailable
                       ? '${adPrefix(game)}デイリーボーナス ${withCommas(dailyBonusGold)}G'
                       : 'デイリーボーナス受け取り済み（0時に回復）',
-                  style: const TextStyle(fontSize: 13),
+                  style: const TextStyle(fontSize: Fs.body),
                 ),
               ),
               const SizedBox(height: 16),
@@ -120,9 +124,9 @@ class HomeScreen extends StatelessWidget {
               Center(
                 child: TextButton(
                   onPressed: () => _confirmReset(context, game),
-                  child: const Text(
+                  child: Text(
                     'セーブデータを消去（テスト用）',
-                    style: TextStyle(fontSize: 11, color: muted),
+                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                 ),
               ),
@@ -135,11 +139,11 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (runFiles.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text(
                     '実行できるファイルがありません。カスタマイズでRAMにファイルを割り当ててください',
-                    style: TextStyle(fontSize: 11, color: Colors.red),
+                    style: TextStyle(fontSize: Fs.caption, color: p.danger),
                   ),
                 ),
               _StartFloorPicker(game: game),
@@ -199,15 +203,23 @@ class HomeScreen extends StatelessWidget {
     if (ok == true) game.reset();
   }
 
-  static Widget _row(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      children: [
-        Text(label, style: const TextStyle(fontSize: 12)),
-        const Spacer(),
-        Text(value, style: const TextStyle(fontSize: 12, color: muted)),
-      ],
-    ),
+  static Widget _row(String label, String value) => Builder(
+    builder: (context) {
+      final p = context.pal;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Text(label, style: const TextStyle(fontSize: Fs.body)),
+            const Spacer(),
+            Text(
+              value,
+              style: TextStyle(fontSize: Fs.body, color: p.muted),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -219,6 +231,7 @@ class _StartFloorPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final options = game.startFloorOptions;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,7 +240,7 @@ class _StartFloorPicker extends StatelessWidget {
           options.length > 1
               ? 'スタート階層'
               : 'スタート階層（${startFloorStep}Fを越えると${startFloorStep}F単位で選べます）',
-          style: const TextStyle(fontSize: 11, color: muted),
+          style: TextStyle(fontSize: Fs.caption, color: p.muted),
         ),
         const SizedBox(height: 4),
         SingleChildScrollView(
@@ -239,7 +252,14 @@ class _StartFloorPicker extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
-                    label: Text('${f}F'),
+                    label: Text(
+                      '${f}F',
+                      style: TextStyle(
+                        color: f == game.startFloor
+                            ? context.pal.onAccent
+                            : context.pal.ink,
+                      ),
+                    ),
                     selected: f == game.startFloor,
                     onSelected: (_) => game.setStartFloor(f),
                   ),

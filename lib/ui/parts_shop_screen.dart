@@ -33,6 +33,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     final next = game.rig.nextBoard;
     return Scaffold(
@@ -53,9 +54,9 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const Text(
+                  Text(
                     '買ったパーツはカスタマイズ画面で装着します',
-                    style: TextStyle(fontSize: 11, color: muted),
+                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                   const SizedBox(height: 8),
                   _ShopRow(
@@ -127,6 +128,7 @@ class _ShopRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Panel(
       child: Row(
         children: [
@@ -138,18 +140,17 @@ class _ShopRow extends StatelessWidget {
                   title,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                Text(detail, style: const TextStyle(fontSize: 12)),
-                Text(note, style: const TextStyle(fontSize: 11, color: muted)),
+                Text(detail, style: const TextStyle(fontSize: Fs.body)),
+                Text(
+                  note,
+                  style: TextStyle(fontSize: Fs.caption, color: p.muted),
+                ),
               ],
             ),
           ),
           if (price != null) ...[
             const SizedBox(width: 8),
             FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: ink,
-                foregroundColor: Colors.white,
-              ),
               onPressed: enabled ? onBuy : null,
               child: Text(goldText(price!)),
             ),

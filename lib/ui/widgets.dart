@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-const ink = Color(0xFF222222);
-const muted = Color(0xFF888888);
-const track = Color(0xFFE5E5E5);
+import '../battle/blocks.dart';
+import '../game/catalog.dart';
+import 'theme.dart';
+
+export 'theme.dart';
 
 /// Labeled progress bar, matching the wireframe "Meter" component.
 class Meter extends StatelessWidget {
@@ -11,14 +13,20 @@ class Meter extends StatelessWidget {
     required this.label,
     required this.valueText,
     required this.value,
+    this.color,
   });
 
   final String label;
   final String valueText;
   final double value;
 
+  /// Fill colour; the accent by default.
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
+    final fill = color ?? p.accent;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -26,20 +34,32 @@ class Meter extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: Fs.caption,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const Spacer(),
-            Text(valueText, style: const TextStyle(fontSize: 11, color: muted)),
+            Text(
+              valueText,
+              style: TextStyle(fontSize: Fs.caption, color: p.muted),
+            ),
           ],
         ),
         const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: value.clamp(0, 1),
-            minHeight: 8,
-            backgroundColor: track,
-            color: ink,
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppPalette.radiusSm),
+            boxShadow: value > 0 ? p.glowOf(fill, blur: 6) : null,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppPalette.radiusSm),
+            child: LinearProgressIndicator(
+              value: value.clamp(0, 1),
+              minHeight: 8,
+              backgroundColor: p.track,
+              color: fill,
+            ),
           ),
         ),
       ],
@@ -54,31 +74,37 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Container(
       padding: EdgeInsets.all(padding),
       decoration: BoxDecoration(
-        border: Border.all(color: ink, width: 1.5),
-        borderRadius: BorderRadius.circular(10),
+        color: p.surface,
+        border: Border.all(color: p.line, width: p.border),
+        borderRadius: p.br,
       ),
       child: child,
     );
   }
 }
 
+/// Main action button (filled with the accent colour, from the theme).
 ButtonStyle primaryButton() => FilledButton.styleFrom(
-  backgroundColor: ink,
-  foregroundColor: Colors.white,
   minimumSize: const Size.fromHeight(48),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+  textStyle: const TextStyle(
+    fontFamily: appFont,
+    fontSize: Fs.title,
+    fontWeight: FontWeight.bold,
+  ),
 );
 
+/// Secondary button (outlined, from the theme).
 ButtonStyle secondaryButton() => OutlinedButton.styleFrom(
-  foregroundColor: ink,
   minimumSize: const Size.fromHeight(48),
-  side: const BorderSide(color: ink, width: 1.5),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+  textStyle: const TextStyle(
+    fontFamily: appFont,
+    fontSize: Fs.title,
+    fontWeight: FontWeight.bold,
+  ),
 );
 
 /// Screen title row with the gold counter, matching the wireframe header.
@@ -100,10 +126,13 @@ class ScreenHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: ink, width: 1.5)),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: p.line, width: p.border),
+        ),
       ),
       child: Row(
         children: [
@@ -112,11 +141,17 @@ class ScreenHeader extends StatelessWidget {
             child: Text(
               title,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: Fs.title,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           if (trailing != null)
-            Text(trailing!, style: const TextStyle(fontSize: 12)),
+            Text(
+              trailing!,
+              style: TextStyle(fontSize: Fs.caption, color: p.muted),
+            ),
           ?action,
         ],
       ),
@@ -140,30 +175,256 @@ String withCommas(int n) {
   return buf.toString();
 }
 
-/// Small bordered tag, e.g. "ATK" or "SR".
+/// Small bordered tag, e.g. "ATK" or "SR". [color] defaults to the ink
+/// colour; [inverted] draws it for use on the accent colour.
 class Tag extends StatelessWidget {
-  const Tag(this.text, {super.key, this.inverted = false});
+  const Tag(this.text, {super.key, this.inverted = false, this.color});
   final String text;
   final bool inverted;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
+    final c = inverted ? p.onAccent : (color ?? p.ink);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
-        border: Border.all(color: inverted ? Colors.white : ink),
+        border: Border.all(color: c),
         borderRadius: BorderRadius.circular(3),
       ),
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 9,
+          fontSize: Fs.caption,
+          height: 1.2,
           fontWeight: FontWeight.bold,
-          color: inverted ? Colors.white : ink,
+          color: c,
         ),
       ),
     );
   }
+}
+
+/// Category tag of a block (ATK / SP / MOD) in the category colour.
+class BlockTag extends StatelessWidget {
+  const BlockTag(this.type, {super.key, this.inverted = false});
+  final BlockType type;
+  final bool inverted;
+
+  @override
+  Widget build(BuildContext context) => Tag(
+    blockTag(type),
+    inverted: inverted,
+    color: context.pal.category(type.category),
+  );
+}
+
+/// Block card: the frame is the rarity colour, the tag the category.
+class BlockCard extends StatelessWidget {
+  const BlockCard({
+    super.key,
+    required this.type,
+    this.level = 0,
+    this.count,
+    this.selected = false,
+    this.active = false,
+    this.dimmed = false,
+    this.progress,
+    this.onTap,
+  });
+
+  final BlockType type;
+  final int level;
+
+  /// "x3" in the corner; hidden when null.
+  final int? count;
+
+  /// Picked in a list (thicker frame, tinted).
+  final bool selected;
+
+  /// Running now in battle (filled with the accent colour).
+  final bool active;
+
+  /// Not usable now (used elsewhere, corrupted…).
+  final bool dimmed;
+
+  /// Progress of the running block, 0 to 1.
+  final double? progress;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final rare = p.rarity(rarityOf(type));
+    final fg = active ? p.onAccent : (dimmed ? p.muted : p.ink);
+    return Opacity(
+      opacity: dimmed ? 0.55 : 1,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: p.br,
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: active
+                  ? p.accent
+                  : selected
+                  ? Color.alphaBlend(rare.withValues(alpha: 0.12), p.surface)
+                  : p.surface,
+              border: Border.all(
+                color: rare,
+                width: selected || active ? p.border + 1.5 : p.border + 0.5,
+              ),
+              borderRadius: p.br,
+              boxShadow: active
+                  ? p.glowOf(p.accent, blur: 12)
+                  : p.glowOf(rare, blur: 6),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    BlockTag(type, inverted: active),
+                    const Spacer(),
+                    Text(
+                      rarityOf(type).label,
+                      style: TextStyle(
+                        fontSize: Fs.caption,
+                        fontWeight: FontWeight.bold,
+                        color: active ? p.onAccent : rare,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  type.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: Fs.body,
+                    fontWeight: FontWeight.bold,
+                    color: fg,
+                  ),
+                ),
+                if (level > 0)
+                  Text(
+                    '+$level',
+                    style: TextStyle(
+                      fontSize: Fs.caption,
+                      fontWeight: FontWeight.bold,
+                      color: fg,
+                    ),
+                  ),
+                if (progress != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: LinearProgressIndicator(
+                      value: progress!.clamp(0, 1),
+                      minHeight: 3,
+                      backgroundColor: active
+                          ? p.onAccent.withValues(alpha: 0.25)
+                          : p.track,
+                      color: active ? p.onAccent : p.accent,
+                    ),
+                  ),
+                Row(
+                  children: [
+                    Text(
+                      '${gb(type.costGb)}GB',
+                      style: TextStyle(
+                        fontSize: Fs.caption,
+                        color: active ? p.onAccent : p.muted,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (count != null)
+                      Text(
+                        'x$count',
+                        style: TextStyle(fontSize: Fs.caption, color: fg),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet with what a block does (tapped in battle and elsewhere).
+Future<void> showBlockDetail(
+  BuildContext context,
+  BlockType type, {
+  int level = 0,
+  String? note,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) {
+      final p = context.pal;
+      final rare = p.rarity(rarityOf(type));
+      return SafeArea(
+        child: Padding(
+          key: const Key('block-detail'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  BlockTag(type),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      blockName(type, level),
+                      style: const TextStyle(
+                        fontSize: Fs.title,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    rarityOf(type).label,
+                    style: TextStyle(
+                      fontSize: Fs.title,
+                      fontWeight: FontWeight.bold,
+                      color: rare,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${type.category.label} ・ コスト ${gb(type.costGb)}GB'
+                '${level > 0 ? ' ・ 効果 x${levelFactor(level).toStringAsFixed(1)}' : ''}',
+                style: TextStyle(fontSize: Fs.caption, color: p.muted),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                blockDescription(type),
+                style: const TextStyle(fontSize: Fs.body, height: 1.5),
+              ),
+              if (note != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  note,
+                  style: TextStyle(fontSize: Fs.caption, color: p.danger),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// Simple text chip for a category filter.
@@ -181,20 +442,21 @@ class FilterChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Wrap(
       spacing: 6,
       children: [
         for (final e in options.entries)
           ChoiceChip(
-            label: Text(e.value, style: const TextStyle(fontSize: 12)),
+            label: Text(
+              e.value,
+              style: TextStyle(
+                fontSize: Fs.body,
+                color: e.key == selected ? p.onAccent : p.ink,
+              ),
+            ),
             showCheckmark: false,
             visualDensity: VisualDensity.compact,
-            selectedColor: ink,
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: ink),
-            labelStyle: TextStyle(
-              color: e.key == selected ? Colors.white : ink,
-            ),
             selected: e.key == selected,
             onSelected: (_) => onSelected(e.key),
           ),

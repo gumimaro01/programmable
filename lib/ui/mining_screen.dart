@@ -78,7 +78,7 @@ class _MiningScreenState extends State<MiningScreen> {
   Widget _pullButton(GameState game, int count, GachaCurrency currency) {
     final label = Text(
       miningButtonLabel(_kind, count, currency, game: game),
-      style: const TextStyle(fontSize: 14),
+      style: const TextStyle(fontSize: Fs.body),
     );
     final enabled =
         !_busy &&
@@ -102,6 +102,7 @@ class _MiningScreenState extends State<MiningScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     final rates = _kind.effectiveRates;
     final locked = !game.isGachaUnlocked(_kind);
@@ -131,8 +132,9 @@ class _MiningScreenState extends State<MiningScreen> {
                     constraints: const BoxConstraints(minHeight: 140),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: ink,
-                      borderRadius: BorderRadius.circular(8),
+                      color: p.consoleBg,
+                      borderRadius: p.br,
+                      border: p.dark ? Border.all(color: p.line) : null,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,9 +142,9 @@ class _MiningScreenState extends State<MiningScreen> {
                         for (final line in _log)
                           Text(
                             line,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
+                            style: TextStyle(
+                              color: p.consoleFg,
+                              fontSize: Fs.body,
                               height: 1.5,
                             ),
                           ),
@@ -154,7 +156,7 @@ class _MiningScreenState extends State<MiningScreen> {
                     Text(
                       '${_kind.label}ガチャは${_kind.unlockFloor}F到達で解放されます'
                       '（最高到達 ${game.bestFloor}F）',
-                      style: const TextStyle(fontSize: 12, color: Colors.red),
+                      style: TextStyle(fontSize: Fs.body, color: p.danger),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -172,19 +174,19 @@ class _MiningScreenState extends State<MiningScreen> {
                             children: [
                               Text(
                                 e.key.label,
-                                style: const TextStyle(fontSize: 12),
+                                style: const TextStyle(fontSize: Fs.body),
                               ),
                               const Spacer(),
                               Text(
                                 '${(e.value * 100).toStringAsFixed(1)}%',
-                                style: const TextStyle(fontSize: 12),
+                                style: const TextStyle(fontSize: Fs.body),
                               ),
                             ],
                           ),
                         const SizedBox(height: 4),
                         Text(
                           '10連は${_kind.tenGuarantee.label}以上が1枚以上確定',
-                          style: const TextStyle(fontSize: 12, color: muted),
+                          style: TextStyle(fontSize: Fs.body, color: p.muted),
                         ),
                       ],
                     ),
@@ -195,7 +197,7 @@ class _MiningScreenState extends State<MiningScreen> {
                         ? '広告で回せるのは1回が1日$adSinglePullsPerDay回、'
                               '10連が週$adTenPullsPerWeek回まで（日本時間0時、週は月曜0時に回復）'
                         : 'チップは100Fごとの大ボスを初めて倒すと$bossFirstClearChips個もらえます',
-                    style: const TextStyle(fontSize: 11, color: muted),
+                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                 ],
               ),

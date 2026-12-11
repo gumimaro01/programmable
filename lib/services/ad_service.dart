@@ -56,8 +56,11 @@ class StubAdService implements AdService {
   Widget banner(BuildContext context) => Container(
     key: const Key('adBanner'),
     height: 50,
-    color: track,
+    color: context.pal.track,
     alignment: Alignment.center,
-    child: const Text('広告バー（仮）', style: TextStyle(fontSize: 11, color: muted)),
+    child: Text(
+      '広告バー（仮）',
+      style: TextStyle(fontSize: Fs.caption, color: context.pal.muted),
+    ),
   );
 }

@@ -11,7 +11,7 @@ enum BlockFilter {
   all('全て'),
   attack('攻撃'),
   special('必殺'),
-  mod('特殊');
+  mod('MOD');
 
   const BlockFilter(this.label);
   final String label;
@@ -72,6 +72,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     final file = widget.file;
     final hw = game.hardware;
@@ -116,18 +117,16 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           '実行順（上から順に実行）',
-                          style: TextStyle(fontSize: 12, color: muted),
+                          style: TextStyle(fontSize: Fs.body, color: p.muted),
                         ),
                       ),
                       SegmentedButton<bool>(
                         showSelectedIcon: false,
                         style: SegmentedButton.styleFrom(
                           visualDensity: VisualDensity.compact,
-                          selectedBackgroundColor: ink,
-                          selectedForegroundColor: Colors.white,
                         ),
                         segments: const [
                           ButtonSegment(value: false, label: Text('簡易')),
@@ -145,9 +144,9 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                   else
                     ..._blockRows(game, file),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     '↻ 最後まで実行したら先頭に戻る',
-                    style: TextStyle(fontSize: 11, color: muted),
+                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -193,9 +192,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       ),
                       const Spacer(),
                       TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.red,
-                        ),
+                        style: TextButton.styleFrom(foregroundColor: p.danger),
                         onPressed: () {
                           game.deleteFile(file);
                           Navigator.of(context).pop();
@@ -214,6 +211,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
   }
 
   List<Widget> _blockRows(GameState game, SavedFile file) {
+    final p = context.pal;
     return [
       for (var i = 0; i < file.blockIds.length; i++)
         Padding(
@@ -233,14 +231,14 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            border: Border.all(color: muted),
-            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: p.muted),
+            borderRadius: p.br,
           ),
           child: Text(
             '＋ 下の所持コードブロックをタップで追加'
             '（空き ${game.hardware.ssdBlocks - file.blockIds.length}ブロック）',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: muted),
+            style: TextStyle(fontSize: Fs.caption, color: p.muted),
           ),
         ),
     ];
@@ -266,42 +264,43 @@ class _BlockRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = type.isAttack;
-    final fg = dark ? Colors.white : ink;
+    final p = context.pal;
+    final rare = p.rarity(rarityOf(type));
     return Row(
       children: [
         SizedBox(
           width: 24,
           child: Text(
             (index + 1).toString().padLeft(2, '0'),
-            style: const TextStyle(fontSize: 11, color: muted),
+            style: TextStyle(fontSize: Fs.caption, color: p.muted),
           ),
         ),
         Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: dark ? ink : Colors.white,
-              border: Border.all(color: ink, width: 1.5),
-              borderRadius: BorderRadius.circular(8),
+              color: p.surface,
+              border: Border.all(color: rare, width: p.border + 0.5),
+              boxShadow: p.glowOf(rare, blur: 6),
+              borderRadius: p.br,
             ),
             child: Row(
               children: [
-                Tag(blockTag(type), inverted: dark),
+                BlockTag(type),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     blockName(type, level),
                     style: TextStyle(
-                      color: fg,
+                      color: p.ink,
                       fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                      fontSize: Fs.body,
                     ),
                   ),
                 ),
                 Text(
                   '${gb(type.costGb)}GB',
-                  style: TextStyle(color: fg, fontSize: 11),
+                  style: TextStyle(color: p.muted, fontSize: Fs.caption),
                 ),
               ],
             ),
@@ -347,21 +346,25 @@ class _OwnedChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final usable = free > 0;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: p.br,
       child: Container(
         width: 170,
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: usable ? Colors.white : track,
-          border: Border.all(color: usable ? ink : muted, width: 1.5),
-          borderRadius: BorderRadius.circular(8),
+          color: usable ? p.surface : p.track,
+          border: Border.all(
+            color: usable ? p.rarity(rarityOf(type)) : p.line,
+            width: p.border,
+          ),
+          borderRadius: p.br,
         ),
         child: Row(
           children: [
-            Tag(blockTag(type)),
+            BlockTag(type),
             const SizedBox(width: 6),
             Expanded(
               child: Row(
@@ -371,16 +374,19 @@ class _OwnedChip extends StatelessWidget {
                       blockName(type, level),
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: Fs.body,
                         fontWeight: FontWeight.bold,
-                        color: usable ? ink : muted,
+                        color: usable ? p.ink : p.muted,
                       ),
                     ),
                   ),
                   const SizedBox(width: 4),
                   Text(
                     '${gb(type.costGb)}GB',
-                    style: TextStyle(fontSize: 10, color: usable ? ink : muted),
+                    style: TextStyle(
+                      fontSize: Fs.caption,
+                      color: usable ? p.ink : p.muted,
+                    ),
                   ),
                 ],
               ),
@@ -388,7 +394,7 @@ class _OwnedChip extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               usable ? '$free/$owned' : '使用中',
-              style: const TextStyle(fontSize: 10, color: muted),
+              style: TextStyle(fontSize: Fs.caption, color: p.muted),
             ),
           ],
         ),
@@ -402,25 +408,26 @@ class _CodeView extends StatelessWidget {
   final SavedFile file;
   final GameState game;
 
-  static const _style = TextStyle(
-    color: Colors.white,
-    fontSize: 12,
-    fontFamily: 'monospace',
-    height: 1.5,
-  );
-
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
+    final style = TextStyle(
+      color: p.consoleFg,
+      fontSize: Fs.body,
+      fontFamily: appFont,
+      height: 1.5,
+    );
     final ids = file.blockIds;
     final header = programHeader(file.name);
     var lineNo = 0;
     Widget plain(String text) =>
-        Text('${(++lineNo).toString().padLeft(2)}  $text', style: _style);
+        Text('${(++lineNo).toString().padLeft(2)}  $text', style: style);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: ink,
-        borderRadius: BorderRadius.circular(8),
+        color: p.consoleBg,
+        borderRadius: p.br,
+        border: p.dark ? Border.all(color: p.line) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -433,7 +440,7 @@ class _CodeView extends StatelessWidget {
               text:
                   '${(++lineNo).toString().padLeft(2)}  '
                   '${programStatement(game.block(ids[i]).type)}',
-              style: _style,
+              style: style,
               onUp: i > 0 ? () => game.moveBlock(file, i, i - 1) : null,
               onDown: i < ids.length - 1
                   ? () => game.moveBlock(file, i, i + 1)
@@ -464,28 +471,33 @@ class _CodeLine extends StatelessWidget {
   final VoidCallback? onDown;
   final VoidCallback onRemove;
 
-  Widget _button(IconData icon, String tooltip, VoidCallback? onPressed) =>
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-        tooltip: tooltip,
-        color: Colors.white,
-        disabledColor: Colors.white24,
-        icon: Icon(icon, size: 16),
-        onPressed: onPressed,
-      );
+  Widget _button(
+    Color color,
+    IconData icon,
+    String tooltip,
+    VoidCallback? onPressed,
+  ) => IconButton(
+    visualDensity: VisualDensity.compact,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+    tooltip: tooltip,
+    color: color,
+    disabledColor: color.withValues(alpha: 0.25),
+    icon: Icon(icon, size: 16),
+    onPressed: onPressed,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final fg = context.pal.consoleFg;
     return Row(
       children: [
         Expanded(
           child: Text(text, style: style, overflow: TextOverflow.ellipsis),
         ),
-        _button(Icons.arrow_upward, '行を上へ', onUp),
-        _button(Icons.arrow_downward, '行を下へ', onDown),
-        _button(Icons.delete_outline, '行を削除', onRemove),
+        _button(fg, Icons.arrow_upward, '行を上へ', onUp),
+        _button(fg, Icons.arrow_downward, '行を下へ', onDown),
+        _button(fg, Icons.delete_outline, '行を削除', onRemove),
       ],
     );
   }

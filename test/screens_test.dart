@@ -111,6 +111,8 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
+    await tester.ensureVisible(find.text('パーツショップへ'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('パーツショップへ'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('G 1,500').first); // CPU 1.2x

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../battle/balance.dart';
+import 'theme.dart';
 
 /// Placeholder enemy silhouette drawn with simple vector shapes.
 /// Bigger for bosses; flashes when hit.
@@ -11,11 +12,16 @@ class EnemyPainter extends CustomPainter {
     required this.floor,
     required this.rank,
     required this.hitFlash,
+    required this.palette,
   });
 
   final int floor;
   final EnemyRank rank;
   final double hitFlash;
+
+  /// Colours of the current design. The dark design draws a glowing
+  /// outline; the light ones a filled shape.
+  final AppPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -38,15 +44,30 @@ class EnemyPainter extends CustomPainter {
       i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
     }
     path.close();
-    final body = Color.lerp(
-      const Color(0xFF333333),
-      Colors.white,
-      hitFlash * 0.6,
-    )!;
-    canvas.drawPath(path, Paint()..color = body);
+    final body = Color.lerp(palette.enemy, Colors.white, hitFlash * 0.6)!;
+    if (palette.glow) {
+      final stroke = r * 0.06;
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = body.withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke * 2
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, stroke * 1.5),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = body
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+    } else {
+      canvas.drawPath(path, Paint()..color = body);
+    }
 
     // Eyes.
-    final eye = Paint()..color = Colors.white;
+    final eye = Paint()..color = palette.glow ? body : palette.enemyEye;
     canvas.drawRect(
       Rect.fromCenter(
         center: center.translate(-r * 0.3, -r * 0.1),
@@ -67,5 +88,8 @@ class EnemyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(EnemyPainter old) =>
-      old.floor != floor || old.rank != rank || old.hitFlash != hitFlash;
+      old.floor != floor ||
+      old.rank != rank ||
+      old.hitFlash != hitFlash ||
+      old.palette != palette;
 }

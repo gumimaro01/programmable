@@ -37,6 +37,7 @@ class ShopScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     void open(GachaKind kind) =>
         Navigator.of(context)
@@ -56,7 +57,7 @@ class ShopScreen extends StatelessWidget {
               Text(
                 '$adNoteで回せるノーマルガチャ：1回 あと${game.adSinglePullsLeft}回（今日）'
                 ' ／ 10連 あと${game.adTenPullsLeft}回（今週）',
-                style: const TextStyle(fontSize: 11, color: muted),
+                style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
               const SizedBox(height: 12),
               _ShopItem(
@@ -91,10 +92,10 @@ class ShopScreen extends StatelessWidget {
                   child: const Text('購入を復元'),
                 ),
               ),
-              const Text(
+              Text(
                 '広告除去は同じ Apple ID／Google アカウントの「購入を復元」で戻せます。'
                 'iPhone と Android の間では引き継げません。',
-                style: TextStyle(fontSize: 11, color: muted),
+                style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
             ],
           ),
@@ -113,9 +114,10 @@ class _ShopItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: p.br,
       child: Panel(
         child: Row(
           children: [
@@ -130,7 +132,7 @@ class _ShopItem extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 11, color: muted),
+                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                 ],
               ),

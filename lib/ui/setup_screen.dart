@@ -30,6 +30,7 @@ class _SetupScreenState extends State<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final hw = _hardware;
     return Scaffold(
       body: SafeArea(
@@ -39,13 +40,16 @@ class _SetupScreenState extends State<SetupScreen> {
             const Center(
               child: Text(
                 'PROGRAMMABLE',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+                style: TextStyle(
+                  fontSize: Fs.heading,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
-            const Center(
+            Center(
               child: Text(
                 'バトルループ プロトタイプ',
-                style: TextStyle(fontSize: 12, color: muted),
+                style: TextStyle(fontSize: Fs.body, color: p.muted),
               ),
             ),
             const SizedBox(height: 16),
@@ -65,11 +69,8 @@ class _SetupScreenState extends State<SetupScreen> {
                         ChoiceChip(
                           label: Text('${c.toStringAsFixed(1)}x'),
                           showCheckmark: false,
-                          selectedColor: ink,
-                          backgroundColor: Colors.white,
-                          side: const BorderSide(color: ink),
                           labelStyle: TextStyle(
-                            color: _cpu == c ? Colors.white : ink,
+                            color: _cpu == c ? p.onAccent : p.ink,
                           ),
                           selected: _cpu == c,
                           onSelected: (_) => setState(() => _cpu = c),
@@ -79,7 +80,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'RAM ${hw.ramGb.first.toStringAsFixed(0)}GB ×${hw.ramCount}枚 ・ SSD容量 ${hw.ssdBlocks}ブロック',
-                    style: const TextStyle(fontSize: 12, color: muted),
+                    style: TextStyle(fontSize: Fs.body, color: p.muted),
                   ),
                 ],
               ),
@@ -136,19 +137,23 @@ class _FileTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final errors = file.validate(
       ssdBlocks: hardware.ssdBlocks,
       ramGb: hardware.totalRamGb,
     );
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: p.br,
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF2F2F2) : null,
-          border: Border.all(color: ink, width: selected ? 2.5 : 1),
-          borderRadius: BorderRadius.circular(10),
+          color: selected ? p.track : p.surface,
+          border: Border.all(
+            color: selected ? p.accent : p.line,
+            width: selected ? p.border + 1.5 : p.border,
+          ),
+          borderRadius: p.br,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,7 +168,7 @@ class _FileTile extends StatelessWidget {
                 Text(
                   '${file.blocks.length}/${hardware.ssdBlocks}ブロック ・ '
                   '${file.totalCostGb.toStringAsFixed(0)}/${hardware.totalRamGb.toStringAsFixed(0)}GB',
-                  style: const TextStyle(fontSize: 11, color: muted),
+                  style: TextStyle(fontSize: Fs.caption, color: p.muted),
                 ),
               ],
             ),
@@ -173,12 +178,12 @@ class _FileTile extends StatelessWidget {
                 for (var i = 0; i < file.blocks.length; i++)
                   blockName(file.blocks[i], file.levelAt(i)),
               ].join(' → '),
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: Fs.body),
             ),
             if (errors.isNotEmpty)
               Text(
                 errors.join(' / '),
-                style: const TextStyle(fontSize: 11, color: Colors.red),
+                style: TextStyle(fontSize: Fs.caption, color: p.danger),
               ),
           ],
         ),
