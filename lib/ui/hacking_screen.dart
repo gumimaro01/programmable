@@ -116,7 +116,8 @@ class _HackingScreenState extends State<HackingScreen>
   late final int _colorFrom = hackColorFrom(_best);
   late final AnimationController _typing = AnimationController(
     vsync: this,
-    duration: hackLineDuration * _script.length,
+    duration:
+        const Duration(milliseconds: 650) + hackLineDuration * _script.length,
   )..forward();
 
   /// The reveal after the code: shake, glow and (LR / XR) the zoom.
@@ -157,7 +158,11 @@ class _HackingScreenState extends State<HackingScreen>
   }
 
   void _skip() {
-    if (!_done) _typing.value = 1;
+    if (!_done) {
+      _typing.value = 1;
+      return;
+    }
+    _reveal.value = 1;
   }
 
   /// The script typed up to [t] (0..1), character by character.
@@ -188,47 +193,138 @@ class _HackingScreenState extends State<HackingScreen>
             animation: Listenable.merge([_typing, _reveal]),
             builder: (context, _) {
               final lines = _typed(_typing.value);
+              final motion = !MediaQuery.disableAnimationsOf(context);
+              final t = motion ? _reveal.value : 1.0;
+              final signal = lines.length > _colorFrom ? rare : fg;
               final rows = Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      _done
-                          ? '> data mined: ${widget.pulled.length} chip(s)  (tap a chip for its effect)'
-                          : '> hacking... ${(_typing.value * 100).floor()}%  (tap to skip)',
-                      style: TextStyle(
-                        fontSize: Fs.caption,
-                        color: fg.withValues(alpha: 0.6),
-                      ),
+                    Row(
+                      children: [
+                        Icon(
+                          _done ? Icons.check_circle : Icons.memory,
+                          color: signal,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _done
+                                ? 'チップ獲得  ×${widget.pulled.length}'
+                                : 'データ解析  ${(_typing.value * 100).floor()}%',
+                            style: TextStyle(
+                              color: signal,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _done ? 'タップで詳細' : 'タップでスキップ',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
-                    Expanded(
-                      flex: 1,
-                      child: ListView(
-                        controller: _scroll,
-                        children: [
-                          for (final (i, l) in lines.indexed)
-                            Text(
-                              l + (i == lines.length - 1 && !_done ? '_' : ''),
-                              style: TextStyle(
-                                fontSize: Fs.caption,
-                                height: 1.4,
-                                // From [hackColorFrom] on, the code turns
-                                // the rarity colour.
-                                color: i >= _colorFrom ? rare : fg,
-                                fontWeight:
-                                    i == _script.length - 1 || i == _colorFrom
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
+                    if (!_done)
+                      Expanded(
+                        flex: 2,
+                        child: CustomPaint(
+                          key: const Key('mining-core'),
+                          painter: _Core(motion ? _typing.value : 0, signal),
+                          child: Center(
+                            child: FractionallySizedBox(
+                              heightFactor: motion
+                                  ? .18 +
+                                        .105 *
+                                            math
+                                                .pow(_typing.value, 4)
+                                                .toDouble()
+                                  : .21,
+                              child: FittedBox(
+                                child: Icon(
+                                  _typing.value > .9
+                                      ? Icons.lock_open_rounded
+                                      : Icons.memory,
+                                  color: signal,
+                                  shadows: [
+                                    Shadow(
+                                      blurRadius: 14,
+                                      color: signal.withValues(alpha: .8),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                        ],
+                          ),
+                        ),
                       ),
-                    ),
+                    if (!_done)
+                      LinearProgressIndicator(
+                        value: _typing.value,
+                        color: signal,
+                        backgroundColor: Colors.white12,
+                        minHeight: 2,
+                      ),
+                    const SizedBox(height: 6),
+                    if (_done)
+                      Row(
+                        children: [
+                          const Text(
+                            '› ACCESS GRANTED',
+                            style: TextStyle(
+                              color: Colors.white60,
+                              fontSize: 11,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          const Spacer(),
+                          Icon(Icons.auto_awesome, size: 14, color: rare),
+                          const SizedBox(width: 4),
+                          Text(
+                            _best.label,
+                            style: TextStyle(
+                              color: rare,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Expanded(
+                        child: ListView(
+                          controller: _scroll,
+                          children: [
+                            for (final (i, l) in lines.indexed)
+                              Text(
+                                l +
+                                    (i == lines.length - 1 && !_done
+                                        ? '_'
+                                        : ''),
+                                style: TextStyle(
+                                  fontSize: Fs.caption,
+                                  height: 1.4,
+                                  // From [hackColorFrom] on, the code turns
+                                  // the rarity colour.
+                                  color: i >= _colorFrom ? rare : fg,
+                                  fontWeight:
+                                      i == _script.length - 1 || i == _colorFrom
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     if (_done) ...[
                       const SizedBox(height: 12),
-                      Expanded(flex: 4, child: _results(context)),
+                      Expanded(flex: 4, child: _results(context, t)),
                       const SizedBox(height: 12),
                       FilledButton(
                         key: const Key('hacking-close'),
@@ -240,10 +336,14 @@ class _HackingScreenState extends State<HackingScreen>
                   ],
                 ),
               );
-              final t = _reveal.value;
+
               return Stack(
                 fit: StackFit.expand,
                 children: [
+                  if (_done && t < 1)
+                    IgnorePointer(
+                      child: CustomPaint(painter: _Rays(t, rare, _best.index)),
+                    ),
                   Transform.translate(
                     key: const Key('hacking-shake'),
                     offset: Offset(
@@ -275,17 +375,38 @@ class _HackingScreenState extends State<HackingScreen>
   /// The chips pulled, drawn like the chip list. SR and SSR chips glow;
   /// LR and XR chips also have a light behind them and zoom out and back.
   /// Tapping a chip shows its effect.
-  Widget _results(BuildContext context) {
-    const cols = 4;
+  Widget _results(BuildContext context, double t) {
     const gap = 8.0;
     const pad = 12.0;
-    final t = _reveal.value;
+
     return LayoutBuilder(
       builder: (context, box) {
-        final w = (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
-        final h = w / 0.62;
         final n = widget.pulled.length;
+        final cols = math.min(
+          n,
+          box.maxWidth >= 400
+              ? 4
+              : box.maxWidth >= 290
+              ? 3
+              : 2,
+        );
         final rowsCount = (n + cols - 1) ~/ cols;
+        final fitWidth =
+            .62 * (box.maxHeight - pad * 2 - (rowsCount - 1) * gap) / rowsCount;
+        final w = math.min(
+          math.max(82.0, fitWidth),
+          math.min(
+            n == 1 ? 182.0 : 122.0,
+            (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols,
+          ),
+        );
+        final h = w / 0.62;
+        final spread = math.min(.46, (n - 1) * .073);
+        double progress(int i) =>
+            ((t - spread * i / math.max(1, n - 1)) / (1 - spread)).clamp(
+              0.0,
+              1.0,
+            );
         final height = pad * 2 + rowsCount * h + (rowsCount - 1) * gap;
         // Rarer chips paint last so a zoomed chip stays on top.
         final order = [for (var i = 0; i < n; i++) i]
@@ -303,15 +424,28 @@ class _HackingScreenState extends State<HackingScreen>
               children: [
                 for (final i in order)
                   Positioned(
-                    left: pad + (i % cols) * (w + gap),
-                    top: pad + (i ~/ cols) * (h + gap),
+                    left:
+                        (box.maxWidth +
+                                gap -
+                                math.min(cols, n - (i ~/ cols) * cols) *
+                                    (w + gap)) /
+                            2 +
+                        (i % cols) * (w + gap),
+                    top:
+                        math.max(0.0, (box.maxHeight - height) / 2) +
+                        pad +
+                        (i ~/ cols) * (h + gap),
                     width: w,
                     height: h,
-                    child: _RevealChip(
-                      key: Key('hacking-chip-$i'),
-                      type: widget.pulled[i],
-                      t: t,
-                      onTap: () => showBlockPopup(context, widget.pulled[i]),
+                    child: _Deal(
+                      progress: progress(i),
+                      color: context.pal.rarity(rarityOf(widget.pulled[i])),
+                      child: _RevealChip(
+                        key: Key('hacking-chip-$i'),
+                        type: widget.pulled[i],
+                        t: progress(i),
+                        onTap: () => showBlockPopup(context, widget.pulled[i]),
+                      ),
                     ),
                   ),
               ],
@@ -368,7 +502,7 @@ class _RevealChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = rarityOf(type);
     final rare = context.pal.rarity(r);
-    final card = ChipCard(type: type, onTap: onTap);
+    final card = ChipCard(type: type, raised: true, onTap: onTap);
     if (r.index < Rarity.sr.index) return card;
     // A burst at the start that settles to a steady glow.
     final burst = 1 - (t / 0.6).clamp(0.0, 1.0);
@@ -418,4 +552,145 @@ class _RevealChip extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A sealed chip rises edge-on and turns toward the player.
+class _Deal extends StatelessWidget {
+  const _Deal({
+    required this.progress,
+    required this.color,
+    required this.child,
+  });
+  final double progress;
+  final Color color;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final u = Curves.easeInOut.transform((progress / .33).clamp(0.0, 1.0));
+    final face = u >= .5;
+    final angle = (face ? u - 1 : u) * math.pi;
+    return IgnorePointer(
+      ignoring: !face,
+      child: Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, .0016)
+          ..translateByDouble(0, 32 * (1 - u), 0, 1)
+          ..rotateY(angle),
+        child: Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            Offstage(offstage: !face, child: child),
+            if (!face)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: color, width: 2),
+                  borderRadius: BorderRadius.circular(9),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      const Color(0xff101526),
+                      Color.lerp(const Color(0xff111528), color, .35)!,
+                      const Color(0xff060e1e),
+                    ],
+                  ),
+                ),
+                child: Icon(Icons.lock_outline, color: color, size: 32),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Core extends CustomPainter {
+  _Core(this.t, this.color);
+  final double t;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final r = size.shortestSide * .36;
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          color.withValues(alpha: .12 + .28 * t),
+          Colors.transparent,
+        ],
+      ).createShader(Rect.fromCircle(center: center, radius: r * 1.4));
+    canvas.drawCircle(center, r * 1.4, paint);
+    paint
+      ..shader = null
+      ..style = PaintingStyle.stroke;
+    for (int j = 0; j < 3; j++) {
+      final radius = r * (.58 + j * .2);
+      final ring = Rect.fromCircle(center: center, radius: radius);
+      final count = [6, 32, 12][j];
+      paint
+        ..strokeWidth = j == 1 ? 4 : 1.6
+        ..color = color.withValues(alpha: .45 + .45 * t);
+      for (int i = 0; i < count; i++) {
+        final angle =
+            math.pi * 2 * i / count + (j.isEven ? 1 : -1) * (2 * t + 5 * t * t);
+        canvas.drawArc(ring, angle, math.pi * 1.55 / count, false, paint);
+      }
+    }
+    // Small packets converge on the unlocked core.
+    for (int i = 0; i < 8; i++) {
+      final a = i * math.pi / 4 + t * math.pi;
+      final d = Offset(math.cos(a), math.sin(a));
+      final pos = center + d * r * (1.16 - .83 * math.pow(t, 6).toDouble());
+      canvas.drawCircle(
+        pos,
+        3.6,
+        paint
+          ..style = PaintingStyle.fill
+          ..color = color,
+      );
+      canvas.drawCircle(pos, 1.8, paint..color = Colors.white);
+    }
+    paint
+      ..color = color
+      ..style = PaintingStyle.stroke;
+    for (int i = 0; i < 54; i++) {
+      final a = i * 2.4 + t;
+      final d = Offset(math.cos(a), math.sin(a));
+      final pos = center + d * r * (.43 + ((i * .61 - 3 * t) % 1) * .94);
+      canvas.drawLine(pos, pos + d * (2 + 5 * t), paint..strokeWidth = 1.3);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Core old) => t != old.t || color != old.color;
+}
+
+class _Rays extends CustomPainter {
+  _Rays(this.t, this.color, this.rank);
+  final double t;
+  final Color color;
+  final int rank;
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()..strokeCap = StrokeCap.round;
+    final center = s.center(Offset.zero);
+    final f = Curves.easeOut.transform(t);
+    for (int i = 0; i < 24 + rank * 10; i++) {
+      final dir = Offset(math.cos(i * 2.4), math.sin(i * 2.4));
+      final pos =
+          center + dir * s.longestSide * f * (.16 + .52 * ((i * .57) % 1));
+      p
+        ..color = (i % 4 == 0 ? Colors.white : color).withValues(
+          alpha: .85 * (1 - t),
+        )
+        ..strokeWidth = 1.0 + i % 3;
+      c.drawLine(pos, pos + dir * (2 + 35 * (1 - f)), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rays old) =>
+      old.t != t || old.color != color || old.rank != rank;
 }

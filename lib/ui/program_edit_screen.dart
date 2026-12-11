@@ -8,6 +8,8 @@ import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'block_query.dart';
 import 'home_shell.dart';
+import 'device_case.dart';
+import 'chip_card.dart';
 import 'program_list_screen.dart';
 import 'widgets.dart';
 
@@ -181,13 +183,35 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                 ],
               ),
             ),
-            _rows(game, file),
             Expanded(
-              child: _OwnedPanel(
-                game: game,
-                query: _query,
-                onQuery: (q) => setState(() => _query = q),
-                onAdd: (c) => _place(game, c),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // Keep a full drag source visible on short screens.
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: math.max(0.0, box.maxHeight - 130),
+                        ),
+                        child: DeviceCase(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: _rows(game, file),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: _OwnedPanel(
+                          game: game,
+                          query: _query,
+                          onQuery: (q) => setState(() => _query = q),
+                          onAdd: (c) => _place(game, c),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -260,7 +284,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
         height: height,
         child: ListView.builder(
           key: const Key('program-rows'),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.zero,
           itemCount: slots,
           itemExtent: programRowHeight + _rowGap,
           itemBuilder: (context, i) => Padding(
@@ -277,11 +301,20 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                   return _EmptySlot(index: i, highlight: hover);
                 }
                 final b = game.block(file.blockIds[i]);
-                Widget row({bool hover = false}) =>
-                    _BlockRow(type: b.type, level: b.level, highlight: hover);
+                Widget row({bool hover = false}) => Row(
+                  children: [
+                    _RowNumber(i, type: b.type),
+                    Expanded(
+                      child: _BlockRow(
+                        type: b.type,
+                        level: b.level,
+                        highlight: hover,
+                      ),
+                    ),
+                  ],
+                );
                 return Row(
                   children: [
-                    _RowNumber(i),
                     Expanded(
                       child: LongPressDraggable<_PlacedDrag>(
                         key: Key('placed-$i'),
@@ -296,7 +329,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         feedback: Material(
                           type: MaterialType.transparency,
                           child: SizedBox(
-                            width: MediaQuery.sizeOf(context).width - 80,
+                            width: MediaQuery.sizeOf(context).width - 70,
                             height: programRowHeight,
                             child: Theme(data: Theme.of(context), child: row()),
                           ),
@@ -312,7 +345,11 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       tooltip: '外す',
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 18,
+                        color: Colors.white70,
+                      ),
                       onPressed: () => game.removeBlockAt(file, i),
                     ),
                   ],
@@ -327,17 +364,130 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
 }
 
 class _RowNumber extends StatelessWidget {
-  const _RowNumber(this.index);
+  const _RowNumber(this.index, {this.type});
   final int index;
-
+  final BlockType? type;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 24,
-    child: Text(
-      (index + 1).toString().padLeft(2, '0'),
-      style: TextStyle(fontSize: Fs.caption, color: context.pal.muted),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final chip = type;
+    return SizedBox(
+      width: 65,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            child: Text(
+              (index + 1).toString().padLeft(2, '0'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SizedBox(
+              height: 32,
+              child: Stack(
+                alignment: Alignment.centerRight,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: const Color(0xff090f16),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: Colors.white30),
+                    ),
+                  ),
+                  if (chip != null)
+                    TweenAnimationBuilder<double>(
+                      key: ValueKey(chip),
+                      tween: Tween(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, t, child) => Transform.translate(
+                        offset: Offset(-9 * (1 - t), 0),
+                        child: child,
+                      ),
+                      child: _InsertedChip(chip),
+                    ),
+                  Container(
+                    width: 6,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          Colors.black,
+                          Color(0xff657387),
+                          Color(0xff16212c),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InsertedChip extends StatelessWidget {
+  const _InsertedChip(this.chip);
+  final BlockType chip;
+  @override
+  Widget build(BuildContext context) {
+    final body = chipBodyColors[chip.category]!;
+    return Container(
+      width: 42,
+      height: 26,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: context.pal.rarity(rarityOf(chip))),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(body, Colors.white, .55)!,
+            body,
+            Color.lerp(body, Colors.black, .48)!,
+          ],
+        ),
+        boxShadow: const [
+          BoxShadow(color: Colors.black54, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: Colors.black54,
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: Icon(chipGlyph(chip), color: Colors.white, size: 16),
+          ),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (int i = 0; i < 5; i++)
+                const ColoredBox(
+                  color: Color(0xffffd880),
+                  child: SizedBox(width: 9, height: 2),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// An empty SSD slot, waiting for a dropped block.
@@ -356,7 +506,9 @@ class _EmptySlot extends StatelessWidget {
           child: Container(
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: highlight ? p.accent.withValues(alpha: 0.15) : null,
+              color: highlight
+                  ? p.accent.withValues(alpha: 0.25)
+                  : const Color(0xff101923),
               border: Border.all(
                 color: highlight ? p.accent : p.line,
                 width: highlight ? 2 : 1,
@@ -365,10 +517,7 @@ class _EmptySlot extends StatelessWidget {
             ),
             child: Text(
               highlight ? 'ここに配置' : '空き',
-              style: TextStyle(
-                fontSize: Fs.caption,
-                color: highlight ? p.accent : p.muted,
-              ),
+              style: TextStyle(fontSize: Fs.caption, color: Colors.white70),
             ),
           ),
         ),
@@ -619,7 +768,11 @@ class _OwnedChip extends StatelessWidget {
         ),
         child: Row(
           children: [
-            BlockTag(type),
+            Icon(
+              chipGlyph(type),
+              size: 18,
+              color: usable ? chipBodyColors[type.category] : p.muted,
+            ),
             const SizedBox(width: 6),
             Expanded(
               child: Row(

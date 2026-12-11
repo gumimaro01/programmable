@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
+import 'chip_finish.dart';
 import 'theme.dart';
 
 /// Cartridge colour of each chip category. Fixed (not per design) so a chip
@@ -12,11 +13,109 @@ const Map<BlockCategory, Color> chipBodyColors = {
   BlockCategory.mod: Color(0xFF2B8FD6),
 };
 
-/// Emblem drawn in the middle of a chip, by category.
-IconData chipGlyph(BlockCategory c) => switch (c) {
-  BlockCategory.attack => Icons.flash_on,
-  BlockCategory.special => Icons.auto_awesome,
-  BlockCategory.mod => Icons.tune,
+/// Explicit assignments keep each silhouette stable when the catalog changes.
+IconData chipGlyph(BlockType type) => switch (type) {
+  BlockType.normalAttack => Icons.flash_on,
+  BlockType.jab => Icons.sports_mma,
+  BlockType.rapidShot => Icons.fast_forward,
+  BlockType.debugHit => Icons.bug_report,
+  BlockType.straight => Icons.east,
+  BlockType.doubleTap => Icons.touch_app,
+  BlockType.mobSweep => Icons.air,
+  BlockType.finisher => Icons.flag,
+  BlockType.ambush => Icons.visibility_off,
+  BlockType.link => Icons.link,
+  BlockType.heavyAttack => Icons.fitness_center,
+  BlockType.sniper => Icons.gps_fixed,
+  BlockType.execute => Icons.content_cut,
+  BlockType.firstStrike => Icons.first_page,
+  BlockType.triple => Icons.filter_3,
+  BlockType.bossAim => Icons.emoji_events,
+  BlockType.sweepAll => Icons.tornado,
+  BlockType.breaker => Icons.broken_image,
+  BlockType.lastSpurt => Icons.timer_off,
+  BlockType.deepStrike => Icons.vertical_align_bottom,
+  BlockType.accumulate => Icons.battery_charging_full,
+  BlockType.pierce => Icons.double_arrow,
+  BlockType.hardHit => Icons.gavel,
+  BlockType.combo => Icons.all_inclusive,
+  BlockType.crusher => Icons.compress,
+  BlockType.machineGun => Icons.blur_on,
+  BlockType.megaton => Icons.public,
+  BlockType.bossKiller => Icons.workspace_premium,
+  BlockType.blitz => Icons.electric_bolt,
+  BlockType.fullPower => Icons.battery_full,
+  BlockType.lastStand => Icons.shield,
+  BlockType.parallelHit => Icons.view_week,
+  BlockType.solo => Icons.adjust,
+  BlockType.rush => Icons.speed,
+  BlockType.judgement => Icons.balance,
+  BlockType.gigaBreak => Icons.volcano,
+  BlockType.hunter => Icons.radar,
+  BlockType.meteor => Icons.nightlight_round,
+  BlockType.worm => Icons.gesture,
+  BlockType.doubleStrike => Icons.looks_two,
+  BlockType.virus => Icons.coronavirus,
+  BlockType.trojan => Icons.castle,
+  BlockType.logicBomb => Icons.dangerous,
+  BlockType.bufferOverrun => Icons.data_array,
+  BlockType.guillotine => Icons.vertical_align_center,
+  BlockType.wipeOut => Icons.cleaning_services,
+  BlockType.ddos => Icons.hub,
+  BlockType.stackOverflow => Icons.layers,
+  BlockType.deepDive => Icons.scuba_diving,
+  BlockType.overflow => Icons.waves,
+  BlockType.finale => Icons.music_note,
+  BlockType.tripleStrike => Icons.looks_3,
+  BlockType.ransomware => Icons.lock,
+  BlockType.grandFinale => Icons.celebration,
+  BlockType.hyperCombo => Icons.grain,
+  BlockType.bossBuster => Icons.military_tech,
+  BlockType.fullBurst => Icons.flare,
+  BlockType.kernelPanic => Icons.report_problem,
+  BlockType.multiThread => Icons.account_tree,
+  BlockType.zeroDay => Icons.exposure_zero,
+  BlockType.tweak => Icons.tune,
+  BlockType.tuning => Icons.equalizer,
+  BlockType.minify => Icons.close_fullscreen,
+  BlockType.compress => Icons.folder_zip,
+  BlockType.underclock => Icons.hourglass_bottom,
+  BlockType.focus => Icons.center_focus_strong,
+  BlockType.lightweight => Icons.spa,
+  BlockType.split => Icons.call_split,
+  BlockType.cache => Icons.storage,
+  BlockType.garbageCollect => Icons.delete_sweep,
+  BlockType.idling => Icons.pause_circle,
+  BlockType.overload => Icons.offline_bolt,
+  BlockType.firewall => Icons.security,
+  BlockType.clockUp => Icons.more_time,
+  BlockType.prefetch => Icons.download,
+  BlockType.inlineExpand => Icons.open_in_full,
+  BlockType.powerUp => Icons.trending_up,
+  BlockType.refactor => Icons.construction,
+  BlockType.pipeline => Icons.linear_scale,
+  BlockType.turbo => Icons.local_fire_department,
+  BlockType.warmUp => Icons.wb_sunny,
+  BlockType.duplex => Icons.compare_arrows,
+  BlockType.precise => Icons.my_location,
+  BlockType.backtrack => Icons.undo,
+  BlockType.boost => Icons.keyboard_double_arrow_up,
+  BlockType.heavyCharge => Icons.electrical_services,
+  BlockType.chain => Icons.insert_link,
+  BlockType.loop => Icons.repeat,
+  BlockType.focusBeam => Icons.highlight,
+  BlockType.overclock => Icons.timer,
+  BlockType.threadSplit => Icons.fork_right,
+  BlockType.booster => Icons.rocket_launch,
+  BlockType.compile => Icons.terminal,
+  BlockType.optimize => Icons.auto_fix_high,
+  BlockType.jit => Icons.schedule,
+  BlockType.overdrive => Icons.directions_run,
+  BlockType.fullThrottle => Icons.local_gas_station,
+  BlockType.timeExtend => Icons.av_timer,
+  BlockType.limitBreak => Icons.lock_open,
+  BlockType.multiplex => Icons.schema,
+  BlockType.hyperThread => Icons.dynamic_feed,
 };
 
 /// A chip (チップ) drawn as a cartridge: a dark label window framed in the
@@ -43,7 +142,7 @@ class ChipCard extends StatelessWidget {
   /// Picked in a list (thicker frame and a ring around the cartridge).
   final bool selected;
 
-  /// Use the textured inventory finish, leaving the reveal animation unchanged.
+  /// Raised finish shared by the inventory and pull results.
   final bool raised;
   final VoidCallback? onTap;
 
@@ -58,7 +157,7 @@ class ChipCard extends StatelessWidget {
     final body = chipBodyColors[type.category]!;
     final shiny = rarity.index >= Rarity.sr.index;
     const white = Colors.white;
-    return GestureDetector(
+    final card = GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
@@ -163,7 +262,7 @@ class ChipCard extends StatelessWidget {
                               raised: raised,
                               ring: rare,
                               fill: body,
-                              glyph: chipGlyph(type.category),
+                              glyph: chipGlyph(type),
                             );
                           },
                         ),
@@ -250,6 +349,13 @@ class ChipCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (!shiny) return card;
+    return ChipFinish(
+      rarity: rarity,
+      color: rare,
+      seed: type.index,
+      child: card,
     );
   }
 }
