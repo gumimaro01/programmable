@@ -124,7 +124,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                     children: [
                       Expanded(
                         child: Meter(
-                          label: 'SSD（ブロック容量）',
+                          label: 'SSD（チップ容量）',
                           valueText:
                               '${file.blockIds.length} / ${hw.ssdBlocks}',
                           value: file.blockIds.length / hw.ssdBlocks,
@@ -492,7 +492,7 @@ class _OwnedPanel extends StatelessWidget {
           Row(
             children: [
               const Text(
-                '所持ブロック',
+                '所持チップ',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(width: 8),
@@ -515,7 +515,7 @@ class _OwnedPanel extends StatelessWidget {
             child: kinds.isEmpty
                 ? Center(
                     child: Text(
-                      'ブロックがありません',
+                      'チップがありません',
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   )

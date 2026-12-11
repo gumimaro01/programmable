@@ -45,7 +45,7 @@ class PartSpec {
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
-    PartKind.ssd => 'SSD ${_n(value)}ブロック',
+    PartKind.ssd => 'SSD ${_n(value)}チップ',
     PartKind.psu => '電源 ${_n(value)}W',
   };
 
@@ -54,8 +54,8 @@ class PartSpec {
 
   String get detail => switch (kind) {
     PartKind.cpu => '処理速度 ${value.toStringAsFixed(1)}x',
-    PartKind.ram => '1ファイルを実行。ブロックのコスト合計${_n(value)}GBまで',
-    PartKind.ssd => 'ブロック容量 +${_n(value)}ブロック',
+    PartKind.ram => '1ファイルを実行。チップのコスト合計${_n(value)}GBまで',
+    PartKind.ssd => 'チップ容量 +${_n(value)}チップ',
     PartKind.psu => '利用可能電力 ${_n(value)}W',
   };
 

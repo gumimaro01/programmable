@@ -359,7 +359,7 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
         content: Text(
           '最高到達 ${preview.bestFloor}F\n'
           'ゴールド ${withCommas(preview.gold)}\n'
-          'チップ ${preview.chips}\n'
+          'メタル ${preview.chips}\n'
           '保存日時 ${saved.year}/${saved.month}/${saved.day} '
           '${saved.hour.toString().padLeft(2, '0')}:'
           '${saved.minute.toString().padLeft(2, '0')}\n\n'

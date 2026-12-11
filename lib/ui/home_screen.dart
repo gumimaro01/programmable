@@ -98,7 +98,7 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     _row('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
                     _row('RAM', hw.ramGb.map((g) => '${gb(g)}GB').join(' + ')),
-                    _row('SSD容量', '${hw.ssdBlocks}ブロック'),
+                    _row('SSD容量', '${hw.ssdBlocks}チップ'),
                     _row('GPU', '未搭載'),
                   ],
                 ),

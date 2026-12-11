@@ -29,9 +29,9 @@ void main() {
 
     test('filters by category, rarity and free copies', () {
       final s = _state();
-      final attack = const BlockQuery(
-        categories: {BlockCategory.attack},
-      ).apply(s).map((c) => c.type);
+      final attack = const BlockQuery(categories: {BlockCategory.attack})
+          .apply(s)
+          .map((c) => c.type);
       expect(attack, [
         BlockType.normalAttack,
         BlockType.heavyAttack,
@@ -79,7 +79,7 @@ void main() {
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProgrammableApp(state: _state()));
-    await openTab(tester, 'コード一覧');
+    await openTab(tester, 'チップ一覧');
     expect(find.text('フィルタ'), findsOneWidget);
     expect(find.text('並び替え'), findsOneWidget);
     expect(find.text('メガトン'), findsOneWidget);
@@ -110,9 +110,7 @@ void main() {
     expect(first.dy < normal.dy || first.dx < normal.dx, isTrue);
   });
 
-  testWidgets('program editor: フィルタ narrows the owned blocks', (
-    tester,
-  ) async {
+  testWidgets('program editor: フィルタ narrows the owned blocks', (tester) async {
     phone(tester);
     final s = _state();
     await openEditor(tester, s, s.createFile());
@@ -128,13 +126,13 @@ void main() {
     expect(find.byKey(const Key('owned-tweak-0')), findsOneWidget);
   });
 
-  testWidgets('header shows gold and chips with icons', (tester) async {
+  testWidgets('header shows gold and metal with icons', (tester) async {
     final s = GameState(gold: 1905, chips: 3);
     await tester.pumpWidget(ProgrammableApp(state: s));
     expect(find.byKey(const Key('gold-icon')), findsWidgets);
-    expect(find.byKey(const Key('chip-icon')), findsWidgets);
+    expect(find.byKey(const Key('metal-icon')), findsWidgets);
     expect(find.text('1,905'), findsWidgets);
-    expect(find.text('チップ 3'), findsNothing);
+    expect(find.text('メタル 3'), findsNothing);
     final style = tester.widget<Text>(find.text('1,905').first).style!;
     expect(style.fontSize, 14);
     expect(style.color, Colors.white);

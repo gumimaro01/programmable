@@ -443,7 +443,7 @@ enum BlockType {
     effect: BlockEffect.solo,
     threshold: 1,
     mul: 2,
-    desc: '威力24。このファイルがこのブロックだけならx2',
+    desc: '威力24。このファイルがこのチップだけならx2',
   ),
 
   rush(
@@ -633,7 +633,7 @@ enum BlockType {
     costGb: 4,
     power: 15,
     effect: BlockEffect.finale,
-    desc: '威力15×このファイルのブロック数',
+    desc: '威力15×このファイルのチップ数',
   ),
   tripleStrike(
     label: '3連撃',
@@ -662,7 +662,7 @@ enum BlockType {
     costGb: 6,
     power: 22,
     effect: BlockEffect.finale,
-    desc: '威力22×このファイルのブロック数',
+    desc: '威力22×このファイルのチップ数',
   ),
   hyperCombo(
     label: 'ハイパーコンボ',
@@ -939,7 +939,7 @@ enum BlockType {
     costGb: 2,
     effect: BlockEffect.loop,
     ticks: 2,
-    desc: '2つ前のブロックをもう一度実行',
+    desc: '2つ前のチップをもう一度実行',
   ),
 
   /// spec: next block's attack power x2, cost 2GB.
@@ -977,7 +977,7 @@ enum BlockType {
     costGb: 2,
     effect: BlockEffect.loop,
     ticks: 1,
-    desc: '直前のブロックをもう一度実行',
+    desc: '直前のチップをもう一度実行',
   ),
   focusBeam(
     label: '集束',

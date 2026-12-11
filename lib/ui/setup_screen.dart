@@ -79,7 +79,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'RAM ${hw.ramGb.first.toStringAsFixed(0)}GB ×${hw.ramCount}枚 ・ SSD容量 ${hw.ssdBlocks}ブロック',
+                    'RAM ${hw.ramGb.first.toStringAsFixed(0)}GB ×${hw.ramCount}枚 ・ SSD容量 ${hw.ssdBlocks}チップ',
                     style: TextStyle(fontSize: Fs.body, color: p.muted),
                   ),
                 ],
@@ -166,7 +166,7 @@ class _FileTile extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  '${file.blocks.length}/${hardware.ssdBlocks}ブロック ・ '
+                  '${file.blocks.length}/${hardware.ssdBlocks}チップ ・ '
                   '${file.totalCostGb.toStringAsFixed(0)}/${hardware.totalRamGb.toStringAsFixed(0)}GB',
                   style: TextStyle(fontSize: Fs.caption, color: p.muted),
                 ),

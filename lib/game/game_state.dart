@@ -441,7 +441,7 @@ class GameState extends ChangeNotifier {
     if (material == null || material == target) {
       return '素材にできる${target.type.label}がありません（空きの重複カードが必要）';
     }
-    if (material.type != target.type) return '同じコードブロックしか素材にできません';
+    if (material.type != target.type) return '同じチップしか素材にできません';
     if (material.level > target.level) return '強化値の高いカードは素材にできません';
     if (fileUsing(material.id) != null) return '素材がファイルで使用中です';
     return null;
@@ -561,7 +561,7 @@ class GameState extends ChangeNotifier {
       return '$nameの空きがありません（他のファイルで使用中）';
     }
     if (f.blockIds.length >= hardware.ssdBlocks) {
-      return 'SSDがいっぱいです（ブロック容量 ${hardware.ssdBlocks}ブロックまで）';
+      return 'SSDがいっぱいです（チップ容量 ${hardware.ssdBlocks}チップまで）';
     }
     // Going over the RAM is allowed: the file just can't run until it fits.
     return null;
@@ -1010,14 +1010,14 @@ class GameState extends ChangeNotifier {
     if (!kind.currencies.contains(currency)) {
       return switch (currency) {
         GachaCurrency.ad => '${kind.label}ガチャは広告では回せません',
-        GachaCurrency.chip => '${kind.label}ガチャはチップでは回せません',
+        GachaCurrency.chip => '${kind.label}ガチャはメタルでは回せません',
         GachaCurrency.gold => '${kind.label}ガチャはゴールドでは回せません',
       };
     }
     final price = kind.price(count, currency);
     return switch (currency) {
       GachaCurrency.gold when gold < price => 'ゴールドが足りません',
-      GachaCurrency.chip when chips < price => 'チップが足りません',
+      GachaCurrency.chip when chips < price => 'メタルが足りません',
       GachaCurrency.ad when adPullsLeft(count) <= 0 =>
         count >= 10 ? '広告の10連は今週の分を使い切りました' : '広告の1回は今日の分を使い切りました',
       _ => null,

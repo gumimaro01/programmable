@@ -624,7 +624,7 @@ class BattleEngine {
         events.add(
           BattleEvent(
             hit.isEmpty
-                ? '$who：破損できるブロックがない'
+                ? '$who：破損できるチップがない'
                 : '$who：${_fmt(corruptSeconds)}秒間 ${hit.join('、')}の威力-$pct%',
           ),
         );

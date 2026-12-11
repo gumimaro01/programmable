@@ -118,7 +118,7 @@ class ProgramListScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                '1つのファイルで使ったコードブロックは他のファイルでは使えません'
+                '1つのファイルで使ったチップは他のファイルでは使えません'
                 '（重複所持分は別ファイルに入れられます）。'
                 '赤枠のファイルはRAM超過のため実行できません',
                 style: TextStyle(fontSize: Fs.caption, color: p.muted),

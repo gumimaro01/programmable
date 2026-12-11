@@ -53,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                     child: Text(
-                      'ボタン、タイマー、実行中のブロックなどの色です',
+                      'ボタン、タイマー、実行中のチップなどの色です',
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   ),

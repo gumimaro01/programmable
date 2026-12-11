@@ -357,7 +357,7 @@ void main() {
       expect(s.mine(1, kind: rare, currency: GachaCurrency.chip), isNull);
       expect(
         s.mineError(1, kind: rare, currency: GachaCurrency.chip),
-        'チップが足りません',
+        'メタルが足りません',
       );
       expect(s.inventory.length, 11);
     });

@@ -24,3 +24,25 @@ String _n(double v) =>
 
 /// Formats a GB value without a trailing ".0".
 String gb(double v) => _n(v);
+
+/// Where a chip's effect lands (効果範囲), shown on the chip list:
+/// 敵1体, 敵・3回 (multi-hit: hits left after a kill go on to the next
+/// enemy), 敵＋貫通, 敵・継続 (damage over time), 次の攻撃 (most MODs),
+/// 直前のチップ / 2つ前のチップ (loops), このファイル, 制限時間, 全ファイル.
+String blockRange(BlockType t) {
+  if (t.isAction) {
+    return switch (t.effect) {
+      BlockEffect.virus => '敵・継続',
+      BlockEffect.pierce => '敵＋貫通',
+      _ when t.hits > 1 => '敵・${t.hits}回',
+      _ => '敵1体',
+    };
+  }
+  return switch (t.effect) {
+    BlockEffect.loop => t.ticks <= 1 ? '直前のチップ' : '${t.ticks}つ前のチップ',
+    BlockEffect.warmUp => 'このファイル',
+    BlockEffect.timeExtend => '制限時間',
+    BlockEffect.firewall => '全ファイル',
+    _ => '次の攻撃',
+  };
+}

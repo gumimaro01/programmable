@@ -18,7 +18,7 @@ class MiningScreen extends StatefulWidget {
   State<MiningScreen> createState() => _MiningScreenState();
 }
 
-/// Label of a gacha button, e.g. "10連 18,000G", "1回 チップ1" or
+/// Label of a gacha button, e.g. "10連 18,000G", "1回 メタル1" or
 /// "広告で1回（あと3回）".
 String miningButtonLabel(
   GachaKind kind,
@@ -30,7 +30,7 @@ String miningButtonLabel(
   final price = kind.price(count, currency);
   return switch (currency) {
     GachaCurrency.gold => '$times ${withCommas(price)}G',
-    GachaCurrency.chip => '$times チップ$price',
+    GachaCurrency.chip => '$times メタル$price',
     GachaCurrency.ad => () {
       final left = game?.adPullsLeft(count);
       final via = game?.adsRemoved ?? false ? '無料で' : '広告で';
@@ -68,7 +68,7 @@ class _MiningScreenState extends State<MiningScreen> {
       }
       _log
         ..clear()
-        ..add('> mining ${_kind.name} block data...')
+        ..add('> mining ${_kind.name} chip data...')
         ..add('> [##########] 100%');
       for (final BlockType t in got) {
         _log.add('> 取得: [${rarityOf(t).label}] ${t.label}');
@@ -204,7 +204,7 @@ class _MiningScreenState extends State<MiningScreen> {
                     _kind.allowsAd
                         ? '広告で回せるのは1回が1日$adSinglePullsPerDay回、'
                               '10連が週$adTenPullsPerWeek回まで（日本時間0時、週は月曜0時に回復）'
-                        : 'チップは100Fごとの大ボスを初めて倒すと$bossFirstClearChips個もらえます',
+                        : 'メタルは100Fごとの大ボスを初めて倒すと$bossFirstClearChips個もらえます',
                     style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                 ],

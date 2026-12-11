@@ -155,7 +155,7 @@ class _HackingScreenState extends State<HackingScreen>
                   children: [
                     Text(
                       _done
-                          ? '> data mined: ${widget.pulled.length} block(s)'
+                          ? '> data mined: ${widget.pulled.length} chip(s)'
                           : '> hacking... ${(_typing.value * 100).floor()}%  (tap to skip)',
                       style: TextStyle(
                         fontSize: Fs.caption,
