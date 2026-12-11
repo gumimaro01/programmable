@@ -472,6 +472,18 @@ class Rig {
     return null;
   }
 
+  /// Swaps the places of two fitted parts of the same kind (dragging one
+  /// onto the other). Returns an error or null.
+  String? swapFitted(OwnedPart a, OwnedPart b) {
+    if (!isFitted(a) || !isFitted(b)) return '装着されていません';
+    if (a.spec.kind != b.spec.kind) return '同じ種類のパーツとしか入れ替えられません';
+    final i = _fitted.indexOf(a.id);
+    final j = _fitted.indexOf(b.id);
+    _fitted[i] = b.id;
+    _fitted[j] = a.id;
+    return null;
+  }
+
   /// Why [p] cannot be removed, or null. Each kind needs at least one part.
   String? removeError(OwnedPart p) {
     if (!isFitted(p)) return '装着されていません';

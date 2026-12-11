@@ -224,6 +224,14 @@ void main() {
     await tester.tap(find.text('CPU 1.2x').last);
     await tester.pumpAndSettle();
     expect(state.hardware.cpuSpeed, 1.2);
+    await tester.scrollUntilVisible(
+      find.text('1.2x'),
+      -200,
+      scrollable: find.descendant(
+        of: find.byType(CustomizeScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('1.2x'), findsOneWidget);
   });
 

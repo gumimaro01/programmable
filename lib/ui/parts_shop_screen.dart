@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/game_state.dart';
 import '../game/parts.dart';
+import 'part_icons.dart';
 import 'widgets.dart';
 
 /// Hardware parts shop (ハードウェアショップ). Bought parts go to the spare
@@ -85,6 +86,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                   for (final spec in shopParts)
                     if (_kind == null || spec.kind == _kind) ...[
                       _ShopRow(
+                        kind: spec.kind,
                         title: spec.title,
                         detail: spec.detail,
                         note:
@@ -117,8 +119,11 @@ class _ShopRow extends StatelessWidget {
     required this.price,
     required this.enabled,
     required this.onBuy,
+    this.kind,
   });
 
+  /// Part kind for the picture on the left; none for the HARD upgrade.
+  final PartKind? kind;
   final String title;
   final String detail;
   final String note;
@@ -132,6 +137,19 @@ class _ShopRow extends StatelessWidget {
     return Panel(
       child: Row(
         children: [
+          if (kind case final k?) ...[
+            Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1016),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: PartIcon(k, size: 44),
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

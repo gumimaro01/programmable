@@ -1119,6 +1119,22 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
+  /// Swaps the places of two fitted parts of the same kind. Each RAM keeps
+  /// the file it runs.
+  String? swapFitted(OwnedPart a, OwnedPart b) {
+    final i = rig.ramIndexOf(a);
+    final j = rig.ramIndexOf(b);
+    final error = rig.swapFitted(a, b);
+    if (error != null) return error;
+    if (i >= 0 && j >= 0) {
+      final f = ramAssignment[i];
+      ramAssignment[i] = ramAssignment[j];
+      ramAssignment[j] = f;
+    }
+    notifyListeners();
+    return null;
+  }
+
   /// Takes a part off the HARD. Removing a RAM also frees its file slot.
   String? removePart(OwnedPart p) {
     final ramIndex = rig.ramIndexOf(p);
