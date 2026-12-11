@@ -105,7 +105,12 @@ class AdSlot extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: adSlotHeight),
           child: showAd
-              ? Center(child: ServicesScope.of(context).ads.banner(context))
+              // heightFactor keeps the slot from filling the screen when a
+              // Scaffold gives it loose constraints (bottomNavigationBar).
+              ? Center(
+                  heightFactor: 1,
+                  child: ServicesScope.of(context).ads.banner(context),
+                )
               : devOutline
               ? _AdSlotOutline(color: p.muted)
               : const SizedBox.shrink(),

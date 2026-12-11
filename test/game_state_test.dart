@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/battle/hardware.dart';
 import 'package:programmable/game/catalog.dart';
-import 'package:programmable/game/code_view.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/game/parts.dart';
 
@@ -79,14 +78,47 @@ void main() {
       expect(f.blockIds.length, 4);
     });
 
-    test('RAM GB caps total block cost per file', () {
+    test('going over the RAM is allowed but the file cannot run', () {
       final s = emptyState(
         inventory: [BlockType.heavyAttack, BlockType.boost, BlockType.loop],
       );
       final f = s.createFile();
       expect(s.addBlock(f, BlockType.heavyAttack), isNull);
       expect(s.addBlock(f, BlockType.boost), isNull);
-      expect(s.addBlock(f, BlockType.loop), contains('RAM'));
+      expect(s.assignRam(0, f), isNull);
+      expect(s.isOverRam(f), isFalse);
+      expect(s.addBlock(f, BlockType.loop), isNull);
+      expect(s.isOverRam(f), isTrue);
+      // It came off the RAM and can't go back on.
+      expect(s.ramSlotOf(f), isNull);
+      expect(s.assignRam(0, f), contains('RAM'));
+      expect(s.runFiles, isEmpty);
+      // Taking a block out makes it runnable again.
+      s.removeBlockAt(f, 2);
+      expect(s.isOverRam(f), isFalse);
+      expect(s.assignRam(0, f), isNull);
+    });
+
+    test('new files take a name, note, icon and colour', () {
+      final s = emptyState();
+      final f = s.createFile(
+        name: ' boss ',
+        note: 'ボス用',
+        icon: 'bolt',
+        color: 3,
+      );
+      expect(f.name, 'boss.prg');
+      expect(f.note, 'ボス用');
+      expect(f.icon, 'bolt');
+      expect(f.color, 3);
+      expect(s.createFile().icon, defaultFileIcon);
+      s.updateFileInfo(f, name: '', note: '', icon: 'heart', color: 1);
+      expect(f.name, 'boss.prg'); // a blank name keeps the old one
+      expect((f.note, f.icon, f.color), ('', 'heart', 1));
+      final copy = emptyState()..restore(s.toJson());
+      expect(copy.files.first.icon, 'heart');
+      expect(copy.files.first.color, 1);
+      expect(copy.files.last.icon, defaultFileIcon);
     });
 
     test('moveBlock reorders and ignores out-of-range moves', () {
@@ -154,7 +186,10 @@ void main() {
       // 4GB used; the 1GB stick makes room for one more 1GB block.
       expect(s.addBlock(f, BlockType.normalAttack), isNull);
       expect(s.costOf(f), 5.0);
-      expect(s.addBlock(f, BlockType.normalAttack), isNotNull);
+      // A sixth GB can be placed but makes the file over the RAM.
+      expect(s.addBlock(f, BlockType.normalAttack), isNull);
+      expect(s.isOverRam(f), isTrue);
+      s.removeBlockAt(f, 3);
       // A 5GB file runs on either slot and goes into battle.
       expect(s.assignRam(1, f), isNull);
       expect(s.runFiles.single.totalCostGb, 5.0);
@@ -508,16 +543,5 @@ void main() {
       expect(s.hardware.ramGb, [4.0, 2.0]);
       expect(s.ramAssignment.length, 2);
     });
-  });
-
-  test('code view lists one statement per block inside a loop', () {
-    final lines = programSource('a.prg', [
-      BlockType.boost,
-      BlockType.heavyAttack,
-    ]);
-    expect(lines.first, '// a.prg');
-    expect(lines, contains('    boost.next();'));
-    expect(lines, contains('    heavy(40);'));
-    expect(lines.where((l) => l.contains('while')).length, 1);
   });
 }

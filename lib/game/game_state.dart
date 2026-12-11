@@ -30,13 +30,27 @@ typedef CardKind = ({BlockType type, int level});
 
 /// A saved program file: an ordered list of owned block ids.
 class SavedFile {
-  SavedFile({required this.name, this.note = '', List<int>? blockIds})
-    : blockIds = blockIds ?? [];
+  SavedFile({
+    required this.name,
+    this.note = '',
+    this.icon = defaultFileIcon,
+    this.color = 0,
+    List<int>? blockIds,
+  }) : blockIds = blockIds ?? [];
 
   String name;
   String note;
+
+  /// Key of the file's icon in the program list (see `fileIcons` in the UI).
+  String icon;
+
+  /// Index of the icon colour in the program list (see `fileColors`).
+  int color;
   final List<int> blockIds;
 }
+
+/// Icon a new file gets unless another is picked.
+const defaultFileIcon = 'file';
 
 /// What a gacha pull is paid with. Normal gacha: gold or an ad.
 /// Rare gacha: gold or chips (spec on Notion, 5.3).
@@ -477,16 +491,58 @@ class GameState extends ChangeNotifier {
 
   double costOf(SavedFile f) => toProgram(f).totalCostGb;
 
-  SavedFile createFile() {
+  /// Name offered for a new file: the first free `fileN.prg`.
+  String nextFileName() {
     var n = files.length + 1;
     while (files.any((f) => f.name == 'file$n.prg')) {
       n++;
     }
-    final f = SavedFile(name: 'file$n.prg');
+    return 'file$n.prg';
+  }
+
+  /// Adds a new file. Without [name] (or with a blank one) it gets
+  /// [nextFileName].
+  SavedFile createFile({
+    String? name,
+    String note = '',
+    String icon = defaultFileIcon,
+    int color = 0,
+  }) {
+    final trimmed = name?.trim() ?? '';
+    final f = SavedFile(
+      name: trimmed.isEmpty ? nextFileName() : _withExt(trimmed),
+      note: note.trim(),
+      icon: icon,
+      color: color,
+    );
     files.add(f);
     notifyListeners();
     return f;
   }
+
+  /// Changes a file's name, description, icon and icon colour. A blank
+  /// [name] keeps the old one.
+  void updateFileInfo(
+    SavedFile f, {
+    required String name,
+    required String note,
+    required String icon,
+    required int color,
+  }) {
+    final trimmed = name.trim();
+    if (trimmed.isNotEmpty) f.name = _withExt(trimmed);
+    f.note = note.trim();
+    f.icon = icon;
+    f.color = color;
+    notifyListeners();
+  }
+
+  static String _withExt(String name) =>
+      name.endsWith('.prg') ? name : '$name.prg';
+
+  /// Whether [f]'s blocks need more RAM than all sticks hold. Such a file
+  /// can still be edited and saved, but not run.
+  bool isOverRam(SavedFile f) => costOf(f) > maxRamGb + 1e-9;
 
   void deleteFile(SavedFile f) {
     files.remove(f);
@@ -507,9 +563,7 @@ class GameState extends ChangeNotifier {
     if (f.blockIds.length >= hardware.ssdBlocks) {
       return 'SSDがいっぱいです（ブロック容量 ${hardware.ssdBlocks}ブロックまで）';
     }
-    if (costOf(f) + t.costGb > maxRamGb + 1e-9) {
-      return 'RAMが足りません（${gb(costOf(f) + t.costGb)}/${gb(maxRamGb)}GB）';
-    }
+    // Going over the RAM is allowed: the file just can't run until it fits.
     return null;
   }
 
@@ -528,6 +582,7 @@ class GameState extends ChangeNotifier {
     } else {
       f.blockIds.insert(at.clamp(0, f.blockIds.length), free.id);
     }
+    _unassignIfOverRam(f);
     notifyListeners();
     return null;
   }
@@ -547,8 +602,16 @@ class GameState extends ChangeNotifier {
   void renameFile(SavedFile f, String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
-    f.name = trimmed.endsWith('.prg') ? trimmed : '$trimmed.prg';
+    f.name = _withExt(trimmed);
     notifyListeners();
+  }
+
+  /// A file that no longer fits the RAM comes off its RAM slot.
+  void _unassignIfOverRam(SavedFile f) {
+    if (!isOverRam(f)) return;
+    for (var i = 0; i < ramAssignment.length; i++) {
+      if (ramAssignment[i] == f) ramAssignment[i] = null;
+    }
   }
 
   // ---- RAM / run --------------------------------------------------------------
@@ -658,6 +721,8 @@ class GameState extends ChangeNotifier {
         {
           'name': f.name,
           'note': f.note,
+          if (f.icon != defaultFileIcon) 'icon': f.icon,
+          if (f.color != 0) 'color': f.color,
           'blocks': [...f.blockIds],
         },
     ],
@@ -693,6 +758,8 @@ class GameState extends ChangeNotifier {
         SavedFile(
           name: e['name'] as String,
           note: e['note'] as String? ?? '',
+          icon: e['icon'] as String? ?? defaultFileIcon,
+          color: e['color'] as int? ?? 0,
           blockIds: [
             for (final id in (e['blocks'] as List).cast<int>())
               if (ids.contains(id) && used.add(id)) id,

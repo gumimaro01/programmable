@@ -2,12 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../battle/dps.dart';
-
 import '../battle/blocks.dart';
+import '../battle/dps.dart';
 import '../game/catalog.dart';
-import '../game/code_view.dart';
 import '../game/game_state.dart';
+import 'home_shell.dart';
+import 'program_list_screen.dart';
 import 'widgets.dart';
 
 /// Owned-block filter used by the edit and code list screens.
@@ -32,8 +32,21 @@ enum BlockFilter {
   };
 }
 
-/// 03 プログラム編集. Two views: 簡易表示 (blocks) and 通常表示 (code).
-/// Edits apply right away; there is no separate save step.
+/// Height of one program row, and how many rows show before the list
+/// scrolls.
+const double programRowHeight = 58;
+const double _rowGap = 6;
+const int visibleProgramRows = 5;
+
+/// A placed block being dragged, by its position in the file.
+class _PlacedDrag {
+  const _PlacedDrag(this.index);
+  final int index;
+}
+
+/// 03 プログラム編集: the file's blocks in run order (five rows show, the
+/// rest scroll) with the owned blocks right under them. Edits apply right
+/// away; there is no separate save step.
 class ProgramEditScreen extends StatefulWidget {
   const ProgramEditScreen({super.key, required this.file});
   final SavedFile file;
@@ -43,7 +56,6 @@ class ProgramEditScreen extends StatefulWidget {
 }
 
 class _ProgramEditScreenState extends State<ProgramEditScreen> {
-  bool _codeView = false;
   BlockFilter _filter = BlockFilter.all;
 
   void _toast(String msg) {
@@ -53,18 +65,26 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
   }
 
   Future<void> _rename(GameState game) async {
-    final controller = TextEditingController(text: widget.file.name);
+    final controller = TextEditingController(
+      text: widget.file.name.replaceFirst(RegExp(r'\.prg$'), ''),
+    );
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('ファイル名'),
-        content: TextField(controller: controller, autofocus: true),
+        content: TextField(
+          key: const Key('rename-field'),
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(suffixText: '.prg'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('キャンセル'),
           ),
           TextButton(
+            key: const Key('rename-ok'),
             onPressed: () => Navigator.pop(ctx, controller.text),
             child: const Text('OK'),
           ),
@@ -74,10 +94,28 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
     if (name != null) game.renameFile(widget.file, name);
   }
 
-  String? _place(GameState game, CardKind c, {int? at}) {
+  Future<void> _delete() async {
+    if (await confirmDeleteFile(context, widget.file) && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _place(GameState game, CardKind c, {int? at}) {
     final err = game.addBlock(widget.file, c.type, level: c.level, at: at);
     if (err != null) _toast(err);
-    return err;
+  }
+
+  /// Something was dropped on row [i].
+  void _drop(GameState game, Object data, int i) {
+    final file = widget.file;
+    final len = file.blockIds.length;
+    switch (data) {
+      case _PlacedDrag(:final index):
+        // Onto another block: takes its place. Onto an empty row: goes last.
+        game.moveBlock(file, index, i < len ? i : len - 1);
+      case final CardKind c:
+        _place(game, c, at: i < len ? i : null);
+    }
   }
 
   @override
@@ -87,24 +125,21 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
     final file = widget.file;
     final hw = game.hardware;
     final cost = game.costOf(file);
+    final over = game.isOverRam(file);
     final dps = estimateDps(game.toProgram(file), cpuSpeed: hw.cpuSpeed);
     return Scaffold(
+      // The rename dialog's keyboard should not squash the editor.
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ScreenHeader(
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
-                tooltip: '戻る',
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              title: file.name,
-            ),
-            Expanded(
-              child: ListView(
-                key: const Key('program-edit-list'),
-                padding: const EdgeInsets.all(16),
+            _header(context, game),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
@@ -120,13 +155,16 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       Expanded(
                         child: Meter(
                           label: 'RAM（GB）',
+                          valueKey: const Key('ram-meter-value'),
                           valueText: '${gb(cost)} / ${gb(game.maxRamGb)}',
                           value: cost / game.maxRamGb,
+                          color: over ? p.danger : null,
+                          valueColor: over ? p.danger : null,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
@@ -151,138 +189,191 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '通常の敵・30秒平均（このファイル単体）',
+                          over ? 'RAM超過のため実行できません' : '通常の敵・30秒平均（このファイル単体）',
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: Fs.caption,
-                            color: p.muted,
+                            color: over ? p.danger : p.muted,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '実行順（上から順に実行）',
-                          style: TextStyle(fontSize: Fs.body, color: p.muted),
-                        ),
-                      ),
-                      SegmentedButton<bool>(
-                        showSelectedIcon: false,
-                        style: SegmentedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        segments: const [
-                          ButtonSegment(value: false, label: Text('簡易')),
-                          ButtonSegment(value: true, label: Text('コード')),
-                        ],
-                        selected: {_codeView},
-                        onSelectionChanged: (s) =>
-                            setState(() => _codeView = s.first),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (_codeView)
-                    DragTarget<CardKind>(
-                      onAcceptWithDetails: (d) => _place(game, d.data),
-                      builder: (context, candidates, _) => Container(
-                        decoration: candidates.isEmpty
-                            ? null
-                            : BoxDecoration(
-                                border: Border.all(color: p.accent, width: 2),
-                                borderRadius: p.br,
-                              ),
-                        child: _CodeView(file: file, game: game),
-                      ),
-                    )
-                  else
-                    ..._blockRows(game, file),
-                  const SizedBox(height: 4),
-                  Text(
-                    '↻ 最後まで実行したら先頭に戻る',
-                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      TextButton(
-                        onPressed: () => _rename(game),
-                        child: const Text('名前を変更'),
-                      ),
-                      const Spacer(),
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: p.danger),
-                        onPressed: () {
-                          game.deleteFile(file);
-                          Navigator.of(context).pop();
-                        },
-                        child: const Text('ファイルを削除'),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            _OwnedPanel(
-              game: game,
-              filter: _filter,
-              onFilter: (f) => setState(() => _filter = f),
-              onTap: (c) => _place(game, c),
+            _rows(game, file),
+            Expanded(
+              child: _OwnedPanel(
+                game: game,
+                filter: _filter,
+                onFilter: (f) => setState(() => _filter = f),
+                onAdd: (c) => _place(game, c),
+              ),
             ),
           ],
         ),
       ),
+      // Same ad space as the main tabs.
+      bottomNavigationBar: AdSlot(showAd: !game.adsRemoved),
     );
   }
 
-  /// One row per SSD slot: the placed blocks, then empty slots. Blocks from
-  /// the owned list can be dropped on any row; on a placed block the new one
-  /// goes in its place and the rest move down, on an empty slot it goes at
-  /// the end.
-  List<Widget> _blockRows(GameState game, SavedFile file) {
+  /// Back button, the file name, and right after it rename (pen) and
+  /// delete (bin).
+  Widget _header(BuildContext context, GameState game) {
     final p = context.pal;
+    Widget small(IconData icon, String tip, VoidCallback onTap, Color c) =>
+        IconButton(
+          tooltip: tip,
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          icon: Icon(icon, size: 18, color: c),
+          onPressed: onTap,
+        );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 8, 16, 8),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: p.line, width: p.border),
+        ),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: '戻る',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          Flexible(
+            child: Text(
+              widget.file.name,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: Fs.title,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          // Top right of the title.
+          Transform.translate(
+            offset: const Offset(0, -8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                small(
+                  Icons.edit_outlined,
+                  '名前を変更',
+                  () => _rename(game),
+                  p.muted,
+                ),
+                small(Icons.delete_outline, 'ファイルを削除', _delete, p.danger),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One row per SSD slot: the placed blocks, then empty slots. Five rows
+  /// show; more scroll. Owned blocks dropped on a placed block go in its
+  /// place (the rest move down), on an empty row at the end. Placed blocks
+  /// can be dragged to another row, or out of the list to remove them.
+  Widget _rows(GameState game, SavedFile file) {
     final slots = math.max(game.hardware.ssdBlocks, file.blockIds.length);
-    return [
-      for (var i = 0; i < slots; i++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: DragTarget<CardKind>(
-            key: Key('slot-$i'),
-            onAcceptWithDetails: (d) =>
-                _place(game, d.data, at: i < file.blockIds.length ? i : null),
-            builder: (context, candidates, _) {
-              final hover = candidates.isNotEmpty;
-              if (i < file.blockIds.length) {
+    const height =
+        programRowHeight * visibleProgramRows +
+        _rowGap * (visibleProgramRows - 1);
+    // Dropping a placed block in the gaps between rows keeps it.
+    return DragTarget<_PlacedDrag>(
+      builder: (context, _, _) => SizedBox(
+        height: height,
+        child: ListView.builder(
+          key: const Key('program-rows'),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: slots,
+          itemExtent: programRowHeight + _rowGap,
+          itemBuilder: (context, i) => Padding(
+            padding: const EdgeInsets.only(bottom: _rowGap),
+            child: DragTarget<Object>(
+              key: Key('slot-$i'),
+              onWillAcceptWithDetails: (d) =>
+                  d.data is CardKind ||
+                  (d.data is _PlacedDrag && (d.data as _PlacedDrag).index != i),
+              onAcceptWithDetails: (d) => _drop(game, d.data, i),
+              builder: (context, candidates, _) {
+                final hover = candidates.isNotEmpty;
+                if (i >= file.blockIds.length) {
+                  return _EmptySlot(index: i, highlight: hover);
+                }
                 final b = game.block(file.blockIds[i]);
-                return _BlockRow(
-                  index: i,
-                  type: b.type,
-                  level: b.level,
-                  highlight: hover,
-                  onUp: i > 0 ? () => game.moveBlock(file, i, i - 1) : null,
-                  onDown: i < file.blockIds.length - 1
-                      ? () => game.moveBlock(file, i, i + 1)
-                      : null,
-                  onRemove: () => game.removeBlockAt(file, i),
+                Widget row({bool hover = false}) =>
+                    _BlockRow(type: b.type, level: b.level, highlight: hover);
+                return Row(
+                  children: [
+                    _RowNumber(i),
+                    Expanded(
+                      child: LongPressDraggable<_PlacedDrag>(
+                        key: Key('placed-$i'),
+                        data: _PlacedDrag(i),
+                        delay: const Duration(milliseconds: 150),
+                        // Let go outside the rows: the block comes off.
+                        onDraggableCanceled: (_, _) {
+                          if (i < file.blockIds.length) {
+                            game.removeBlockAt(file, i);
+                          }
+                        },
+                        feedback: Material(
+                          type: MaterialType.transparency,
+                          child: SizedBox(
+                            width: MediaQuery.sizeOf(context).width - 80,
+                            height: programRowHeight,
+                            child: Theme(data: Theme.of(context), child: row()),
+                          ),
+                        ),
+                        childWhenDragging: Opacity(opacity: 0.3, child: row()),
+                        child: GestureDetector(
+                          onTap: () =>
+                              showBlockPopup(context, b.type, level: b.level),
+                          child: row(hover: hover),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: '外す',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => game.removeBlockAt(file, i),
+                    ),
+                  ],
                 );
-              }
-              return _EmptySlot(index: i, highlight: hover);
-            },
+              },
+            ),
           ),
         ),
-      Text(
-        '下の所持ブロックを行へドラッグ、またはタップで追加。長押しで効果を表示',
-        style: TextStyle(fontSize: Fs.caption, color: p.muted),
       ),
-    ];
+    );
   }
 }
 
-/// An empty SSD slot in the 簡易 view, waiting for a dropped block.
+class _RowNumber extends StatelessWidget {
+  const _RowNumber(this.index);
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 24,
+    child: Text(
+      (index + 1).toString().padLeft(2, '0'),
+      style: TextStyle(fontSize: Fs.caption, color: context.pal.muted),
+    ),
+  );
+}
+
+/// An empty SSD slot, waiting for a dropped block.
 class _EmptySlot extends StatelessWidget {
   const _EmptySlot({required this.index, required this.highlight});
   final int index;
@@ -293,16 +384,9 @@ class _EmptySlot extends StatelessWidget {
     final p = context.pal;
     return Row(
       children: [
-        SizedBox(
-          width: 24,
-          child: Text(
-            (index + 1).toString().padLeft(2, '0'),
-            style: TextStyle(fontSize: Fs.caption, color: p.muted),
-          ),
-        ),
+        _RowNumber(index),
         Expanded(
           child: Container(
-            height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: highlight ? p.accent.withValues(alpha: 0.15) : null,
@@ -321,27 +405,108 @@ class _EmptySlot extends StatelessWidget {
             ),
           ),
         ),
-        // Same width as the up / down / remove buttons of a placed row.
-        const SizedBox(width: 120),
+        // Same width as the remove button of a placed row.
+        const SizedBox(width: 40),
       ],
     );
   }
 }
 
-/// The owned blocks, fixed at the bottom of the screen. Drag one up onto a
-/// row to place it, tap to add it at the end, press and hold for its effect.
+/// A placed block: tag, name and cost on the left, its effect in up to two
+/// lines on the right.
+class _BlockRow extends StatelessWidget {
+  const _BlockRow({required this.type, this.level = 0, this.highlight = false});
+
+  final BlockType type;
+  final int level;
+
+  /// A dragged block is over this row.
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final rare = p.rarity(rarityOf(type));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: highlight ? p.accent.withValues(alpha: 0.15) : p.surface,
+        border: Border.all(
+          color: highlight ? p.accent : rare,
+          width: p.border + (highlight ? 1.5 : 0.5),
+        ),
+        boxShadow: p.glowOf(rare, blur: 6),
+        borderRadius: p.br,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 104,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    BlockTag(type),
+                    const Spacer(),
+                    Text(
+                      '${gb(type.costGb)}GB',
+                      style: TextStyle(color: p.muted, fontSize: Fs.caption),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  blockName(type, level),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: p.ink,
+                    fontWeight: FontWeight.bold,
+                    fontSize: Fs.body,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              blockDescription(type),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: p.muted,
+                fontSize: Fs.caption,
+                height: 1.25,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The owned blocks, right under the rows and filling the rest of the
+/// screen. Drag one up onto a row to place it; tap for its effect (with a
+/// button to add it at the end).
 class _OwnedPanel extends StatelessWidget {
   const _OwnedPanel({
     required this.game,
     required this.filter,
     required this.onFilter,
-    required this.onTap,
+    required this.onAdd,
   });
 
   final GameState game;
   final BlockFilter filter;
   final ValueChanged<BlockFilter> onFilter;
-  final ValueChanged<CardKind> onTap;
+  final ValueChanged<CardKind> onAdd;
+
+  static const double _chipHeight = 44;
+  static const double _gap = 8;
 
   @override
   Widget build(BuildContext context) {
@@ -352,32 +517,37 @@ class _OwnedPanel extends StatelessWidget {
     ];
     return Container(
       key: const Key('owned-panel'),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       decoration: BoxDecoration(
         color: p.navBar,
         border: Border(top: BorderSide(color: p.line)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
               const Text(
-                '所持コードブロック',
+                '所持ブロック',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              const Spacer(),
-              FilterChips<BlockFilter>(
-                options: BlockFilter.options,
-                selected: filter,
-                onSelected: onFilter,
+              const SizedBox(width: 8),
+              // Scrolls sideways on narrow phones.
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  child: FilterChips<BlockFilter>(
+                    options: BlockFilter.options,
+                    selected: filter,
+                    onSelected: onFilter,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 96,
+          Expanded(
             child: kinds.isEmpty
                 ? Center(
                     child: Text(
@@ -385,17 +555,27 @@ class _OwnedPanel extends StatelessWidget {
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   )
-                : GridView.count(
-                    key: const Key('owned-blocks'),
-                    scrollDirection: Axis.horizontal,
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: 44 / 170,
-                    children: [
-                      // Each fusion level is its own card.
-                      for (final c in kinds) _draggable(context, c),
-                    ],
+                : LayoutBuilder(
+                    builder: (context, box) {
+                      // As many rows of chips as fit; the list scrolls
+                      // sideways.
+                      final rows = math.max(
+                        1,
+                        ((box.maxHeight + _gap) / (_chipHeight + _gap)).floor(),
+                      );
+                      return GridView.count(
+                        key: const Key('owned-blocks'),
+                        scrollDirection: Axis.horizontal,
+                        crossAxisCount: rows,
+                        mainAxisSpacing: _gap,
+                        crossAxisSpacing: _gap,
+                        childAspectRatio: _chipHeight / 170,
+                        children: [
+                          // Each fusion level is its own card.
+                          for (final c in kinds) _draggable(context, c),
+                        ],
+                      );
+                    },
                   ),
           ),
         ],
@@ -405,12 +585,12 @@ class _OwnedPanel extends StatelessWidget {
 
   Widget _draggable(BuildContext context, CardKind c) {
     final free = game.freeCountAt(c.type, c.level);
-    Widget chip() => _OwnedChip(
+    Widget chip({VoidCallback? onTap}) => _OwnedChip(
       type: c.type,
       level: c.level,
       free: free,
       owned: game.ownedCountAt(c.type, c.level),
-      onTap: () => onTap(c),
+      onTap: onTap,
     );
     return Draggable<CardKind>(
       key: Key('owned-${c.type.name}-${c.level}'),
@@ -422,107 +602,20 @@ class _OwnedPanel extends StatelessWidget {
         type: MaterialType.transparency,
         child: SizedBox(
           width: 170,
-          height: 44,
+          height: _chipHeight,
           child: Theme(data: Theme.of(context), child: chip()),
         ),
       ),
       childWhenDragging: Opacity(opacity: 0.4, child: chip()),
-      child: HoldForDetail(type: c.type, level: c.level, child: chip()),
-    );
-  }
-}
-
-class _BlockRow extends StatelessWidget {
-  const _BlockRow({
-    required this.index,
-    required this.type,
-    this.level = 0,
-    this.highlight = false,
-    required this.onUp,
-    required this.onDown,
-    required this.onRemove,
-  });
-
-  final int index;
-  final BlockType type;
-  final int level;
-
-  /// A dragged block is over this row.
-  final bool highlight;
-  final VoidCallback? onUp;
-  final VoidCallback? onDown;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final rare = p.rarity(rarityOf(type));
-    return Row(
-      children: [
-        SizedBox(
-          width: 24,
-          child: Text(
-            (index + 1).toString().padLeft(2, '0'),
-            style: TextStyle(fontSize: Fs.caption, color: p.muted),
-          ),
+      child: chip(
+        onTap: () => showBlockPopup(
+          context,
+          c.type,
+          level: c.level,
+          actionLabel: free > 0 ? '末尾に追加' : null,
+          action: free > 0 ? () => onAdd(c) : null,
         ),
-        Expanded(
-          child: HoldForDetail(
-            type: type,
-            level: level,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: highlight ? p.accent.withValues(alpha: 0.15) : p.surface,
-                border: Border.all(
-                  color: highlight ? p.accent : rare,
-                  width: p.border + (highlight ? 1.5 : 0.5),
-                ),
-                boxShadow: p.glowOf(rare, blur: 6),
-                borderRadius: p.br,
-              ),
-              child: Row(
-                children: [
-                  BlockTag(type),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      blockName(type, level),
-                      style: TextStyle(
-                        color: p.ink,
-                        fontWeight: FontWeight.bold,
-                        fontSize: Fs.body,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${gb(type.costGb)}GB',
-                    style: TextStyle(color: p.muted, fontSize: Fs.caption),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          tooltip: '上へ',
-          icon: const Icon(Icons.arrow_upward, size: 18),
-          onPressed: onUp,
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          tooltip: '下へ',
-          icon: const Icon(Icons.arrow_downward, size: 18),
-          onPressed: onDown,
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          tooltip: '外す',
-          icon: const Icon(Icons.close, size: 18),
-          onPressed: onRemove,
-        ),
-      ],
+      ),
     );
   }
 }
@@ -533,14 +626,14 @@ class _OwnedChip extends StatelessWidget {
     this.level = 0,
     required this.free,
     required this.owned,
-    required this.onTap,
+    this.onTap,
   });
 
   final BlockType type;
   final int level;
   final int free;
   final int owned;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -551,7 +644,7 @@ class _OwnedChip extends StatelessWidget {
       borderRadius: p.br,
       child: Container(
         width: 170,
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: usable ? p.surface : p.track,
           border: Border.all(
@@ -597,106 +690,6 @@ class _OwnedChip extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _CodeView extends StatelessWidget {
-  const _CodeView({required this.file, required this.game});
-  final SavedFile file;
-  final GameState game;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final style = TextStyle(
-      color: p.consoleFg,
-      fontSize: Fs.body,
-      fontFamily: appFont,
-      height: 1.5,
-    );
-    final ids = file.blockIds;
-    final header = programHeader(file.name);
-    var lineNo = 0;
-    Widget plain(String text) =>
-        Text('${(++lineNo).toString().padLeft(2)}  $text', style: style);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: p.consoleBg,
-        borderRadius: p.br,
-        border: p.dark ? Border.all(color: p.line) : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final l in header) plain(l),
-          if (ids.isEmpty) plain(emptyProgramLine),
-          for (var i = 0; i < ids.length; i++)
-            _CodeLine(
-              key: ValueKey('code-line-$i'),
-              text:
-                  '${(++lineNo).toString().padLeft(2)}  '
-                  '${programStatement(game.block(ids[i]).type)}',
-              style: style,
-              onUp: i > 0 ? () => game.moveBlock(file, i, i - 1) : null,
-              onDown: i < ids.length - 1
-                  ? () => game.moveBlock(file, i, i + 1)
-                  : null,
-              onRemove: () => game.removeBlockAt(file, i),
-            ),
-          for (final l in programFooter) plain(l),
-        ],
-      ),
-    );
-  }
-}
-
-/// One statement line in the code view, with move up / move down / delete.
-class _CodeLine extends StatelessWidget {
-  const _CodeLine({
-    super.key,
-    required this.text,
-    required this.style,
-    required this.onUp,
-    required this.onDown,
-    required this.onRemove,
-  });
-
-  final String text;
-  final TextStyle style;
-  final VoidCallback? onUp;
-  final VoidCallback? onDown;
-  final VoidCallback onRemove;
-
-  Widget _button(
-    Color color,
-    IconData icon,
-    String tooltip,
-    VoidCallback? onPressed,
-  ) => IconButton(
-    visualDensity: VisualDensity.compact,
-    padding: EdgeInsets.zero,
-    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-    tooltip: tooltip,
-    color: color,
-    disabledColor: color.withValues(alpha: 0.25),
-    icon: Icon(icon, size: 16),
-    onPressed: onPressed,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = context.pal.consoleFg;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(text, style: style, overflow: TextOverflow.ellipsis),
-        ),
-        _button(fg, Icons.arrow_upward, '行を上へ', onUp),
-        _button(fg, Icons.arrow_downward, '行を下へ', onDown),
-        _button(fg, Icons.delete_outline, '行を削除', onRemove),
-      ],
     );
   }
 }

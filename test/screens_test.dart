@@ -5,7 +5,10 @@ import 'package:programmable/game/catalog.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/game/parts.dart';
 import 'package:programmable/main.dart';
+import 'package:programmable/services/services.dart';
 import 'package:programmable/ui/customize_screen.dart';
+import 'package:programmable/ui/file_icons.dart';
+import 'package:programmable/ui/program_edit_screen.dart';
 
 Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(
@@ -32,27 +35,106 @@ void main() {
     expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
   });
 
-  testWidgets('create a file and add a block from owned blocks', (
+  testWidgets('create a file with a name, icon and colour, then add a block', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     final state = GameState();
+    final before = state.files.length;
     await tester.pumpWidget(ProgrammableApp(state: state));
     await openTab(tester, 'プログラム');
     await tester.tap(find.text('＋ 新規プログラムファイル'));
     await tester.pumpAndSettle();
-    final file = state.files.last;
-    expect(find.text(file.name), findsOneWidget);
-    await tester.ensureVisible(find.text('ループ').last);
+    // The name is required.
+    await tester.tap(find.byKey(const Key('file-info-save')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ループ').last);
+    expect(find.text('名前を入力してください'), findsOneWidget);
+    expect(state.files.length, before);
+
+    await tester.enterText(find.byKey(const Key('file-name')), 'boss');
+    await tester.enterText(find.byKey(const Key('file-note')), 'ボス用');
+    await tester.tap(find.byKey(const Key('file-color-4')));
+    await tester.tap(find.byKey(const Key('file-icon-bolt')));
+    await tester.pump();
+    expect(fileIcons, hasLength(109));
+    await tester.tap(find.byKey(const Key('file-info-save')));
+    await tester.pumpAndSettle();
+    final file = state.files.last;
+    expect(
+      (file.name, file.note, file.icon, file.color),
+      ('boss.prg', 'ボス用', 'bolt', 4),
+    );
+    // Straight into the editor, with the ad space under it.
+    expect(find.text('boss.prg'), findsOneWidget);
+    expect(find.byKey(const Key('adSlot')), findsOneWidget);
+    expect(find.text('コード'), findsNothing); // no code view switch
+    expect(find.textContaining('実行順'), findsNothing);
+
+    // Tapping an owned block shows its effect; its button adds it.
+    await tester.tap(find.byKey(const Key('owned-loop-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('block-detail')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('block-detail-action')));
     await tester.pumpAndSettle();
     expect(state.toProgram(file).blocks, [BlockType.loop]);
-    await tester.tap(find.text('コード'));
+  });
+
+  testWidgets('the program list is a 3-column grid with a menu per file', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final state = GameState();
+    state.createFile(name: 'a');
+    state.createFile(name: 'b');
+    await tester.pumpWidget(ProgrammableApp(state: state));
+    await openTab(tester, 'プログラム');
+    expect(
+      tester
+          .widget<GridView>(find.byKey(const Key('file-grid')))
+          .childrenDelegate,
+      isNotNull,
+    );
+    final first = tester.getTopLeft(find.text(state.files[0].name));
+    final second = tester.getTopLeft(find.text(state.files[1].name));
+    expect(second.dy, first.dy); // side by side
+
+    // ファイル情報編集 changes the name and icon colour.
+    await tester.tap(find.text('a.prg'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('repeat(prev);'), findsOneWidget);
+    expect(find.text('コード編集'), findsOneWidget);
+    expect(find.text('削除'), findsOneWidget);
+    await tester.tap(find.text('ファイル情報編集'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('file-name')), 'z');
+    await tester.tap(find.byKey(const Key('file-color-2')));
+    await tester.tap(find.byKey(const Key('file-info-save')));
+    await tester.pumpAndSettle();
+    final f = state.files.firstWhere((f) => f.name == 'z.prg');
+    expect(f.color, 2);
+
+    // コード編集 opens the editor.
+    await tester.tap(find.text('z.prg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('コード編集'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('program-rows')), findsOneWidget);
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+
+    // 削除 asks first.
+    final count = state.files.length;
+    await tester.tap(find.text('z.prg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('削除'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+    expect(state.files.length, count - 1);
+    expect(state.files.contains(f), isFalse);
   });
 
   testWidgets('mining a block shows it in the log', (tester) async {
@@ -144,11 +226,18 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProgrammableApp(state: state));
-    await openTab(tester, 'プログラム');
-    await tester.tap(find.text('＋ 新規プログラムファイル'));
+    final f = state.createFile();
+    await tester.pumpWidget(
+      ServicesScope(
+        services: AppServices(),
+        child: GameScope(
+          state: state,
+          child: MaterialApp(home: ProgramEditScreen(file: f)),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    return state.files.last;
+    return f;
   }
 
   testWidgets('bottom tab is labeled コード一覧 and opens the code list', (
@@ -214,62 +303,5 @@ void main() {
     expect(file.blockIds, isEmpty);
     expect(find.text('${gb(BlockType.loop.costGb)}GB'), findsOneWidget);
     expect(find.text('${gb(BlockType.normalAttack.costGb)}GB'), findsOneWidget);
-  });
-
-  testWidgets('code view lines can be moved up/down and deleted', (
-    tester,
-  ) async {
-    final state = GameState(
-      inventory: [BlockType.normalAttack, BlockType.boost, BlockType.loop],
-      files: [],
-    );
-    final file = await openNewFile(tester, state);
-    await tester.tap(find.text('通常攻撃').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('増幅').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('コード'));
-    await tester.pumpAndSettle();
-    List<BlockType> order() => state.toProgram(file).blocks;
-    expect(order(), [BlockType.normalAttack, BlockType.boost]);
-
-    // First line can't go up, last line can't go down.
-    final ups = find.byTooltip('行を上へ');
-    final downs = find.byTooltip('行を下へ');
-    expect(
-      tester
-          .widget<IconButton>(
-            find
-                .ancestor(of: ups.first, matching: find.byType(IconButton))
-                .first,
-          )
-          .onPressed,
-      isNull,
-    );
-    expect(
-      tester
-          .widget<IconButton>(
-            find
-                .ancestor(of: downs.last, matching: find.byType(IconButton))
-                .first,
-          )
-          .onPressed,
-      isNull,
-    );
-
-    await tester.tap(downs.first);
-    await tester.pumpAndSettle();
-    expect(order(), [BlockType.boost, BlockType.normalAttack]);
-    expect(find.textContaining('boost.next();'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('行を上へ').last);
-    await tester.pumpAndSettle();
-    expect(order(), [BlockType.normalAttack, BlockType.boost]);
-
-    await tester.tap(find.byTooltip('行を削除').first);
-    await tester.pumpAndSettle();
-    expect(order(), [BlockType.boost]);
-    expect(find.textContaining('attack('), findsNothing);
-    expect(state.freeCount(BlockType.normalAttack), 1);
   });
 }
