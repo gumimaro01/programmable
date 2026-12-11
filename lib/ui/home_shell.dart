@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'code_list_screen.dart';
 import '../game/game_state.dart';
+import '../services/ad_service.dart';
 import '../services/services.dart';
 import 'customize_screen.dart';
 import 'home_screen.dart';
@@ -85,10 +86,13 @@ class _HomeShellState extends State<HomeShell> {
 const double adSlotHeight = 60;
 
 /// The space under the tab bar, in the tab bar's colour, with the banner ad
-/// centred on it.
+/// centred on it. With ads removed the space stays empty; in test builds
+/// ([devOutline]) it is outlined and labelled so its place and height can
+/// still be checked.
 class AdSlot extends StatelessWidget {
-  const AdSlot({super.key, required this.showAd});
+  const AdSlot({super.key, required this.showAd, this.devOutline = adDevTools});
   final bool showAd;
+  final bool devOutline;
 
   @override
   Widget build(BuildContext context) {
@@ -100,13 +104,34 @@ class AdSlot extends StatelessWidget {
         top: false,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: adSlotHeight),
-          child: Center(
-            child: showAd
-                ? ServicesScope.of(context).ads.banner(context)
-                : const SizedBox.shrink(),
-          ),
+          child: showAd
+              ? Center(child: ServicesScope.of(context).ads.banner(context))
+              : devOutline
+              ? _AdSlotOutline(color: p.muted)
+              : const SizedBox.shrink(),
         ),
       ),
     );
   }
+}
+
+/// Test builds only: marks the empty ad slot after ad removal.
+class _AdSlotOutline extends StatelessWidget {
+  const _AdSlotOutline({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('adSlotOutline'),
+    height: adSlotHeight - 4,
+    margin: const EdgeInsets.all(2),
+    decoration: BoxDecoration(
+      border: Border.all(color: color.withValues(alpha: 0.6)),
+    ),
+    alignment: Alignment.center,
+    child: Text(
+      '広告枠（広告除去中・テスト版のみ表示）',
+      style: TextStyle(fontSize: Fs.caption, color: color),
+    ),
+  );
 }

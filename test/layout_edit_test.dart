@@ -10,6 +10,7 @@ import 'package:programmable/main.dart';
 import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
+import 'package:programmable/ui/settings_screen.dart';
 import 'package:programmable/ui/theme.dart';
 
 void phone(WidgetTester tester) {
@@ -76,6 +77,69 @@ void main() {
         );
       });
     }
+
+    testWidgets('test builds outline the empty slot after ad removal', (
+      tester,
+    ) async {
+      phone(tester);
+      final state = GameState()..setAdsRemoved(true);
+      await tester.pumpWidget(ProgrammableApp(state: state));
+      final outline = find.byKey(const Key('adSlotOutline'));
+      expect(outline, findsOneWidget);
+      expect(find.text('広告枠（広告除去中・テスト版のみ表示）'), findsOneWidget);
+      final slot = tester.getRect(find.byKey(const Key('adSlot')));
+      expect(slot.contains(tester.getCenter(outline)), isTrue);
+
+      state.setAdsRemoved(false);
+      await tester.pump();
+      expect(outline, findsNothing);
+      expect(find.byKey(const Key('adBanner')), findsOneWidget);
+    });
+
+    testWidgets('production builds leave the empty slot blank', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppPalette.of(
+            DesignTheme.terminal,
+            AccentChoice.standard,
+          ).toTheme(),
+          home: const Scaffold(
+            bottomNavigationBar: AdSlot(showAd: false, devOutline: false),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('adSlotOutline')), findsNothing);
+      expect(
+        tester.getSize(find.byKey(const Key('adSlot'))).height,
+        greaterThanOrEqualTo(adSlotHeight),
+      );
+    });
+
+    testWidgets('the test-build switch in settings turns ad removal off', (
+      tester,
+    ) async {
+      final state = GameState()..setAdsRemoved(true);
+      await tester.pumpWidget(
+        GameScope(
+          state: state,
+          child: MaterialApp(
+            theme: AppPalette.of(
+              DesignTheme.terminal,
+              AccentChoice.standard,
+            ).toTheme(),
+            home: const SettingsScreen(),
+          ),
+        ),
+      );
+      final toggle = find.byKey(const Key('devAdsRemoved'));
+      await tester.scrollUntilVisible(toggle, 200);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(state.adsRemoved, isFalse);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(state.adsRemoved, isTrue);
+    });
   });
 
   testWidgets('battle: enemy HP sits right under the time bar', (tester) async {
