@@ -6,31 +6,10 @@ import '../battle/blocks.dart';
 import '../battle/dps.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
+import 'block_query.dart';
 import 'home_shell.dart';
 import 'program_list_screen.dart';
 import 'widgets.dart';
-
-/// Owned-block filter used by the edit and code list screens.
-enum BlockFilter {
-  all('全て'),
-  attack('攻撃'),
-  special('必殺'),
-  mod('MOD');
-
-  const BlockFilter(this.label);
-  final String label;
-
-  bool matches(BlockType t) => switch (this) {
-    BlockFilter.all => true,
-    BlockFilter.attack => t.category == BlockCategory.attack,
-    BlockFilter.special => t.category == BlockCategory.special,
-    BlockFilter.mod => t.category == BlockCategory.mod,
-  };
-
-  static Map<BlockFilter, String> get options => {
-    for (final f in values) f: f.label,
-  };
-}
 
 /// Height of one program row, and how many rows show before the list
 /// scrolls.
@@ -56,7 +35,7 @@ class ProgramEditScreen extends StatefulWidget {
 }
 
 class _ProgramEditScreenState extends State<ProgramEditScreen> {
-  BlockFilter _filter = BlockFilter.all;
+  BlockQuery _query = const BlockQuery();
 
   void _toast(String msg) {
     ScaffoldMessenger.of(context)
@@ -206,8 +185,8 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
             Expanded(
               child: _OwnedPanel(
                 game: game,
-                filter: _filter,
-                onFilter: (f) => setState(() => _filter = f),
+                query: _query,
+                onQuery: (q) => setState(() => _query = q),
                 onAdd: (c) => _place(game, c),
               ),
             ),
@@ -483,14 +462,14 @@ class _BlockRow extends StatelessWidget {
 class _OwnedPanel extends StatelessWidget {
   const _OwnedPanel({
     required this.game,
-    required this.filter,
-    required this.onFilter,
+    required this.query,
+    required this.onQuery,
     required this.onAdd,
   });
 
   final GameState game;
-  final BlockFilter filter;
-  final ValueChanged<BlockFilter> onFilter;
+  final BlockQuery query;
+  final ValueChanged<BlockQuery> onQuery;
   final ValueChanged<CardKind> onAdd;
 
   static const double _chipHeight = 44;
@@ -499,10 +478,7 @@ class _OwnedPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final kinds = [
-      for (final c in game.cardKinds)
-        if (filter.matches(c.type)) c,
-    ];
+    final kinds = query.apply(game);
     return Container(
       key: const Key('owned-panel'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -525,10 +501,10 @@ class _OwnedPanel extends StatelessWidget {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   reverse: true,
-                  child: FilterChips<BlockFilter>(
-                    options: BlockFilter.options,
-                    selected: filter,
-                    onSelected: onFilter,
+                  child: BlockQueryBar(
+                    compact: true,
+                    query: query,
+                    onChanged: onQuery,
                   ),
                 ),
               ),

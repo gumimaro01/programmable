@@ -48,7 +48,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                 onPressed: () => Navigator.of(context).pop(),
               ),
               title: 'パーツショップ',
-              trailing: goldText(game.gold),
+              gold: game.gold,
             ),
             Expanded(
               child: ListView(

@@ -88,7 +88,7 @@ class ProgramListScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'プログラムファイル', trailing: goldText(game.gold)),
+        ScreenHeader(title: 'プログラムファイル', gold: game.gold),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(16),

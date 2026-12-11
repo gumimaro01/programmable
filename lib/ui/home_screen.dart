@@ -25,7 +25,8 @@ class HomeScreen extends StatelessWidget {
       children: [
         ScreenHeader(
           title: 'PROGRAMMABLE',
-          trailing: '${goldText(game.gold)}  ${chipText(game.chips)}',
+          gold: game.gold,
+          chips: game.chips,
           action: IconButton(
             tooltip: '設定',
             icon: const Icon(Icons.settings_outlined),

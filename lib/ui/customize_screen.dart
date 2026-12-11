@@ -119,7 +119,7 @@ class CustomizeScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'カスタマイズ', trailing: goldText(game.gold)),
+        ScreenHeader(title: 'カスタマイズ', gold: game.gold),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(16),
