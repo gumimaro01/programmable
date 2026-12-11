@@ -61,6 +61,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/shop/items.webp
 
   # M PLUS 1 Code (SIL Open Font License 1.1, see assets/fonts/OFL-MPLUS1Code.txt):
   # a monospace font with Japanese, so iPhone and Android look the same.

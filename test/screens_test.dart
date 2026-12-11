@@ -191,35 +191,17 @@ void main() {
     addTearDown(tester.view.reset);
     final state = GameState(gold: 5000);
     await tester.pumpWidget(ProgrammableApp(state: state));
-    await openTab(tester, 'カスタマイズ');
-    await tester.scrollUntilVisible(
-      find.text('パーツショップへ'),
-      200,
-      scrollable: find.descendant(
-        of: find.byType(CustomizeScreen),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.ensureVisible(find.text('パーツショップへ'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('パーツショップへ'));
+    await openTab(tester, 'ショップ');
+    await tester.tap(find.text('パーツショップ'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('G 1,500').first); // CPU 1.2x
     await tester.pumpAndSettle();
     expect(state.rig.spare(PartKind.cpu).length, 1);
     await tester.tap(find.byTooltip('戻る'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('CPU 1.0x'),
-      -200,
-      scrollable: find.descendant(
-        of: find.byType(CustomizeScreen),
-        matching: find.byType(Scrollable),
-      ),
-    );
+    await openTab(tester, 'カスタマイズ');
+    expect(find.text('パーツショップへ'), findsNothing);
     await tester.tap(find.text('CPU 1.0x'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('交換'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('CPU 1.2x').last);
     await tester.pumpAndSettle();
@@ -277,12 +259,12 @@ void main() {
     await openTab(tester, 'チップ一覧');
     await tester.tap(find.text('通常攻撃'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('強化合成 +0 → +1（+0を1枚消費）'));
+    await tester.tap(find.byKey(const Key('fuse-chip')));
     await tester.pumpAndSettle();
     expect(state.bestLevel(BlockType.normalAttack), 1);
     expect(state.ownedCount(BlockType.normalAttack), 2);
     // The detail follows the fused card to its new level.
-    expect(find.text('通常攻撃 +1'), findsOneWidget);
+    expect(find.text('通常攻撃 強化+1'), findsOneWidget);
   });
 
   testWidgets('each fusion level is its own card in the code list', (
@@ -300,7 +282,7 @@ void main() {
     await openTab(tester, 'チップ一覧');
     // Two cards: 通常攻撃 +1 (x1) and 通常攻撃 +0 (x2).
     expect(find.text('通常攻撃'), findsNWidgets(2));
-    expect(find.text('+1'), findsOneWidget);
+    expect(find.text('強化+1'), findsOneWidget);
     expect(find.text('x1'), findsOneWidget);
     expect(find.text('x2'), findsOneWidget);
   });

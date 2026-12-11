@@ -589,7 +589,7 @@ class _BlockRow extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              blockDescription(type),
+              blockDescription(type,level),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

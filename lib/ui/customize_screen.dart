@@ -5,13 +5,64 @@ import '../game/game_state.dart';
 import '../game/parts.dart';
 import 'part_icons.dart';
 import 'device_case.dart';
-import 'parts_shop_screen.dart';
+
 import 'widgets.dart';
 
-/// 05 カスタマイズ: fit parts to the HARD, pick which file each RAM runs,
-/// and open the parts shop.
-class CustomizeScreen extends StatelessWidget {
+class CustomizeScreen extends StatefulWidget {
   const CustomizeScreen({super.key});
+  @override
+  State<CustomizeScreen> createState() => _CustomizeScreenState();
+}
+
+class _CustomizeScreenState extends State<CustomizeScreen> {
+  ScrollableState? _board;
+  PartKind? _kind;
+  OwnedPart? _replacing;
+  int? _program;
+  String? _slot;
+  void _select(
+    BuildContext target,
+    String id, {
+    PartKind? kind,
+    OwnedPart? part,
+    int? program,
+  }) {
+    _board = Scrollable.of(target);
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    if (_slot == id) {
+      _close();
+      return;
+    }
+    setState(() {
+      _slot = id;
+      _kind = kind;
+      _replacing = part;
+      _program = program;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (target.mounted) {
+        Scrollable.ensureVisible(
+          target,
+          alignment: .45,
+          duration: const Duration(milliseconds: 180),
+        );
+      }
+    });
+  }
+
+  void _close() => setState(() {
+    _slot = null;
+    _kind = null;
+    _replacing = null;
+    _program = null;
+  });
+  void _finish(String? error) {
+    if (error != null) {
+      _toast(context, error);
+    } else {
+      _close();
+    }
+  }
 
   static void _toast(BuildContext context, String? message) {
     if (message == null) return;
@@ -20,104 +71,242 @@ class CustomizeScreen extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Bottom sheet listing spare parts of [kind] to fit (or swap in).
-  static Future<void> _pickSpare(
-    BuildContext context,
-    GameState game,
-    PartKind kind, {
-    OwnedPart? replacing,
-  }) async {
-    final picked = await showModalBottomSheet<OwnedPart>(
-      context: context,
-      builder: (ctx) {
-        final pal = ctx.pal;
-        final spares = game.rig.spare(kind);
-        return CurveSafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                replacing == null
-                    ? '${kind.label}を装着'
-                    : '${replacing.spec.label}と交換',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+  Widget _tray(GameState game) {
+    final kind = _kind;
+    final slot = _program;
+    final target = _replacing;
+    final p = context.pal;
+    final spares = kind == null ? <OwnedPart>[] : game.rig.spare(kind);
+    final title = slot != null ? 'RAM${slot + 1} にセット' : '所持パーツ・${kind!.label}';
+    return Material(
+      color: p.surface,
+      elevation: 8,
+      child: Container(
+        key: const Key('equipment-tray'),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: p.accent, width: 2)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                if (target != null && game.rig.removeError(target) == null)
+                  TextButton(
+                    onPressed: () => _finish(game.removePart(target)),
+                    child: const Text('外す'),
+                  ),
+                if (slot != null && game.ramAssignment[slot] != null)
+                  TextButton(
+                    onPressed: () => _finish(game.assignRam(slot, null)),
+                    child: const Text('解除'),
+                  ),
+                IconButton(
+                  onPressed: _close,
+                  tooltip: '閉じる',
+                  icon: const Icon(Icons.close, size: 18),
+                ),
+              ],
+            ),
+            if (slot != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .21,
+                ),
+                child: ListView(
+                  shrinkWrap: true,
+                  primary: false,
+                  children: [
+                    if (game.files.isEmpty)
+                      const Text('プログラム画面でファイルを作成してください。'),
+                    for (final file in game.files)
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.description_outlined),
+                        title: Text(file.name),
+                        trailing: Text('${gb(game.costOf(file))}GB'),
+                        subtitle: game.isOverRam(file)
+                            ? Text("RAM超過", style: TextStyle(color: p.danger))
+                            : game.ramSlotOf(file) == null
+                            ? null
+                            : Text('RAM${game.ramSlotOf(file)! + 1} にセット済み'),
+                        selected: game.ramAssignment[slot] == file,
+                        onTap: () => _finish(game.assignRam(slot, file)),
+                      ),
+                  ],
+                ),
+              )
+            else
+              DragTarget<OwnedPart>(
+                key: const Key('spare-drop'),
+                onWillAcceptWithDetails: (d) => game.rig.isFitted(d.data),
+                onAcceptWithDetails: (d) => _finish(game.removePart(d.data)),
+                builder: (context, candidates, _) => Container(
+                  constraints: BoxConstraints(
+                    minHeight: 45,
+                    maxHeight: MediaQuery.sizeOf(context).height * .18,
+                  ),
+                  color: candidates.isEmpty
+                      ? null
+                      : p.accent.withValues(alpha: .16),
+                  child: spares.isEmpty
+                      ? Align(
+                          heightFactor: 1,
+                          child: Text(
+                            candidates.isNotEmpty
+                                ? 'ここで離すと取り外し'
+                                : '予備がありません。ショップで購入できます。',
+                            style: TextStyle(fontSize: 12, color: p.muted),
+                          ),
+                        )
+                      : ListView(
+                          shrinkWrap: true,
+                          primary: false,
+                          children: [
+                            for (final sp in spares)
+                              _dragPart(
+                                _board,
+                                sp,
+                                _SpareTile(
+                                  key: Key('spare-${sp.id}'),
+                                  part: sp,
+                                  error: game.rig.fitError(
+                                    sp,
+                                    replacing: target,
+                                  ),
+                                  hint:
+                                      '${sp.spec.powerText} ・ 長押しでドラッグ、またはタップで${target == null ? '装着' : '交換'}',
+                                  onTap: () => _finish(
+                                    game.fitPart(sp, replacing: target),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
               ),
-              const SizedBox(height: 8),
-              if (spares.isEmpty)
-                Text(
-                  '未装着のパーツがありません。パーツショップで購入できます',
-                  style: TextStyle(fontSize: Fs.body, color: pal.muted),
-                ),
-              for (final p in spares)
-                _SpareTile(
-                  part: p,
-                  error: game.rig.fitError(p, replacing: replacing),
-                  onTap: () => Navigator.pop(ctx, p),
-                ),
-            ],
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
-    if (picked != null && context.mounted) {
-      _toast(context, game.fitPart(picked, replacing: replacing));
-    }
   }
 
-  /// Bottom sheet for a fitted part: swap or remove.
-  static Future<void> _fittedActions(
-    BuildContext context,
-    GameState game,
-    OwnedPart part,
-  ) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) {
-        final removeError = game.rig.removeError(part);
-        return CurveSafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text(
-                  part.spec.label,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+  Widget _programSlots(GameState game) => Container(
+    padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(
+      color: const Color(0xff0b1623),
+      borderRadius: BorderRadius.circular(7),
+      border: Border.all(color: Colors.white24),
+    ),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'プログラムセット',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
                 ),
-                subtitle: Text('${part.spec.detail} ・ ${part.spec.powerText}'),
               ),
-              ListTile(
-                leading: const Icon(Icons.swap_horiz),
-                title: const Text('交換'),
-                onTap: () => Navigator.pop(ctx, 'swap'),
+            ),
+            Text(
+              'RAM ${gb(game.ramUsedGb())} / ${gb(game.maxRamGb)}GB',
+              style: const TextStyle(color: Color(0xff95cfe9), fontSize: 11),
+            ),
+          ],
+        ),
+        for (final (i, file) in game.ramAssignment.indexed)
+          Builder(
+            builder: (ctx) => Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: InkWell(
+                key: Key('program-slot-$i'),
+                onTap: () => _select(ctx, 'program-$i', program: i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xff132637),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: _program == i
+                          ? const Color(0xff78ffd8)
+                          : Colors.white24,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        'RAM${i + 1}',
+                        style: const TextStyle(
+                          color: Color(0xff70eac9),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Icon(
+                        file == null ? Icons.add : Icons.description_outlined,
+                        color: Colors.white70,
+                        size: 17,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          file?.name ?? 'プログラムを選択',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      if (file != null)
+                        Text(
+                          '${gb(game.costOf(file))}GB',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                          ),
+                        ),
+                      const Icon(
+                        Icons.expand_more,
+                        color: Colors.white60,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              ListTile(
-                leading: const Icon(Icons.close),
-                title: const Text('外す'),
-                subtitle: removeError == null ? null : Text(removeError),
-                enabled: removeError == null,
-                onTap: () => Navigator.pop(ctx, 'remove'),
-              ),
-            ],
+            ),
           ),
-        );
-      },
-    );
-    if (!context.mounted) return;
-    if (action == 'swap') {
-      await _pickSpare(context, game, part.spec.kind, replacing: part);
-    } else if (action == 'remove') {
-      _toast(context, game.removePart(part));
-    }
-  }
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
     final game = GameScope.of(context);
     final hw = game.hardware;
     final rig = game.rig;
-    final spares = [for (final k in PartKind.values) ...rig.spare(k)];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -222,6 +411,8 @@ class CustomizeScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
+                      _programSlots(game),
+                      const SizedBox(height: 8),
                       Container(
                         key: const Key('power-bay'),
                         padding: const EdgeInsets.fromLTRB(10, 5, 10, 8),
@@ -236,123 +427,10 @@ class CustomizeScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                '長押しで同じ種類の枠へドラッグして装着・交換。所持パーツに戻すと取り外せます。タップでも操作できます。',
-                style: TextStyle(fontSize: Fs.caption, color: p.muted),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                '所持パーツ（未装着）',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              DragTarget<OwnedPart>(
-                key: const Key('spare-drop'),
-                onWillAcceptWithDetails: (d) => rig.isFitted(d.data),
-                onAcceptWithDetails: (d) =>
-                    _toast(context, game.removePart(d.data)),
-                builder: (context, candidates, _) => Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: candidates.isEmpty
-                      ? EdgeInsets.zero
-                      : const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    borderRadius: p.br,
-                    border: candidates.isEmpty
-                        ? null
-                        : Border.all(color: p.accent, width: p.border + 1),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (candidates.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            'ここで離すと取り外し',
-                            style: TextStyle(
-                              fontSize: Fs.caption,
-                              color: p.accent,
-                            ),
-                          ),
-                        ),
-                      if (spares.isEmpty)
-                        Text(
-                          'なし',
-                          style: TextStyle(fontSize: Fs.body, color: p.muted),
-                        ),
-                      for (final sp in spares)
-                        _dragPart(context, sp, _spareTile(context, game, sp)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'RAMで実行するファイル',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                'RAMは合計 ${gb(hw.totalRamGb)}GB を共有'
-                '（使用中 ${gb(game.ramUsedGb())}GB）',
-                style: TextStyle(fontSize: Fs.body, color: p.muted),
-              ),
-              const SizedBox(height: 8),
-              for (var i = 0; i < hw.ramCount; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 96,
-                        child: Text(
-                          'RAM${i + 1} ${gb(hw.ramGb[i])}GB',
-                          style: const TextStyle(fontSize: Fs.body),
-                        ),
-                      ),
-                      Expanded(
-                        child: DropdownButton<SavedFile?>(
-                          isExpanded: true,
-                          value: game.ramAssignment[i],
-                          items: [
-                            const DropdownMenuItem(
-                              value: null,
-                              child: Text('（空き）'),
-                            ),
-                            // A file over the RAM can't be picked.
-                            for (final f in game.files)
-                              DropdownMenuItem(
-                                value: f,
-                                enabled: !game.isOverRam(f),
-                                child: Text(
-                                  game.isOverRam(f)
-                                      ? '${f.name}（RAM超過）'
-                                      : f.name,
-                                  style: game.isOverRam(f)
-                                      ? TextStyle(color: context.pal.danger)
-                                      : null,
-                                ),
-                              ),
-                          ],
-                          onChanged: (f) =>
-                              _toast(context, game.assignRam(i, f)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 16),
-              OutlinedButton(
-                style: secondaryButton(),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PartsShopScreen()),
-                ),
-                child: const Text('パーツショップへ'),
-              ),
             ],
           ),
         ),
+        if (_slot != null) _tray(game),
       ],
     );
   }
@@ -372,27 +450,25 @@ class CustomizeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        for (final p in rig.fitted(kind))
-          _Slot(
-            key: Key('slot-${kind.name}-${p.id}'),
-            game: game,
-            kind: kind,
-            part: p,
-            onTap: () => _fittedActions(context, game, p),
-            onDrop: (d) => _toast(
-              context,
-              rig.isFitted(d)
-                  ? game.swapFitted(d, p)
-                  : game.fitPart(d, replacing: p),
-            ),
-          ),
-        for (var i = rig.fitted(kind).length; i < rig.board.slotsFor(kind); i++)
-          _Slot(
-            key: Key('slot-${kind.name}-empty-$i'),
-            game: game,
-            kind: kind,
-            onTap: () => _pickSpare(context, game, kind),
-            onDrop: (d) => _toast(context, game.fitPart(d)),
+        for (var i = 0; i < rig.board.slotsFor(kind); i++)
+          Builder(
+            builder: (ctx) {
+              final part = rig.fitted(kind).elementAtOrNull(i);
+              final id = "slot-${kind.name}-${part?.id ?? 'empty-$i'}";
+              return _Slot(
+                key: Key(id),
+                game: game,
+                kind: kind,
+                part: part,
+                selected: _slot == id,
+                onTap: () => _select(ctx, id, kind: kind, part: part),
+                onDrop: (d) => _finish(
+                  rig.isFitted(d) && part != null
+                      ? game.swapFitted(d, part)
+                      : game.fitPart(d, replacing: part),
+                ),
+              );
+            },
           ),
       ],
     );
@@ -420,71 +496,42 @@ class CustomizeScreen extends StatelessWidget {
   );
 }
 
-/// A spare part in the list. When its slots are full it can still be
-/// dragged onto a fitted part to swap; a tap swaps it with the only fitted
-/// one (CPU, 電源) or lists the fitted ones to pick from.
-Widget _spareTile(BuildContext context, GameState game, OwnedPart sp) {
-  final rig = game.rig;
-  final kind = sp.spec.kind;
-  final fitted = rig.fitted(kind);
-  final full = fitted.length >= rig.board.slotsFor(kind);
-  if (!full) {
-    return _SpareTile(
-      key: Key('spare-${sp.id}'),
-      part: sp,
-      error: rig.fitError(sp),
-      onTap: () => CustomizeScreen._toast(context, game.fitPart(sp)),
-    );
-  }
-  final swapError = [for (final f in fitted) rig.fitError(sp, replacing: f)]
-      .every((e) => e != null);
-  return _SpareTile(
-    key: Key('spare-${sp.id}'),
-    part: sp,
-    error: swapError ? rig.fitError(sp, replacing: fitted.first) : null,
-    hint: '${sp.spec.powerText} ・ 装着中の${kind.label}へドラッグで入れ替え',
-    onTap: () => fitted.length == 1
-        ? CustomizeScreen._toast(
-            context,
-            game.fitPart(sp, replacing: fitted.single),
-          )
-        : CustomizeScreen._toast(
-            context,
-            '${kind.label}スロットが空いていません。装着中の${kind.label}へドラッグで入れ替えできます',
-          ),
-  );
-}
-
 /// Wraps [child] so a long press picks up [part] to drag onto a slot (or,
 /// for a fitted part, onto the spare list to take it off).
-Widget _dragPart(BuildContext context, OwnedPart part, Widget child) => Builder(
-  builder: (inner) {
-    final scroll = EdgeDraggingAutoScroller(
-      Scrollable.of(inner),
-      velocityScalar: 10,
+Widget _dragPart(ScrollableState? board, OwnedPart part, Widget child) =>
+    Builder(
+      builder: (inner) {
+        // A spare is dragged out of its own tray onto the scrollable board.
+        final scroll = EdgeDraggingAutoScroller(
+          board ?? Scrollable.of(inner),
+          velocityScalar: 10,
+        );
+        return LongPressDraggable<OwnedPart>(
+          onDragUpdate: (details) => scroll.startAutoScrollIfNecessary(
+            Rect.fromCenter(
+              center: details.globalPosition,
+              width: 2,
+              height: 80,
+            ),
+          ),
+          onDragEnd: (_) => scroll.stopAutoScroll(),
+          onDraggableCanceled: (_, _) => scroll.stopAutoScroll(),
+          onDragCompleted: scroll.stopAutoScroll,
+          data: part,
+          delay: const Duration(milliseconds: 150),
+          hapticFeedbackOnStart: true,
+          feedback: Material(
+            type: MaterialType.transparency,
+            child: Theme(
+              data: Theme.of(inner),
+              child: Opacity(opacity: 0.9, child: _DragFeedback(part: part)),
+            ),
+          ),
+          childWhenDragging: Opacity(opacity: 0.35, child: child),
+          child: child,
+        );
+      },
     );
-    return LongPressDraggable<OwnedPart>(
-      onDragUpdate: (details) => scroll.startAutoScrollIfNecessary(
-        Rect.fromCenter(center: details.globalPosition, width: 2, height: 80),
-      ),
-      onDragEnd: (_) => scroll.stopAutoScroll(),
-      onDraggableCanceled: (_, _) => scroll.stopAutoScroll(),
-      onDragCompleted: scroll.stopAutoScroll,
-      data: part,
-      delay: const Duration(milliseconds: 150),
-      hapticFeedbackOnStart: true,
-      feedback: Material(
-        type: MaterialType.transparency,
-        child: Theme(
-          data: Theme.of(context),
-          child: Opacity(opacity: 0.9, child: _DragFeedback(part: part)),
-        ),
-      ),
-      childWhenDragging: Opacity(opacity: 0.35, child: child),
-      child: child,
-    );
-  },
-);
 
 /// What follows the finger while a part is dragged.
 class _DragFeedback extends StatelessWidget {
@@ -533,6 +580,7 @@ class _Slot extends StatelessWidget {
     this.part,
     required this.onTap,
     required this.onDrop,
+    required this.selected,
   });
 
   final GameState game;
@@ -540,6 +588,7 @@ class _Slot extends StatelessWidget {
   final OwnedPart? part;
   final VoidCallback onTap;
   final void Function(OwnedPart dropped) onDrop;
+  final bool selected;
 
   String? _dropError(OwnedPart d) {
     final rig = game.rig;
@@ -563,10 +612,12 @@ class _Slot extends StatelessWidget {
           label: fitted?.spec.label ?? '装着する',
           sub: fitted?.spec.powerText ?? '空き',
           filled: fitted != null,
-          hover: hover == null ? null : _dropError(hover) == null,
+          hover: hover == null
+              ? (selected ? true : null)
+              : _dropError(hover) == null,
           onTap: onTap,
         );
-        return fitted == null ? tile : _dragPart(context, fitted, tile);
+        return fitted == null ? tile : _dragPart(null, fitted, tile);
       },
     );
   }
@@ -752,7 +803,7 @@ class _SpareTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      error ?? hint ?? '${part.spec.powerText} ・ タップかドラッグで装着',
+                      error ?? hint ?? part.spec.powerText,
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   ],

@@ -13,9 +13,9 @@ import 'widgets.dart';
 /// The five main tabs (bottom tab bar in the wireframe).
 enum MainTab {
   home('ホーム', Icons.home_outlined),
+  customize('カスタマイズ', Icons.memory),
   program('プログラム', Icons.description_outlined),
   code('チップ一覧', Icons.sd_card_outlined),
-  customize('カスタマイズ', Icons.memory),
   shop('ショップ', Icons.storefront_outlined);
 
   const MainTab(this.label, this.icon);
@@ -43,12 +43,12 @@ class _HomeShellState extends State<HomeShell> {
           index: _tab.index,
           children: [
             const HomeScreen(),
+            const CustomizeScreen(),
             const ProgramListScreen(),
             TickerMode(
               enabled: _tab == MainTab.code,
               child: const CodeListScreen(),
             ),
-            const CustomizeScreen(),
             const ShopScreen(),
           ],
         ),
