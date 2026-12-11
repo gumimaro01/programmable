@@ -45,6 +45,8 @@ void main() {
     await tester.pumpAndSettle();
     final file = state.files.last;
     expect(find.text(file.name), findsOneWidget);
+    await tester.ensureVisible(find.text('ループ').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ループ').last);
     await tester.pumpAndSettle();
     expect(state.toProgram(file).blocks, [BlockType.loop]);

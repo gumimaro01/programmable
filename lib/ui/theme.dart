@@ -101,6 +101,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   BorderRadius get br => BorderRadius.circular(radius);
 
+  /// Bottom bars: the tab bar, the ad space under it and the battle
+  /// controls.
+  Color get navBar => dark ? const Color(0xFF0E141B) : surface;
+
   /// Console boxes (gacha log, code view): near-black with accent text on
   /// the dark design, ink with background-coloured text on the light ones.
   Color get consoleBg => dark ? const Color(0xFF05080C) : ink;
@@ -336,7 +340,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: dark ? const Color(0xFF0E141B) : surface,
+        backgroundColor: navBar,
         surfaceTintColor: Colors.transparent,
         indicatorColor: track,
         labelTextStyle: WidgetStateProperty.resolveWith(

@@ -513,15 +513,21 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
-  /// Appends a free copy of [t] to [f]: one at [level] if given, else the
-  /// strongest free copy. Returns an error message on failure.
-  String? addBlock(SavedFile f, BlockType t, {int? level}) {
+  /// Adds a free copy of [t] to [f]: one at [level] if given, else the
+  /// strongest free copy. It goes at position [at] (the blocks from there
+  /// move down one), or at the end if [at] is null or past the end.
+  /// Returns an error message on failure.
+  String? addBlock(SavedFile f, BlockType t, {int? level, int? at}) {
     final error = addBlockError(f, t, level: level);
     if (error != null) return error;
     final free = copiesOf(t).firstWhere(
       (b) => fileUsing(b.id) == null && (level == null || b.level == level),
     );
-    f.blockIds.add(free.id);
+    if (at == null || at >= f.blockIds.length) {
+      f.blockIds.add(free.id);
+    } else {
+      f.blockIds.insert(at.clamp(0, f.blockIds.length), free.id);
+    }
     notifyListeners();
     return null;
   }
