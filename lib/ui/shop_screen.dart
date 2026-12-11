@@ -67,7 +67,7 @@ class ShopScreen extends StatelessWidget {
                 title: game.isGachaUnlocked(GachaKind.rare)
                     ? 'レアガチャ'
                     : 'レアガチャ（${GachaKind.rare.unlockFloor}F到達で解放）',
-                subtitle: 'ゴールドかチップで回す（チップ1個で1回）',
+                subtitle: 'ゴールドかメタルで回す（メタル1個で1回）',
                 onTap: () => open(GachaKind.rare),
               ),
               const SizedBox(height: 8),

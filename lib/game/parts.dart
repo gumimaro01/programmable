@@ -45,7 +45,7 @@ class PartSpec {
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
-    PartKind.ssd => 'SSD ${_n(value)}ブロック',
+    PartKind.ssd => 'SSD ${_n(value)}チップ',
     PartKind.psu => '電源 ${_n(value)}W',
   };
 
@@ -54,8 +54,8 @@ class PartSpec {
 
   String get detail => switch (kind) {
     PartKind.cpu => '処理速度 ${value.toStringAsFixed(1)}x',
-    PartKind.ram => '1ファイルを実行。ブロックのコスト合計${_n(value)}GBまで',
-    PartKind.ssd => 'ブロック容量 +${_n(value)}ブロック',
+    PartKind.ram => '1ファイルを実行。チップのコスト合計${_n(value)}GBまで',
+    PartKind.ssd => 'チップ容量 +${_n(value)}チップ',
     PartKind.psu => '利用可能電力 ${_n(value)}W',
   };
 
@@ -469,6 +469,18 @@ class Rig {
     } else {
       _fitted.add(p.id);
     }
+    return null;
+  }
+
+  /// Swaps the places of two fitted parts of the same kind (dragging one
+  /// onto the other). Returns an error or null.
+  String? swapFitted(OwnedPart a, OwnedPart b) {
+    if (!isFitted(a) || !isFitted(b)) return '装着されていません';
+    if (a.spec.kind != b.spec.kind) return '同じ種類のパーツとしか入れ替えられません';
+    final i = _fitted.indexOf(a.id);
+    final j = _fitted.indexOf(b.id);
+    _fitted[i] = b.id;
+    _fitted[j] = a.id;
     return null;
   }
 

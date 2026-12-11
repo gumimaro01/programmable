@@ -14,7 +14,7 @@ import 'widgets.dart';
 enum MainTab {
   home('ホーム', Icons.home_outlined),
   program('プログラム', Icons.description_outlined),
-  code('コード一覧', Icons.code),
+  code('チップ一覧', Icons.sd_card_outlined),
   customize('カスタマイズ', Icons.memory),
   shop('ショップ', Icons.storefront_outlined);
 

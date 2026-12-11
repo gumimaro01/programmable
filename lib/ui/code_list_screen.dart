@@ -4,9 +4,10 @@ import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'block_query.dart';
+import 'chip_card.dart';
 import 'widgets.dart';
 
-/// 04 コード一覧: every owned card with count, rarity and detail. Each
+/// 04 チップ一覧: every owned chip, drawn as a cartridge, with count, rarity and detail. Each
 /// block and fusion level is its own card (重撃 and 重撃 +3 are listed
 /// apart). Fusion (強化合成) happens here: a spare duplicate gives a card +1.
 class CodeListScreen extends StatefulWidget {
@@ -29,7 +30,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'コード一覧', trailing: '所持 ${game.inventory.length}個'),
+        ScreenHeader(title: 'チップ一覧', trailing: '所持 ${game.inventory.length}個'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Align(
@@ -44,9 +45,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
           child: cards.isEmpty
               ? Center(
                   child: Text(
-                    game.cardKinds.isEmpty
-                        ? 'コードブロックがありません'
-                        : '条件に合うブロックがありません',
+                    game.cardKinds.isEmpty ? 'チップがありません' : '条件に合うチップがありません',
                     style: TextStyle(color: p.muted),
                   ),
                 )
@@ -55,10 +54,11 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   crossAxisCount: 3,
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
-                  childAspectRatio: 0.85,
+                  childAspectRatio: 0.62,
                   children: [
                     for (final c in cards)
-                      BlockCard(
+                      ChipCard(
+                        key: Key('chip-${c.type.name}-${c.level}'),
                         type: c.type,
                         count: game.ownedCountAt(c.type, c.level),
                         level: c.level,
@@ -144,7 +144,8 @@ class _Detail extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${blockDescription(type)}。コスト ${gb(type.costGb)}GB',
+            '${blockDescription(type)}。コスト ${gb(type.costGb)}GB'
+            '・範囲 ${blockRange(type)}',
             style: const TextStyle(fontSize: Fs.body),
           ),
           Text(

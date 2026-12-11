@@ -21,9 +21,9 @@ class ProgramFile {
   /// with the given SSD slot count and RAM capacity.
   List<String> validate({required int ssdBlocks, required double ramGb}) {
     final errors = <String>[];
-    if (blocks.isEmpty) errors.add('ブロックがありません');
+    if (blocks.isEmpty) errors.add('チップがありません');
     if (blocks.length > ssdBlocks) {
-      errors.add('SSD容量超過: ${blocks.length}/$ssdBlocksブロック');
+      errors.add('SSD容量超過: ${blocks.length}/$ssdBlocksチップ');
     }
     if (totalCostGb > ramGb + 1e-9) {
       errors.add('RAM超過: ${_gb(totalCostGb)}/${_gb(ramGb)}GB');

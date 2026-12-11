@@ -24,7 +24,7 @@ void main() {
     await tester.pumpWidget(ProgrammableApp());
     await openTab(tester, 'プログラム');
     expect(find.text('＋ 新規プログラムファイル'), findsOneWidget);
-    await openTab(tester, 'コード一覧');
+    await openTab(tester, 'チップ一覧');
     expect(find.textContaining('所持'), findsWidgets);
     await openTab(tester, 'カスタマイズ');
     expect(find.text('HARD Lv1'), findsOneWidget);
@@ -165,7 +165,7 @@ void main() {
     await tester.tap(find.text('レアガチャ（100F到達で解放）'));
     await tester.pumpAndSettle();
     expect(find.textContaining('100F到達で解放'), findsOneWidget);
-    await tester.tap(find.text('10連 チップ10'));
+    await tester.tap(find.text('10連 メタル10'));
     await tester.pumpAndSettle();
     expect(state.chips, 12);
 
@@ -174,7 +174,7 @@ void main() {
     expect(find.text('レアガチャ'), findsOneWidget);
     expect(find.text('レアガチャの排出率'), findsOneWidget);
     expect(find.textContaining('広告で'), findsNothing);
-    await tester.tap(find.text('10連 チップ10'));
+    await tester.tap(find.text('10連 メタル10'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('hacking-close')));
     await tester.pumpAndSettle();
@@ -224,6 +224,14 @@ void main() {
     await tester.tap(find.text('CPU 1.2x').last);
     await tester.pumpAndSettle();
     expect(state.hardware.cpuSpeed, 1.2);
+    await tester.scrollUntilVisible(
+      find.text('1.2x'),
+      -200,
+      scrollable: find.descendant(
+        of: find.byType(CustomizeScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('1.2x'), findsOneWidget);
   });
 
@@ -245,7 +253,7 @@ void main() {
     return f;
   }
 
-  testWidgets('bottom tab is labeled コード一覧 and opens the code list', (
+  testWidgets('bottom tab is labeled チップ一覧 and opens the code list', (
     tester,
   ) async {
     await tester.pumpWidget(ProgrammableApp());
@@ -256,8 +264,8 @@ void main() {
       ),
       findsNothing,
     );
-    await openTab(tester, 'コード一覧');
-    expect(find.text('コード一覧'), findsNWidgets(2)); // tab + header
+    await openTab(tester, 'チップ一覧');
+    expect(find.text('チップ一覧'), findsNWidgets(2)); // tab + header
   });
 
   testWidgets('fusion from the code list gives a card +1', (tester) async {
@@ -266,7 +274,7 @@ void main() {
     addTearDown(tester.view.reset);
     final state = GameState();
     await tester.pumpWidget(ProgrammableApp(state: state));
-    await openTab(tester, 'コード一覧');
+    await openTab(tester, 'チップ一覧');
     await tester.tap(find.text('通常攻撃'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('強化合成 +0 → +1（+0を1枚消費）'));
@@ -289,7 +297,7 @@ void main() {
     );
     state.fuseType(BlockType.normalAttack); // +1, +0, +0
     await tester.pumpWidget(ProgrammableApp(state: state));
-    await openTab(tester, 'コード一覧');
+    await openTab(tester, 'チップ一覧');
     // Two cards: 通常攻撃 +1 (x1) and 通常攻撃 +0 (x2).
     expect(find.text('通常攻撃'), findsNWidgets(2));
     expect(find.text('+1'), findsOneWidget);

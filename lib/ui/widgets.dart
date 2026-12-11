@@ -174,7 +174,7 @@ class ScreenHeader extends StatelessWidget {
   /// Gold shown with the coin icon, after [trailing].
   final int? gold;
 
-  /// Chips shown with the chip icon, after [gold].
+  /// Metal (saved as chips) shown with the metal icon, after [gold].
   final int? chips;
   final Widget? leading;
 
@@ -218,8 +218,8 @@ class ScreenHeader extends StatelessWidget {
           if (chips != null) ...[
             if (gold != null) const SizedBox(width: 10),
             CurrencyAmount(
-              key: const Key('header-chips'),
-              icon: const ChipIcon(),
+              key: const Key('header-metal'),
+              icon: const MetalIcon(),
               amount: chips!,
             ),
           ],
@@ -299,61 +299,91 @@ class GoldIcon extends StatelessWidget {
   );
 }
 
-/// Chip: a small computer chip with pins on every side.
-class ChipIcon extends StatelessWidget {
-  const ChipIcon({super.key, this.size = 18});
+/// Metal (メタル, the rare gacha currency): a silver ingot seen from above
+/// the front edge. The save data still calls it chips.
+class MetalIcon extends StatelessWidget {
+  const MetalIcon({super.key, this.size = 18});
   final double size;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    key: const Key('chip-icon'),
+    key: const Key('metal-icon'),
     width: size,
     height: size,
-    child: CustomPaint(painter: _ChipPainter()),
+    child: const CustomPaint(painter: _MetalPainter()),
   );
 }
 
-class _ChipPainter extends CustomPainter {
-  static const Color _body = Color(0xFF39D0E6);
-  static const Color _core = Color(0xFF0B3A44);
-  static const Color _pin = Color(0xFFB8F3FB);
+class _MetalPainter extends CustomPainter {
+  const _MetalPainter();
+
+  static const Color _light = Color(0xFFF4F7FA);
+  static const Color _mid = Color(0xFFB9C3CE);
+  static const Color _dark = Color(0xFF6B7785);
+  static const Color _edge = Color(0xFF3E4752);
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
-    final pin = Paint()
-      ..color = _pin
-      ..strokeWidth = s * 0.08
-      ..strokeCap = StrokeCap.round;
-    // Three pins on each side.
-    for (final t in [0.32, 0.5, 0.68]) {
-      final d = s * t;
-      canvas
-        ..drawLine(Offset(d, s * 0.04), Offset(d, s * 0.2), pin)
-        ..drawLine(Offset(d, s * 0.8), Offset(d, s * 0.96), pin)
-        ..drawLine(Offset(s * 0.04, d), Offset(s * 0.2, d), pin)
-        ..drawLine(Offset(s * 0.8, d), Offset(s * 0.96, d), pin);
-    }
-    final body = RRect.fromRectAndRadius(
-      Rect.fromLTRB(s * 0.18, s * 0.18, s * 0.82, s * 0.82),
-      Radius.circular(s * 0.1),
+    // Top face (trapezoid) and front face of the ingot.
+    final top = Path()
+      ..moveTo(s * 0.28, s * 0.24)
+      ..lineTo(s * 0.72, s * 0.24)
+      ..lineTo(s * 0.92, s * 0.52)
+      ..lineTo(s * 0.08, s * 0.52)
+      ..close();
+    final front = Path()
+      ..moveTo(s * 0.08, s * 0.52)
+      ..lineTo(s * 0.92, s * 0.52)
+      ..lineTo(s * 0.92, s * 0.78)
+      ..lineTo(s * 0.08, s * 0.78)
+      ..close();
+    canvas
+      ..drawPath(
+        top,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [_light, _mid],
+          ).createShader(Offset.zero & size),
+      )
+      ..drawPath(
+        front,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_mid, _dark],
+          ).createShader(Offset.zero & size),
+      );
+    final edge = Paint()
+      ..color = _edge
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.06
+      ..strokeJoin = StrokeJoin.round;
+    canvas
+      ..drawPath(top, edge)
+      ..drawPath(front, edge);
+    // A glint on the top face.
+    canvas.drawLine(
+      Offset(s * 0.34, s * 0.31),
+      Offset(s * 0.5, s * 0.31),
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = s * 0.06
+        ..strokeCap = StrokeCap.round,
     );
-    canvas.drawRRect(body, Paint()..color = _body);
-    final core = RRect.fromRectAndRadius(
-      Rect.fromLTRB(s * 0.34, s * 0.34, s * 0.66, s * 0.66),
-      Radius.circular(s * 0.05),
-    );
-    canvas.drawRRect(core, Paint()..color = _core);
   }
 
   @override
-  bool shouldRepaint(_ChipPainter oldDelegate) => false;
+  bool shouldRepaint(_MetalPainter oldDelegate) => false;
 }
 
 String goldText(int gold) => 'G ${withCommas(gold)}';
 
-/// Chip count, e.g. "チップ 5".
-String chipText(int chips) => 'チップ ${withCommas(chips)}';
+/// Metal count (saved as chips), e.g. "メタル 5".
+String chipText(int chips) => 'メタル ${withCommas(chips)}';
 
 /// [n] with thousands separators, e.g. "18,000".
 String withCommas(int n) {

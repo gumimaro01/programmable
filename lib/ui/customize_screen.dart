@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import '../game/parts.dart';
+import 'part_icons.dart';
 import 'parts_shop_screen.dart';
 import 'widgets.dart';
 
@@ -139,7 +140,7 @@ class CustomizeScreen extends StatelessWidget {
                       children: [
                         _spec('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
                         _spec('RAM', '${gb(hw.totalRamGb)}GB'),
-                        _spec('SSD容量', '${hw.ssdBlocks}ブロック'),
+                        _spec('SSD容量', '${hw.ssdBlocks}チップ'),
                         _spec('GPU', '—'),
                       ],
                     ),
@@ -156,7 +157,8 @@ class CustomizeScreen extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      'パーツをタップで交換・取り外し、空きスロットをタップで装着',
+                      'パーツを長押しでつかんでスロットへドラッグすると装着・入れ替え。'
+                      '装着中のパーツを下の所持パーツへドラッグすると取り外し。タップでも操作できます',
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                     for (final kind in PartKind.values) ...[
@@ -172,22 +174,30 @@ class CustomizeScreen extends StatelessWidget {
                         runSpacing: 8,
                         children: [
                           for (final p in rig.fitted(kind))
-                            _SlotTile(
-                              label: p.spec.label,
-                              sub: p.spec.powerText,
-                              filled: true,
+                            _Slot(
+                              key: Key('slot-${kind.name}-${p.id}'),
+                              game: game,
+                              kind: kind,
+                              part: p,
                               onTap: () => _fittedActions(context, game, p),
+                              onDrop: (d) => _toast(
+                                context,
+                                rig.isFitted(d)
+                                    ? game.swapFitted(d, p)
+                                    : game.fitPart(d, replacing: p),
+                              ),
                             ),
                           for (
                             var i = rig.fitted(kind).length;
                             i < rig.board.slotsFor(kind);
                             i++
                           )
-                            _SlotTile(
-                              label: '＋ 装着',
-                              sub: '空き',
-                              filled: false,
+                            _Slot(
+                              key: Key('slot-${kind.name}-empty-$i'),
+                              game: game,
+                              kind: kind,
                               onTap: () => _pickSpare(context, game, kind),
+                              onDrop: (d) => _toast(context, game.fitPart(d)),
                             ),
                         ],
                       ),
@@ -201,17 +211,47 @@ class CustomizeScreen extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
-              if (spares.isEmpty)
-                Text(
-                  'なし',
-                  style: TextStyle(fontSize: Fs.body, color: p.muted),
+              DragTarget<OwnedPart>(
+                key: const Key('spare-drop'),
+                onWillAcceptWithDetails: (d) => rig.isFitted(d.data),
+                onAcceptWithDetails: (d) =>
+                    _toast(context, game.removePart(d.data)),
+                builder: (context, candidates, _) => Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: candidates.isEmpty
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    borderRadius: p.br,
+                    border: candidates.isEmpty
+                        ? null
+                        : Border.all(color: p.accent, width: p.border + 1),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (candidates.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            'ここで離すと取り外し',
+                            style: TextStyle(
+                              fontSize: Fs.caption,
+                              color: p.accent,
+                            ),
+                          ),
+                        ),
+                      if (spares.isEmpty)
+                        Text(
+                          'なし',
+                          style: TextStyle(fontSize: Fs.body, color: p.muted),
+                        ),
+                      for (final sp in spares)
+                        _dragPart(context, sp, _spareTile(context, game, sp)),
+                    ],
+                  ),
                 ),
-              for (final p in spares)
-                _SpareTile(
-                  part: p,
-                  error: rig.fitError(p),
-                  onTap: () => _toast(context, game.fitPart(p)),
-                ),
+              ),
               const SizedBox(height: 16),
               const Text(
                 'RAMで実行するファイル',
@@ -303,41 +343,213 @@ class CustomizeScreen extends StatelessWidget {
   );
 }
 
+/// A spare part in the list. When its slots are full it can still be
+/// dragged onto a fitted part to swap; a tap swaps it with the only fitted
+/// one (CPU, 電源) or lists the fitted ones to pick from.
+Widget _spareTile(BuildContext context, GameState game, OwnedPart sp) {
+  final rig = game.rig;
+  final kind = sp.spec.kind;
+  final fitted = rig.fitted(kind);
+  final full = fitted.length >= rig.board.slotsFor(kind);
+  if (!full) {
+    return _SpareTile(
+      key: Key('spare-${sp.id}'),
+      part: sp,
+      error: rig.fitError(sp),
+      onTap: () => CustomizeScreen._toast(context, game.fitPart(sp)),
+    );
+  }
+  final swapError = [for (final f in fitted) rig.fitError(sp, replacing: f)]
+      .every((e) => e != null);
+  return _SpareTile(
+    key: Key('spare-${sp.id}'),
+    part: sp,
+    error: swapError ? rig.fitError(sp, replacing: fitted.first) : null,
+    hint: '${sp.spec.powerText} ・ 装着中の${kind.label}へドラッグで入れ替え',
+    onTap: () => fitted.length == 1
+        ? CustomizeScreen._toast(
+            context,
+            game.fitPart(sp, replacing: fitted.single),
+          )
+        : CustomizeScreen._toast(
+            context,
+            '${kind.label}スロットが空いていません。装着中の${kind.label}へドラッグで入れ替えできます',
+          ),
+  );
+}
+
+/// Wraps [child] so a long press picks up [part] to drag onto a slot (or,
+/// for a fitted part, onto the spare list to take it off).
+Widget _dragPart(BuildContext context, OwnedPart part, Widget child) =>
+    LongPressDraggable<OwnedPart>(
+      data: part,
+      delay: const Duration(milliseconds: 150),
+      hapticFeedbackOnStart: true,
+      feedback: Material(
+        type: MaterialType.transparency,
+        child: Theme(
+          data: Theme.of(context),
+          child: Opacity(opacity: 0.9, child: _DragFeedback(part: part)),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.35, child: child),
+      child: child,
+    );
+
+/// What follows the finger while a part is dragged.
+class _DragFeedback extends StatelessWidget {
+  const _DragFeedback({required this.part});
+  final OwnedPart part;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border.all(color: p.accent, width: p.border + 1),
+        borderRadius: p.br,
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 12),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PartIcon(part.spec.kind, size: 40),
+          const SizedBox(width: 8),
+          Text(
+            part.spec.label,
+            style: const TextStyle(
+              fontSize: Fs.body,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A slot on the HARD: shows the fitted part (draggable) or "＋ 装着", and
+/// takes a part of its kind dropped on it. The frame turns the accent
+/// colour when the drop would work, red when it would not.
+class _Slot extends StatelessWidget {
+  const _Slot({
+    super.key,
+    required this.game,
+    required this.kind,
+    this.part,
+    required this.onTap,
+    required this.onDrop,
+  });
+
+  final GameState game;
+  final PartKind kind;
+  final OwnedPart? part;
+  final VoidCallback onTap;
+  final void Function(OwnedPart dropped) onDrop;
+
+  String? _dropError(OwnedPart d) {
+    final rig = game.rig;
+    if (rig.isFitted(d)) {
+      return part == null ? '装着済み' : null; // fitted onto fitted: swap
+    }
+    return rig.fitError(d, replacing: part);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fitted = part;
+    return DragTarget<OwnedPart>(
+      onWillAcceptWithDetails: (d) =>
+          d.data.spec.kind == kind && d.data.id != fitted?.id,
+      onAcceptWithDetails: (d) => onDrop(d.data),
+      builder: (context, candidates, _) {
+        final hover = candidates.whereType<OwnedPart>().firstOrNull;
+        final tile = _SlotTile(
+          kind: kind,
+          label: fitted?.spec.label ?? '＋ 装着',
+          sub: fitted?.spec.powerText ?? '空き',
+          filled: fitted != null,
+          hover: hover == null ? null : _dropError(hover) == null,
+          onTap: onTap,
+        );
+        return fitted == null ? tile : _dragPart(context, fitted, tile);
+      },
+    );
+  }
+}
+
 class _SlotTile extends StatelessWidget {
   const _SlotTile({
+    required this.kind,
     required this.label,
     required this.sub,
     required this.filled,
     required this.onTap,
+    this.hover,
   });
 
+  final PartKind kind;
   final String label;
   final String sub;
   final bool filled;
   final VoidCallback onTap;
 
+  /// A part is dragged over: true when dropping it would work, false when
+  /// not, null when nothing is over.
+  final bool? hover;
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final fg = filled ? p.onAccent : p.muted;
+    final frame = switch (hover) {
+      true => p.ink,
+      false => p.danger,
+      null => filled ? p.accent : p.line,
+    };
     return InkWell(
       onTap: onTap,
       borderRadius: p.br,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
         width: 120,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         decoration: BoxDecoration(
-          color: filled ? p.accent : p.surface,
+          color: filled
+              ? p.accent
+              : hover == true
+              ? p.accent.withValues(alpha: 0.2)
+              : p.surface,
           border: Border.all(
-            color: filled ? p.accent : p.line,
-            width: p.border,
+            color: frame,
+            width: hover == null ? p.border : p.border + 2,
           ),
           borderRadius: p.br,
         ),
         child: Column(
           children: [
+            Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1016),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Opacity(
+                opacity: filled ? 1 : 0.3,
+                child: PartIcon(kind, size: 50),
+              ),
+            ),
+            const SizedBox(height: 4),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: fg,
                 fontSize: Fs.body,
@@ -357,13 +569,18 @@ class _SlotTile extends StatelessWidget {
 
 class _SpareTile extends StatelessWidget {
   const _SpareTile({
+    super.key,
     required this.part,
     required this.error,
     required this.onTap,
+    this.hint,
   });
 
   final OwnedPart part;
   final String? error;
+
+  /// Line shown under the name when there is no error.
+  final String? hint;
   final VoidCallback onTap;
 
   @override
@@ -386,8 +603,17 @@ class _SpareTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Tag(part.spec.kind.label),
-              const SizedBox(width: 8),
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0B1016),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: PartIcon(part.spec.kind, size: 44),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -400,7 +626,7 @@ class _SpareTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      error ?? '${part.spec.powerText} ・ タップで装着',
+                      error ?? hint ?? '${part.spec.powerText} ・ タップかドラッグで装着',
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   ],
