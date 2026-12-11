@@ -28,6 +28,7 @@ class CustomizeScreen extends StatelessWidget {
     final picked = await showModalBottomSheet<OwnedPart>(
       context: context,
       builder: (ctx) {
+        final pal = ctx.pal;
         final spares = game.rig.spare(kind);
         return SafeArea(
           child: ListView(
@@ -42,9 +43,9 @@ class CustomizeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               if (spares.isEmpty)
-                const Text(
+                Text(
                   '未装着のパーツがありません。パーツショップで購入できます',
-                  style: TextStyle(fontSize: 12, color: muted),
+                  style: TextStyle(fontSize: Fs.body, color: pal.muted),
                 ),
               for (final p in spares)
                 _SpareTile(
@@ -110,6 +111,7 @@ class CustomizeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     final hw = game.hardware;
     final rig = game.rig;
@@ -153,16 +155,16 @@ class CustomizeScreen extends StatelessWidget {
                       'HARD Lv${rig.board.level}',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    const Text(
+                    Text(
                       'パーツをタップで交換・取り外し、空きスロットをタップで装着',
-                      style: TextStyle(fontSize: 11, color: muted),
+                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                     for (final kind in PartKind.values) ...[
                       const SizedBox(height: 10),
                       Text(
                         '${kind.label} スロット '
                         '${rig.fitted(kind).length}/${rig.board.slotsFor(kind)}',
-                        style: const TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: Fs.body),
                       ),
                       const SizedBox(height: 4),
                       Wrap(
@@ -200,7 +202,10 @@ class CustomizeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               if (spares.isEmpty)
-                const Text('なし', style: TextStyle(fontSize: 12, color: muted)),
+                Text(
+                  'なし',
+                  style: TextStyle(fontSize: Fs.body, color: p.muted),
+                ),
               for (final p in spares)
                 _SpareTile(
                   part: p,
@@ -215,7 +220,7 @@ class CustomizeScreen extends StatelessWidget {
               Text(
                 'RAMは合計 ${gb(hw.totalRamGb)}GB を共有'
                 '（使用中 ${gb(game.ramUsedGb())}GB）',
-                style: const TextStyle(fontSize: 12, color: muted),
+                style: TextStyle(fontSize: Fs.body, color: p.muted),
               ),
               const SizedBox(height: 8),
               for (var i = 0; i < hw.ramCount; i++)
@@ -227,7 +232,7 @@ class CustomizeScreen extends StatelessWidget {
                         width: 96,
                         child: Text(
                           'RAM${i + 1} ${gb(hw.ramGb[i])}GB',
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(fontSize: Fs.body),
                         ),
                       ),
                       Expanded(
@@ -264,14 +269,25 @@ class CustomizeScreen extends StatelessWidget {
     );
   }
 
-  static Widget _spec(String label, String value) => Column(
-    children: [
-      Text(label, style: const TextStyle(fontSize: 10, color: muted)),
-      Text(
-        value,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-      ),
-    ],
+  static Widget _spec(String label, String value) => Builder(
+    builder: (context) {
+      final p = context.pal;
+      return Column(
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: Fs.caption, color: p.muted),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: Fs.title,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 
@@ -290,17 +306,21 @@ class _SlotTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = filled ? Colors.white : muted;
+    final p = context.pal;
+    final fg = filled ? p.onAccent : p.muted;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: p.br,
       child: Container(
         width: 120,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: filled ? ink : Colors.white,
-          border: Border.all(color: filled ? ink : muted, width: 1.5),
-          borderRadius: BorderRadius.circular(8),
+          color: filled ? p.accent : p.surface,
+          border: Border.all(
+            color: filled ? p.accent : p.line,
+            width: p.border,
+          ),
+          borderRadius: p.br,
         ),
         child: Column(
           children: [
@@ -308,11 +328,14 @@ class _SlotTile extends StatelessWidget {
               label,
               style: TextStyle(
                 color: fg,
-                fontSize: 12,
+                fontSize: Fs.body,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            Text(sub, style: TextStyle(color: fg, fontSize: 10)),
+            Text(
+              sub,
+              style: TextStyle(color: fg, fontSize: Fs.caption),
+            ),
           ],
         ),
       ),
@@ -333,17 +356,21 @@ class _SpareTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: p.br,
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: error == null ? Colors.white : track,
-            border: Border.all(color: error == null ? ink : muted, width: 1.5),
-            borderRadius: BorderRadius.circular(8),
+            color: error == null ? p.surface : p.track,
+            border: Border.all(
+              color: error == null ? p.line : p.track,
+              width: p.border,
+            ),
+            borderRadius: p.br,
           ),
           child: Row(
             children: [
@@ -356,13 +383,13 @@ class _SpareTile extends StatelessWidget {
                     Text(
                       part.spec.label,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: Fs.body,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Text(
                       error ?? '${part.spec.powerText} ・ タップで装着',
-                      style: const TextStyle(fontSize: 10, color: muted),
+                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   ],
                 ),

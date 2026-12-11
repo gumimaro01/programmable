@@ -151,6 +151,7 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     final id = game.pendingTransferId ?? '';
     final local = !ServicesScope.of(context).transfer.isRemote;
@@ -179,7 +180,7 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                               id,
                               key: const Key('transferId'),
                               style: const TextStyle(
-                                fontSize: 22,
+                                fontSize: Fs.heading,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -203,13 +204,13 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                       'この ID は人に見せないでください。\n'
                       'ID をメモに控えてください。\n'
                       '引き継ぎが終わるまで、この端末ではゲームを操作できません。',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: Fs.body),
                     ),
                     if (local) ...[
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         '（仮）サーバーが未設定のため、データはこのアプリの中にだけ保存されています。',
-                        style: TextStyle(fontSize: 11, color: Colors.red),
+                        style: TextStyle(fontSize: Fs.caption, color: p.danger),
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -224,10 +225,10 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       '同じ ID を入力すると、この端末で続きから遊べます。'
                       'その ID は使えなくなり、別の端末では引き継げません。',
-                      style: TextStyle(fontSize: 11, color: muted),
+                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                     const SizedBox(height: 8),
                     TextField(
@@ -248,7 +249,7 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                       const SizedBox(height: 12),
                       Text(
                         _message!,
-                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                        style: TextStyle(fontSize: Fs.body, color: p.danger),
                       ),
                     ],
                   ],
@@ -399,6 +400,7 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -419,7 +421,7 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
                   const Text(
                     '前の端末の引き継ぎ画面に表示された ID を入力してください。'
                     'ハイフンは省略できます。',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: Fs.body),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -440,7 +442,7 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
                     const SizedBox(height: 12),
                     Text(
                       _message!,
-                      style: const TextStyle(fontSize: 12, color: Colors.red),
+                      style: TextStyle(fontSize: Fs.body, color: p.danger),
                     ),
                   ],
                 ],

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'game/game_state.dart';
 import 'game/save_store.dart';
 import 'services/admob_ad_service.dart';
 import 'services/services.dart';
 import 'ui/home_shell.dart';
+import 'ui/theme.dart';
 import 'ui/transfer_screens.dart';
 
 Future<void> main() async {
@@ -39,22 +41,28 @@ class ProgrammableApp extends StatelessWidget {
       services: services,
       child: GameScope(
         state: state,
-        child: MaterialApp(
-          title: 'PROGRAMMABLE',
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.black,
-              brightness: Brightness.light,
-            ).copyWith(primary: const Color(0xFF222222)),
-            scaffoldBackgroundColor: Colors.white,
-            fontFamily: 'monospace',
-            useMaterial3: true,
-          ),
-          // While a transfer upload waits, the whole app is locked on the ID
-          // screen (spec on Notion, 5.7).
-          builder: (context, child) => TransferGate(child: child!),
-          home: const HomeShell(),
+        // The design (設定 → デザイン) is part of the game state, so the
+        // app rebuilds with the new theme as soon as it changes.
+        child: Builder(
+          builder: (context) {
+            final game = GameScope.of(context);
+            final palette = AppPalette.of(game.design, game.accent);
+            return MaterialApp(
+              title: 'PROGRAMMABLE',
+              debugShowCheckedModeBanner: false,
+              theme: palette.toTheme(),
+              // While a transfer upload waits, the whole app is locked on
+              // the ID screen (spec on Notion, 5.7).
+              builder: (context, child) =>
+                  AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: palette.dark
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark,
+                    child: TransferGate(child: child!),
+                  ),
+              home: const HomeShell(),
+            );
+          },
         ),
       ),
     );

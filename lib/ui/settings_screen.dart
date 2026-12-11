@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import 'shop_screen.dart';
 import 'transfer_screens.dart';
@@ -11,6 +12,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     return Scaffold(
       body: SafeArea(
@@ -28,6 +30,51 @@ class SettingsScreen extends StatelessWidget {
             Expanded(
               child: ListView(
                 children: [
+                  _SectionTitle('デザイン'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        for (final d in DesignTheme.values)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _DesignOption(
+                              design: d,
+                              accent: game.accent,
+                              selected: game.design == d,
+                              onTap: () => game.setDesign(d),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _SectionTitle('アクセント色'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: Text(
+                      'ボタン、タイマー、実行中のブロックなどの色です',
+                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final a in AccentChoice.values)
+                          _AccentOption(
+                            accent: a,
+                            design: game.design,
+                            selected: game.accent == a,
+                            onTap: () => game.setAccent(a),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Divider(),
+                  _SectionTitle('データ'),
                   ListTile(
                     title: const Text('引き継ぎ'),
                     subtitle: const Text('この端末のデータを別の端末へ移す'),
@@ -63,13 +110,187 @@ class SettingsScreen extends StatelessWidget {
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         SizedBox(height: 8),
-                        Text(dataNotice, style: TextStyle(fontSize: 12)),
+                        Text(dataNotice, style: TextStyle(fontSize: Fs.body)),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: Fs.title, fontWeight: FontWeight.bold),
+    ),
+  );
+}
+
+/// One design with a small preview in its own colours.
+class _DesignOption extends StatelessWidget {
+  const _DesignOption({
+    required this.design,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final DesignTheme design;
+  final AccentChoice accent;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final preview = AppPalette.of(design, accent);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: Key('design-${design.name}'),
+        onTap: onTap,
+        borderRadius: p.br,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: p.br,
+            border: Border.all(
+              color: selected ? p.accent : p.line,
+              width: selected ? p.border + 1.5 : p.border,
+            ),
+          ),
+          child: Row(
+            children: [
+              // Mini preview: background, a panel, the accent and a card.
+              Container(
+                width: 64,
+                height: 44,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: preview.bg,
+                  borderRadius: BorderRadius.circular(preview.radius / 2),
+                  border: Border.all(color: preview.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(height: 6, color: preview.accent),
+                    const SizedBox(height: 4),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (final r in [Rarity.r, Rarity.sr, Rarity.ssr])
+                            Expanded(
+                              child: Container(
+                                margin: const EdgeInsets.only(right: 2),
+                                decoration: BoxDecoration(
+                                  color: preview.surface,
+                                  border: Border.all(color: preview.rarity(r)),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      design.label +
+                          (design == DesignTheme.terminal ? '（標準）' : ''),
+                      style: const TextStyle(
+                        fontSize: Fs.body,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      design.note,
+                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected) Icon(Icons.check, color: p.accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Colour swatch for one accent choice.
+class _AccentOption extends StatelessWidget {
+  const _AccentOption({
+    required this.accent,
+    required this.design,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AccentChoice accent;
+  final DesignTheme design;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final color = AppPalette.of(design, accent).accent;
+    return InkWell(
+      key: Key('accent-${accent.name}'),
+      onTap: onTap,
+      borderRadius: p.br,
+      child: Container(
+        width: 72,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: p.br,
+          border: Border.all(
+            color: selected ? color : p.line,
+            width: selected ? p.border + 1.5 : p.border,
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                boxShadow: p.glowOf(color, blur: 8),
+              ),
+              child: selected
+                  ? Icon(
+                      Icons.check,
+                      size: 16,
+                      color: AppPalette.onColor(color),
+                    )
+                  : null,
+            ),
+            const SizedBox(height: 4),
+            Text(accent.label, style: const TextStyle(fontSize: Fs.caption)),
           ],
         ),
       ),

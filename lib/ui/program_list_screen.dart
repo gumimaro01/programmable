@@ -16,6 +16,7 @@ class ProgramListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -25,9 +26,9 @@ class ProgramListScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              Text(
                 'ファイルを選んで編集、または新規作成',
-                style: TextStyle(fontSize: 12, color: muted),
+                style: TextStyle(fontSize: Fs.body, color: p.muted),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
@@ -41,10 +42,10 @@ class ProgramListScreen extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 '1つのファイルで使ったコードブロックは他のファイルでは使えません'
                 '（重複所持分は別ファイルに入れられます）',
-                style: TextStyle(fontSize: 11, color: muted),
+                style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
             ],
           ),
@@ -61,11 +62,12 @@ class _FileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     final ram = game.ramSlotOf(file);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: p.br,
       child: Panel(
         child: Row(
           children: [
@@ -80,12 +82,12 @@ class _FileCard extends StatelessWidget {
                   if (file.note.isNotEmpty)
                     Text(
                       file.note,
-                      style: const TextStyle(fontSize: 11, color: muted),
+                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   Text(
                     '${file.blockIds.length}/${game.hardware.ssdBlocks}ブロック ・ '
                     '${gb(game.costOf(file))}/${gb(game.maxRamGb)}GB',
-                    style: const TextStyle(fontSize: 11, color: muted),
+                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                   if (ram != null) ...[
                     const SizedBox(height: 4),
@@ -94,7 +96,7 @@ class _FileCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: muted),
+            Icon(Icons.chevron_right, color: p.muted),
           ],
         ),
       ),

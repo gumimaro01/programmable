@@ -6,7 +6,7 @@ export '../battle/blocks.dart' show Rarity;
 String blockTag(BlockType t) => switch (t.category) {
   BlockCategory.attack => 'ATK',
   BlockCategory.special => 'SP',
-  BlockCategory.mod => 'EX',
+  BlockCategory.mod => 'MOD',
 };
 
 /// Rarity of each block. PLACEHOLDER: the spec does not assign rarities yet.

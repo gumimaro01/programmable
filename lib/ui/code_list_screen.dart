@@ -22,6 +22,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final game = GameScope.of(context);
     final cards = [
       for (final c in game.cardKinds)
@@ -42,8 +43,11 @@ class _CodeListScreenState extends State<CodeListScreen> {
         ),
         Expanded(
           child: cards.isEmpty
-              ? const Center(
-                  child: Text('コードブロックがありません', style: TextStyle(color: muted)),
+              ? Center(
+                  child: Text(
+                    'コードブロックがありません',
+                    style: TextStyle(color: p.muted),
+                  ),
                 )
               : GridView.count(
                   padding: const EdgeInsets.all(16),
@@ -53,9 +57,9 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   childAspectRatio: 0.85,
                   children: [
                     for (final c in cards)
-                      _CodeCard(
+                      BlockCard(
                         type: c.type,
-                        owned: game.ownedCountAt(c.type, c.level),
+                        count: game.ownedCountAt(c.type, c.level),
                         level: c.level,
                         selected: c == selected,
                         onTap: () => setState(() => _selected = c),
@@ -90,79 +94,6 @@ class _CodeListScreenState extends State<CodeListScreen> {
   }
 }
 
-class _CodeCard extends StatelessWidget {
-  const _CodeCard({
-    required this.type,
-    required this.owned,
-    this.level = 0,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final BlockType type;
-  final int owned;
-  final int level;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: selected ? track : Colors.white,
-          border: Border.all(color: ink, width: selected ? 2.5 : 1.5),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Tag(blockTag(type)),
-                const Spacer(),
-                Text(
-                  rarityOf(type).label,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const Spacer(),
-            Text(
-              type.label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-            if (level > 0)
-              Text(
-                '+$level',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            Row(
-              children: [
-                Text(
-                  '${gb(type.costGb)}GB',
-                  style: const TextStyle(fontSize: 10, color: muted),
-                ),
-                const Spacer(),
-                Text('x$owned', style: const TextStyle(fontSize: 11)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Detail extends StatelessWidget {
   const _Detail({
     required this.type,
@@ -177,6 +108,7 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final copies = game.copiesAt(type, level);
     final usedBy = {for (final b in copies) game.fileUsing(b.id)?.name}
         .whereType<String>()
@@ -205,25 +137,25 @@ class _Detail extends StatelessWidget {
               const Spacer(),
               Text(
                 '${rarityOf(type).label} ・ ${type.category.label}',
-                style: const TextStyle(fontSize: 11),
+                style: const TextStyle(fontSize: Fs.caption),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             '${blockDescription(type)}。コスト ${gb(type.costGb)}GB',
-            style: const TextStyle(fontSize: 12),
+            style: const TextStyle(fontSize: Fs.body),
           ),
           Text(
             '所持 ${copies.length} ・ 空き ${game.freeCountAt(type, level)}'
             '${usedBy.isEmpty ? '' : '（使用中: ${usedBy.join(', ')}）'}',
-            style: const TextStyle(fontSize: 11, color: muted),
+            style: TextStyle(fontSize: Fs.caption, color: p.muted),
           ),
           Text(
             '効果数値 x${_factor(level)}'
             '（+$maxBlockLevelで x${_factor(maxBlockLevel)}）'
             '${others.isEmpty ? '' : '　他の強化値: ${others.join(' / ')}'}',
-            style: const TextStyle(fontSize: 11, color: muted),
+            style: TextStyle(fontSize: Fs.caption, color: p.muted),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
@@ -237,7 +169,10 @@ class _Detail extends StatelessWidget {
             ),
           ),
           if (fuseError != null && !maxed)
-            Text(fuseError, style: const TextStyle(fontSize: 11, color: muted)),
+            Text(
+              fuseError,
+              style: TextStyle(fontSize: Fs.caption, color: p.muted),
+            ),
         ],
       ),
     );

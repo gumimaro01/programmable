@@ -62,6 +62,15 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # M PLUS 1 Code (SIL Open Font License 1.1, see assets/fonts/OFL-MPLUS1Code.txt):
+  # a monospace font with Japanese, so iPhone and Android look the same.
+  fonts:
+    - family: MPLUS1Code
+      fonts:
+        - asset: assets/fonts/MPLUS1Code-Regular.ttf
+        - asset: assets/fonts/MPLUS1Code-Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

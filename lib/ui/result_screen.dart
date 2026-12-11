@@ -57,6 +57,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final floorReached = widget.floorReached;
     final state = widget.state;
     final goldEarned = widget.goldEarned;
@@ -78,13 +79,16 @@ class _ResultScreenState extends State<ResultScreen> {
               const Center(
                 child: Text(
                   'RUN COMPLETE',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: Fs.title,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               Center(
                 child: Text(
                   reason,
-                  style: const TextStyle(fontSize: 13, color: muted),
+                  style: TextStyle(fontSize: Fs.body, color: p.muted),
                 ),
               ),
               Center(
@@ -96,10 +100,10 @@ class _ResultScreenState extends State<ResultScreen> {
                   ),
                 ),
               ),
-              const Center(
+              Center(
                 child: Text(
                   '到達階層',
-                  style: TextStyle(fontSize: 13, color: muted),
+                  style: TextStyle(fontSize: Fs.body, color: p.muted),
                 ),
               ),
               if (goldEarned != null) ...[

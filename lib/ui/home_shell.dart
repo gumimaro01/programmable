@@ -35,6 +35,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Scaffold(
       body: SafeArea(
         child: IndexedStack(
@@ -56,16 +57,17 @@ class _HomeShellState extends State<HomeShell> {
           NavigationBar(
             selectedIndex: _tab.index,
             height: 64,
-            backgroundColor: Colors.white,
-            indicatorColor: track,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             onDestinationSelected: (i) =>
                 setState(() => _tab = MainTab.values[i]),
             destinations: [
               for (final t in MainTab.values)
                 NavigationDestination(
-                  icon: Icon(t.icon, color: muted),
-                  selectedIcon: Icon(t.icon, color: ink),
+                  icon: Icon(t.icon, color: p.muted),
+                  selectedIcon: Icon(
+                    t.icon,
+                    color: p.design == DesignTheme.mono ? p.ink : p.accent,
+                  ),
                   label: t.label,
                 ),
             ],

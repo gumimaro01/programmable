@@ -6,6 +6,7 @@ import '../battle/balance.dart';
 import '../battle/blocks.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
+import 'appearance.dart';
 import 'catalog.dart';
 import 'jst_clock.dart';
 import 'parts.dart';
@@ -270,6 +271,12 @@ class GameState extends ChangeNotifier {
   /// Whether ad removal (500 yen, one-time) is bought on this device. Comes
   /// from the store's purchase info, so it is not part of a data transfer.
   bool adsRemoved = false;
+
+  /// Look of the app (設定 → デザイン). Saved and carried over by a transfer.
+  DesignTheme design = DesignTheme.terminal;
+
+  /// Accent colour of the design (設定 → アクセント色).
+  AccentChoice accent = AccentChoice.standard;
 
   int _adSingleDay = -1;
   int _adSingleUsed = 0;
@@ -631,6 +638,7 @@ class GameState extends ChangeNotifier {
         'lockedUntil': transferLockedUntil?.toUtc().toIso8601String(),
       },
     },
+    'settings': {'design': design.name, 'accent': accent.name},
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
     'startFloor': startFloor,
@@ -709,6 +717,14 @@ class GameState extends ChangeNotifier {
     transferLockedUntil = lockedUntil == null
         ? null
         : DateTime.tryParse(lockedUntil);
+    final settings =
+        (json['settings'] as Map?)?.cast<String, Object?>() ?? const {};
+    design =
+        DesignTheme.values.asNameMap()[settings['design']] ??
+        DesignTheme.terminal;
+    accent =
+        AccentChoice.values.asNameMap()[settings['accent']] ??
+        AccentChoice.standard;
     bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
     // Older saves have no start floor; locked values fall back to 1F.
     _startFloor = (json['startFloor'] as int?) ?? 1;
@@ -815,6 +831,18 @@ class GameState extends ChangeNotifier {
     gold += dailyBonusGold;
     notifyListeners();
     return true;
+  }
+
+  void setDesign(DesignTheme value) {
+    if (design == value) return;
+    design = value;
+    notifyListeners();
+  }
+
+  void setAccent(AccentChoice value) {
+    if (accent == value) return;
+    accent = value;
+    notifyListeners();
   }
 
   void setAdsRemoved(bool value) {

@@ -5,7 +5,6 @@ import '../battle/balance.dart';
 import '../battle/battle_engine.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
-import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'enemy_painter.dart';
 import 'result_screen.dart';
@@ -115,106 +114,125 @@ class _BattleScreenState extends State<BattleScreen>
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final e = _engine;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'FLOOR ${e.floor} / $maxFloor',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'FLOOR ${e.floor} / $maxFloor',
+                          style: const TextStyle(
+                            fontSize: Fs.title,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (e.rank != EnemyRank.normal)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.enemy,
+                              borderRadius: p.br,
+                              boxShadow: p.glowOf(p.enemy),
+                            ),
+                            child: Text(
+                              e.rank.label,
+                              style: TextStyle(
+                                color: AppPalette.onColor(p.enemy),
+                                fontSize: Fs.caption,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                  const Spacer(),
-                  if (e.rank != EnemyRank.normal)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ink,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                    const SizedBox(height: 4),
+                    Center(
                       child: Text(
-                        e.rank.label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
+                        _formatTimer(e.timeLeft),
+                        style: TextStyle(
+                          fontSize: Fs.display,
                           fontWeight: FontWeight.bold,
+                          color: p.accent,
+                          shadows: [
+                            for (final s in p.glowOf(p.accent, blur: 16))
+                              Shadow(color: s.color, blurRadius: s.blurRadius),
+                          ],
                         ),
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  _formatTimer(e.timeLeft),
-                  style: const TextStyle(
-                    fontSize: 44,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              Meter(
-                label: '残り時間',
-                valueText:
-                    '${e.timeLeft.toStringAsFixed(1)} / ${floorTimeLimit.toStringAsFixed(1)}s',
-                value: e.timeLeft / floorTimeLimit,
-              ),
-              const SizedBox(height: 6),
-              _DisruptionBar(engine: e),
-              const SizedBox(height: 6),
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF2F2F2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: CustomPaint(
-                    painter: EnemyPainter(
-                      floor: e.floor,
-                      rank: e.rank,
-                      hitFlash: _hitFlash,
+                    Meter(
+                      label: '残り時間',
+                      valueText:
+                          '${e.timeLeft.toStringAsFixed(1)} / ${floorTimeLimit.toStringAsFixed(1)}s',
+                      value: e.timeLeft / floorTimeLimit,
                     ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Meter(
-                label: '敵HP',
-                valueText: '${e.enemyHp} / ${e.enemyMaxHp}',
-                value: e.enemyMaxHp == 0 ? 0 : e.enemyHp / e.enemyMaxHp,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var i = 0; i < e.runners.length; i++)
+                    const SizedBox(height: 6),
+                    _DisruptionBar(engine: e),
+                    const SizedBox(height: 6),
                     Expanded(
-                      child: _RunnerPanel(index: i, runner: e.runners[i]),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: p.stage,
+                          borderRadius: p.br,
+                          border: p.dark ? Border.all(color: p.line) : null,
+                        ),
+                        child: CustomPaint(
+                          painter: EnemyPainter(
+                            floor: e.floor,
+                            rank: e.rank,
+                            hitFlash: _hitFlash,
+                            palette: p,
+                          ),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 18,
-                child: Text(
-                  _lastAction,
-                  style: const TextStyle(fontSize: 12, color: muted),
+                    const SizedBox(height: 10),
+                    Meter(
+                      label: '敵HP',
+                      valueText: '${e.enemyHp} / ${e.enemyMaxHp}',
+                      value: e.enemyMaxHp == 0 ? 0 : e.enemyHp / e.enemyMaxHp,
+                      color: p.design == DesignTheme.mono ? p.ink : p.enemy,
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      height: 18,
+                      child: Text(
+                        _lastAction,
+                        style: TextStyle(fontSize: Fs.caption, color: p.muted),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    _BlockStrip(runners: e.runners),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
+            ),
+            // 速度 and 帰還 stay fixed at the bottom, where the tab bar is
+            // on the other screens.
+            Container(
+              key: const Key('battle-controls'),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: BoxDecoration(
+                color: p.dark ? const Color(0xFF0E141B) : p.surface,
+                border: Border(top: BorderSide(color: p.line)),
+              ),
+              child: Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
@@ -237,8 +255,8 @@ class _BattleScreenState extends State<BattleScreen>
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -251,63 +269,94 @@ class _BattleScreenState extends State<BattleScreen>
   }
 }
 
-class _RunnerPanel extends StatelessWidget {
-  const _RunnerPanel({required this.index, required this.runner});
+/// The blocks of every running file in one row the player slides
+/// sideways. The running block is lit; tap a block for what it does.
+class _BlockStrip extends StatelessWidget {
+  const _BlockStrip({required this.runners});
+  final List<ProgramRunner> runners;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return SizedBox(
+      height: 124,
+      child: ListView(
+        key: const Key('battle-blocks'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        children: [
+          for (var r = 0; r < runners.length; r++) ...[
+            if (r > 0) const SizedBox(width: 12),
+            _FileLabel(index: r, runner: runners[r]),
+            for (var i = 0; i < runners[r].file.blocks.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: SizedBox(
+                  width: 96,
+                  child: BlockCard(
+                    key: Key('battle-block-$r-$i'),
+                    type: runners[r].file.blocks[i],
+                    level: runners[r].file.levelAt(i),
+                    active: i == runners[r].index,
+                    dimmed: runners[r].corrupted.contains(i),
+                    progress: i == runners[r].index
+                        ? runners[r].progress
+                        : null,
+                    onTap: () => showBlockDetail(
+                      context,
+                      runners[r].file.blocks[i],
+                      level: runners[r].file.levelAt(i),
+                      note: runners[r].corrupted.contains(i)
+                          ? 'データ破損中：威力が下がっています'
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+          SizedBox(
+            width: 40,
+            child: Center(
+              child: Text(
+                '↻',
+                style: TextStyle(fontSize: Fs.heading, color: p.muted),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "RAM1 / main.prg" at the start of each file's blocks.
+class _FileLabel extends StatelessWidget {
+  const _FileLabel({required this.index, required this.runner});
   final int index;
   final ProgramRunner runner;
 
   @override
   Widget build(BuildContext context) {
-    return Panel(
+    final p = context.pal;
+    return SizedBox(
+      width: 56,
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'RAM${index + 1} / ${runner.file.name}',
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 6),
-          for (var i = 0; i < runner.file.blocks.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 20,
-                    child: Text(
-                      i == runner.index ? '▶' : '',
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ),
-                  Text(
-                    blockName(runner.file.blocks[i], runner.file.levelAt(i)) +
-                        (runner.corrupted.contains(i) ? '（破損）' : ''),
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: i == runner.index ? ink : muted,
-                      fontWeight: i == runner.index
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (i == runner.index)
-                    SizedBox(
-                      width: 60,
-                      child: LinearProgressIndicator(
-                        value: runner.progress,
-                        minHeight: 4,
-                        backgroundColor: track,
-                        color: ink,
-                      ),
-                    ),
-                ],
-              ),
+            'RAM${index + 1}',
+            style: TextStyle(
+              fontSize: Fs.caption,
+              fontWeight: FontWeight.bold,
+              color: p.accent,
             ),
-          const SizedBox(height: 4),
-          const Text(
-            '↻ 最後まで実行したら先頭に戻る',
-            style: TextStyle(fontSize: 10, color: muted),
+          ),
+          Text(
+            runner.file.name,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: Fs.caption, color: p.muted),
           ),
         ],
       ),
@@ -323,6 +372,7 @@ class _DisruptionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final e = engine;
     String s(double v) => '${v.toStringAsFixed(1)}s';
     final parts = [
@@ -338,7 +388,7 @@ class _DisruptionBar extends StatelessWidget {
       child: Text(
         parts.join('　'),
         key: const Key('disruption-bar'),
-        style: const TextStyle(fontSize: 11, color: muted),
+        style: TextStyle(fontSize: Fs.caption, color: p.muted),
         overflow: TextOverflow.ellipsis,
       ),
     );

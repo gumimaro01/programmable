@@ -22,7 +22,7 @@ library;
 enum BlockCategory {
   attack('攻撃'),
   special('必殺'),
-  mod('特殊');
+  mod('MOD');
 
   const BlockCategory(this.label);
   final String label;
