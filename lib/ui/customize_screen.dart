@@ -4,6 +4,7 @@ import '../game/catalog.dart';
 import '../game/game_state.dart';
 import '../game/parts.dart';
 import 'part_icons.dart';
+import 'device_case.dart';
 import 'parts_shop_screen.dart';
 import 'widgets.dart';
 
@@ -148,62 +149,97 @@ class CustomizeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'HARD Lv${rig.board.level}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      'パーツを長押しでつかんでスロットへドラッグすると装着・入れ替え。'
-                      '装着中のパーツを下の所持パーツへドラッグすると取り外し。タップでも操作できます',
-                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
-                    ),
-                    for (final kind in PartKind.values) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        '${kind.label} スロット '
-                        '${rig.fitted(kind).length}/${rig.board.slotsFor(kind)}',
-                        style: const TextStyle(fontSize: Fs.body),
-                      ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+              DeviceCase(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
                         children: [
-                          for (final p in rig.fitted(kind))
-                            _Slot(
-                              key: Key('slot-${kind.name}-${p.id}'),
-                              game: game,
-                              kind: kind,
-                              part: p,
-                              onTap: () => _fittedActions(context, game, p),
-                              onDrop: (d) => _toast(
-                                context,
-                                rig.isFitted(d)
-                                    ? game.swapFitted(d, p)
-                                    : game.fitPart(d, replacing: p),
+                          const Icon(
+                            Icons.memory,
+                            color: Color(0xff6beac7),
+                            size: 18,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'HARD Lv${rig.board.level}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'SYSTEM BOARD',
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 10,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
                               ),
                             ),
-                          for (
-                            var i = rig.fitted(kind).length;
-                            i < rig.board.slotsFor(kind);
-                            i++
-                          )
-                            _Slot(
-                              key: Key('slot-${kind.name}-empty-$i'),
-                              game: game,
-                              kind: kind,
-                              onTap: () => _pickSpare(context, game, kind),
-                              onDrop: (d) => _toast(context, game.fitPart(d)),
-                            ),
+                          ),
                         ],
                       ),
+                      const SizedBox(height: 8),
+                      CustomPaint(
+                        key: const Key('system-board'),
+                        painter: const CircuitBoard(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(9),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    _bank(context, game, PartKind.cpu),
+                                    const SizedBox(height: 9),
+                                    _bank(context, game, PartKind.ssd),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 18),
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    _bank(context, game, PartKind.ram),
+                                    if (rig.board.ramSlots == 2)
+                                      const _CoolingFins(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        key: const Key('power-bay'),
+                        padding: const EdgeInsets.fromLTRB(10, 5, 10, 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xff10151e),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: _bank(context, game, PartKind.psu),
+                      ),
                     ],
-                  ],
+                  ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '長押しで同じ種類の枠へドラッグして装着・交換。所持パーツに戻すと取り外せます。タップでも操作できます。',
+                style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
               const SizedBox(height: 12),
               const Text(
@@ -321,6 +357,47 @@ class CustomizeScreen extends StatelessWidget {
     );
   }
 
+  Widget _bank(BuildContext context, GameState game, PartKind kind) {
+    final rig = game.rig;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${kind.label} スロット ${rig.fitted(kind).length}/${rig.board.slotsFor(kind)}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        for (final p in rig.fitted(kind))
+          _Slot(
+            key: Key('slot-${kind.name}-${p.id}'),
+            game: game,
+            kind: kind,
+            part: p,
+            onTap: () => _fittedActions(context, game, p),
+            onDrop: (d) => _toast(
+              context,
+              rig.isFitted(d)
+                  ? game.swapFitted(d, p)
+                  : game.fitPart(d, replacing: p),
+            ),
+          ),
+        for (var i = rig.fitted(kind).length; i < rig.board.slotsFor(kind); i++)
+          _Slot(
+            key: Key('slot-${kind.name}-empty-$i'),
+            game: game,
+            kind: kind,
+            onTap: () => _pickSpare(context, game, kind),
+            onDrop: (d) => _toast(context, game.fitPart(d)),
+          ),
+      ],
+    );
+  }
+
   static Widget _spec(String label, String value) => Builder(
     builder: (context) {
       final p = context.pal;
@@ -380,8 +457,19 @@ Widget _spareTile(BuildContext context, GameState game, OwnedPart sp) {
 
 /// Wraps [child] so a long press picks up [part] to drag onto a slot (or,
 /// for a fitted part, onto the spare list to take it off).
-Widget _dragPart(BuildContext context, OwnedPart part, Widget child) =>
-    LongPressDraggable<OwnedPart>(
+Widget _dragPart(BuildContext context, OwnedPart part, Widget child) => Builder(
+  builder: (inner) {
+    final scroll = EdgeDraggingAutoScroller(
+      Scrollable.of(inner),
+      velocityScalar: 10,
+    );
+    return LongPressDraggable<OwnedPart>(
+      onDragUpdate: (details) => scroll.startAutoScrollIfNecessary(
+        Rect.fromCenter(center: details.globalPosition, width: 2, height: 80),
+      ),
+      onDragEnd: (_) => scroll.stopAutoScroll(),
+      onDraggableCanceled: (_, _) => scroll.stopAutoScroll(),
+      onDragCompleted: scroll.stopAutoScroll,
       data: part,
       delay: const Duration(milliseconds: 150),
       hapticFeedbackOnStart: true,
@@ -395,6 +483,8 @@ Widget _dragPart(BuildContext context, OwnedPart part, Widget child) =>
       childWhenDragging: Opacity(opacity: 0.35, child: child),
       child: child,
     );
+  },
+);
 
 /// What follows the finger while a part is dragged.
 class _DragFeedback extends StatelessWidget {
@@ -432,7 +522,7 @@ class _DragFeedback extends StatelessWidget {
   }
 }
 
-/// A slot on the HARD: shows the fitted part (draggable) or "＋ 装着", and
+/// A slot on the HARD: shows the fitted part (draggable) or '装着する', and
 /// takes a part of its kind dropped on it. The frame turns the accent
 /// colour when the drop would work, red when it would not.
 class _Slot extends StatelessWidget {
@@ -470,7 +560,7 @@ class _Slot extends StatelessWidget {
         final hover = candidates.whereType<OwnedPart>().firstOrNull;
         final tile = _SlotTile(
           kind: kind,
-          label: fitted?.spec.label ?? '＋ 装着',
+          label: fitted?.spec.label ?? '装着する',
           sub: fitted?.spec.powerText ?? '空き',
           filled: fitted != null,
           hover: hover == null ? null : _dropError(hover) == null,
@@ -504,63 +594,99 @@ class _SlotTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final fg = filled ? p.onAccent : p.muted;
-    final frame = switch (hover) {
-      true => p.ink,
-      false => p.danger,
-      null => filled ? p.accent : p.line,
+    final tint = switch (kind) {
+      PartKind.cpu => const Color(0xff66dcff),
+      PartKind.ram => const Color(0xff6ee9bc),
+      PartKind.ssd => const Color(0xffc6afff),
+      PartKind.psu => const Color(0xffffc772),
     };
-    return InkWell(
-      onTap: onTap,
-      borderRadius: p.br,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        width: 120,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          color: filled
-              ? p.accent
-              : hover == true
-              ? p.accent.withValues(alpha: 0.2)
-              : p.surface,
-          border: Border.all(
-            color: frame,
-            width: hover == null ? p.border : p.border + 2,
+    final frame = switch (hover) {
+      true => const Color(0xff68ffb1),
+      false => const Color(0xffff647c),
+      null => filled ? tint.withValues(alpha: .72) : Colors.white38,
+    };
+    final large = kind == PartKind.cpu;
+    final icon = PartIcon(kind, size: large ? 52 : 32);
+    final labels = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: large
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
           ),
-          borderRadius: p.br,
         ),
-        child: Column(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0B1016),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Opacity(
-                opacity: filled ? 1 : 0.3,
-                child: PartIcon(kind, size: 50),
-              ),
+        Text(
+          sub,
+          style: TextStyle(color: filled ? tint : Colors.white60, fontSize: 10),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: InkWell(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(
+                  const Color(0xff0c151d),
+                  frame,
+                  hover != null
+                      ? .45
+                      : filled
+                      ? .22
+                      : .02,
+                )!,
+                const Color(0xff08121b),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: fg,
-                fontSize: Fs.body,
-                fontWeight: FontWeight.bold,
+            border: Border.all(color: frame, width: 1.4),
+            boxShadow: [
+              BoxShadow(
+                color: hover != null ? frame : Colors.black54,
+                blurRadius: hover != null ? 7 : 2,
+                offset: const Offset(0, 2),
               ),
-            ),
-            Text(
-              sub,
-              style: TextStyle(color: fg, fontSize: Fs.caption),
-            ),
-          ],
+            ],
+          ),
+          child: large
+              ? Column(
+                  children: [
+                    Opacity(opacity: filled ? 1 : .4, child: icon),
+                    labels,
+                  ],
+                )
+              : Row(
+                  children: [
+                    Opacity(opacity: filled ? 1 : .4, child: icon),
+                    const SizedBox(width: 4),
+                    Expanded(child: labels),
+                    if (kind == PartKind.psu) ...[
+                      for (int i = 0; i < 8; i++)
+                        Container(
+                          width: 3,
+                          height: 26,
+                          margin: const EdgeInsets.only(left: 4),
+                          color: Colors.white12,
+                        ),
+                    ],
+                  ],
+                ),
         ),
       ),
     );
@@ -638,4 +764,62 @@ class _SpareTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Passive heatsink occupies the unpopulated lower bank on the starter board.
+class _CoolingFins extends StatelessWidget {
+  const _CoolingFins();
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.only(top: 13),
+      child: Row(
+        children: [
+          const Spacer(),
+          for (int i = 0; i < 2; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 5),
+              child: Column(
+                children: [
+                  for (int j = 0; j < 3; j++)
+                    Container(
+                      width: 9,
+                      height: 9,
+                      margin: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xffadb7c2),
+                        border: Border.all(
+                          width: 2,
+                          color: const Color(0xff24323e),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Container(
+            height: 40,
+            padding: const EdgeInsets.all(3),
+            color: const Color(0xff071722),
+            child: Row(
+              children: [
+                for (int i = 0; i < 9; i++)
+                  Container(
+                    width: 4,
+                    margin: const EdgeInsets.symmetric(horizontal: 1),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xff798a97), Color(0xff1d303d)],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const Spacer(),
+        ],
+      ),
+    ),
+  );
 }

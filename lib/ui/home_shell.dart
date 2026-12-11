@@ -41,12 +41,15 @@ class _HomeShellState extends State<HomeShell> {
       body: SafeArea(
         child: IndexedStack(
           index: _tab.index,
-          children: const [
-            HomeScreen(),
-            ProgramListScreen(),
-            CodeListScreen(),
-            CustomizeScreen(),
-            ShopScreen(),
+          children: [
+            const HomeScreen(),
+            const ProgramListScreen(),
+            TickerMode(
+              enabled: _tab == MainTab.code,
+              child: const CodeListScreen(),
+            ),
+            const CustomizeScreen(),
+            const ShopScreen(),
           ],
         ),
       ),
