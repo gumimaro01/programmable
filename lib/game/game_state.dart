@@ -924,6 +924,15 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Test builds only (設定 → テスト版のみ): sets the gold directly. Never
+  /// below 0.
+  void setGoldForDebug(int value) {
+    final next = value < 0 ? 0 : value;
+    if (gold == next) return;
+    gold = next;
+    notifyListeners();
+  }
+
   // ---- data transfer state ----------------------------------------------------
 
   /// Why an upload cannot start now, or null. One upload per day (JST).

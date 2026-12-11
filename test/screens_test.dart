@@ -146,6 +146,9 @@ void main() {
     expect(find.text('ノーマルガチャの排出率'), findsOneWidget);
     await tester.tap(find.text('1回 2,000G'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('hacking-results')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('hacking-close')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('取得:'), findsOneWidget);
     expect(state.gold, 0);
   });
@@ -172,6 +175,8 @@ void main() {
     expect(find.text('レアガチャの排出率'), findsOneWidget);
     expect(find.textContaining('広告で'), findsNothing);
     await tester.tap(find.text('10連 チップ10'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hacking-close')));
     await tester.pumpAndSettle();
     expect(state.chips, 2);
     expect(find.textContaining('取得:'), findsNWidgets(10));

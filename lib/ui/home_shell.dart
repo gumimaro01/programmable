@@ -56,23 +56,29 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          NavigationBar(
-            selectedIndex: _tab.index,
-            height: 64,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (i) =>
-                setState(() => _tab = MainTab.values[i]),
-            destinations: [
-              for (final t in MainTab.values)
-                NavigationDestination(
-                  icon: Icon(t.icon, color: p.muted),
-                  selectedIcon: Icon(
-                    t.icon,
-                    color: p.design == DesignTheme.mono ? p.ink : p.accent,
+          // The ad bar below keeps the bottom inset, so the tab bar does not
+          // add its own.
+          MediaQuery.removePadding(
+            context: context,
+            removeBottom: true,
+            child: NavigationBar(
+              selectedIndex: _tab.index,
+              height: 64,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              onDestinationSelected: (i) =>
+                  setState(() => _tab = MainTab.values[i]),
+              destinations: [
+                for (final t in MainTab.values)
+                  NavigationDestination(
+                    icon: Icon(t.icon, color: p.muted),
+                    selectedIcon: Icon(
+                      t.icon,
+                      color: p.design == DesignTheme.mono ? p.ink : p.accent,
+                    ),
+                    label: t.label,
                   ),
-                  label: t.label,
-                ),
-            ],
+              ],
+            ),
           ),
           AdSlot(showAd: !GameScope.of(context).adsRemoved),
         ],
@@ -86,7 +92,8 @@ class _HomeShellState extends State<HomeShell> {
 const double adSlotHeight = 60;
 
 /// The space under the tab bar, in the tab bar's colour, with the banner ad
-/// centred on it. With ads removed the space stays empty; in test builds
+/// centred on it and [cornerCurveGap] of extra space below it on phones with
+/// rounded screen corners. With ads removed the space stays empty; in test builds
 /// ([devOutline]) it is outlined and labelled so its place and height can
 /// still be checked.
 class AdSlot extends StatelessWidget {
@@ -100,7 +107,9 @@ class AdSlot extends StatelessWidget {
     return ColoredBox(
       key: const Key('adSlot'),
       color: p.navBar,
-      child: SafeArea(
+      // Keeps the banner above the home indicator and clear of the rounded
+      // screen corners.
+      child: CurveSafeArea(
         top: false,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: adSlotHeight),
