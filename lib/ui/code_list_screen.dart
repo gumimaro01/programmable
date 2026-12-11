@@ -58,6 +58,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   children: [
                     for (final c in cards)
                       ChipCard(
+                        raised: true,
                         key: Key('chip-${c.type.name}-${c.level}'),
                         type: c.type,
                         count: game.ownedCountAt(c.type, c.level),

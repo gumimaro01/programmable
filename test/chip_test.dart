@@ -43,6 +43,7 @@ void main() {
     await tester.pumpAndSettle();
     final chip = find.byKey(const Key('chip-normalAttack-0'));
     expect(chip, findsOneWidget);
+    expect(tester.widget<ChipCard>(chip).raised, isTrue);
     Finder inChip(String s) =>
         find.descendant(of: chip, matching: find.text(s));
     expect(inChip('ATK'), findsOneWidget);
@@ -78,7 +79,7 @@ void main() {
             childAspectRatio: 0.62,
             children: [
               for (final t in BlockType.values)
-                ChipCard(type: t, level: 10, count: 99),
+                ChipCard(type: t, level: 10, count: 99, raised: true),
             ],
           ),
         ),

@@ -30,6 +30,7 @@ class ChipCard extends StatelessWidget {
     this.level = 0,
     this.count,
     this.selected = false,
+    this.raised = false,
     this.onTap,
   });
 
@@ -41,6 +42,9 @@ class ChipCard extends StatelessWidget {
 
   /// Picked in a list (thicker frame and a ring around the cartridge).
   final bool selected;
+
+  /// Use the textured inventory finish, leaving the reveal animation unchanged.
+  final bool raised;
   final VoidCallback? onTap;
 
   static const Color _window = Color(0xFF0B1016);
@@ -59,25 +63,39 @@ class ChipCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(body, Colors.white, 0.18)!,
-              body,
-              Color.lerp(body, Colors.black, 0.25)!,
-            ],
-          ),
+          gradient: raised
+              ? _shell(body)
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.lerp(body, Colors.white, 0.18)!,
+                    body,
+                    Color.lerp(body, Colors.black, 0.25)!,
+                  ],
+                ),
           border: Border.all(
             color: selected ? p.ink : Color.lerp(body, Colors.black, 0.4)!,
             width: selected ? 2.5 : 1,
           ),
           boxShadow: [
+            if (raised)
+              const BoxShadow(
+                color: Colors.black45,
+                offset: Offset(0, 2),
+                blurRadius: 3,
+              ),
             if (selected)
               BoxShadow(color: rare.withValues(alpha: 0.6), blurRadius: 10),
           ],
         ),
         padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
+        foregroundDecoration: raised
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.white30, width: 0.7),
+              )
+            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -88,7 +106,10 @@ class ChipCard extends StatelessWidget {
                   color: _window,
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: rare, width: shiny ? 2 : 1.5),
-                  gradient: shiny
+                  boxShadow: raised ? _inset : null,
+                  gradient: raised
+                      ? _glass(shiny ? rare : _window)
+                      : shiny
                       ? LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -139,6 +160,7 @@ class ChipCard extends StatelessWidget {
                             );
                             return _Emblem(
                               size: d,
+                              raised: raised,
                               ring: rare,
                               fill: body,
                               glyph: chipGlyph(type.category),
@@ -194,6 +216,7 @@ class ChipCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
                     color: _plate,
+                    boxShadow: raised ? _inset : null,
                     borderRadius: BorderRadius.circular(3),
                   ),
                   child: Text(
@@ -220,9 +243,9 @@ class ChipCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 3),
-            const SizedBox(
+            SizedBox(
               height: 12,
-              child: CustomPaint(painter: ChipContactsPainter()),
+              child: CustomPaint(painter: ChipContactsPainter(raised: raised)),
             ),
           ],
         ),
@@ -231,45 +254,175 @@ class ChipCard extends StatelessWidget {
   }
 }
 
+// A dark upper lip and a reflected lower edge seat the glass and GB plate.
+const _inset = [
+  BoxShadow(color: Colors.black54, offset: Offset(0, -1), blurRadius: 1),
+  BoxShadow(color: Colors.white38, offset: Offset(0, 1)),
+];
+
+LinearGradient _shell(Color body) => LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  stops: const [0, .012, .03, .79, .97, .975, 1],
+  colors: [
+    Color.lerp(body, Colors.white, .7)!,
+    Color.lerp(body, Colors.white, .32)!,
+    body,
+    Color.lerp(body, Colors.black, .12)!,
+    Color.lerp(body, Colors.black, .26)!,
+    Color.lerp(body, Colors.black, .54)!,
+    Color.lerp(body, Colors.black, .65)!,
+  ],
+);
+
+LinearGradient _glass(Color tint) => LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  stops: const [0, .24, .245, .32, .33, .76, 1],
+  colors: [
+    const Color(0xFF161923),
+    const Color(0xFF343945),
+    const Color(0xFF1F242E),
+    const Color(0xFF272C36),
+    const Color(0xFF0B1016),
+    Color.lerp(const Color(0xFF090D13), tint, .17)!,
+    const Color(0xFF202530),
+  ],
+);
+
 /// Round emblem in the chip window: a ring in the rarity colour around the
 /// category colour, with the category glyph.
 class _Emblem extends StatelessWidget {
   const _Emblem({
     required this.size,
     required this.ring,
+    required this.raised,
     required this.fill,
     required this.glyph,
   });
   final double size;
   final Color ring;
+  final bool raised;
   final Color fill;
   final IconData glyph;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      border: Border.all(color: ring, width: size * 0.09),
-      gradient: RadialGradient(
-        center: const Alignment(-0.3, -0.3),
-        colors: [Color.lerp(fill, Colors.white, 0.35)!, fill],
+  Widget build(BuildContext context) {
+    if (raised) {
+      return Container(
+        width: size,
+        height: size,
+        padding: EdgeInsets.all(size * .075),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: const [
+            BoxShadow(
+              color: Colors.black87,
+              blurRadius: 3,
+              offset: Offset(0, 2),
+            ),
+          ],
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white,
+              ring,
+              Color.lerp(ring, Colors.black, .68)!,
+              ring,
+              Colors.white,
+            ],
+          ),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.black54, width: .8),
+            gradient: RadialGradient(
+              center: const Alignment(-.48, -.55),
+              radius: .88,
+              stops: const [0, .18, .38, .8, 1],
+              colors: [
+                Color.lerp(fill, Colors.white, .78)!,
+                Color.lerp(fill, Colors.white, .18)!,
+                fill,
+                Color.lerp(fill, Colors.black, .47)!,
+                fill,
+              ],
+            ),
+          ),
+          child: Icon(
+            glyph,
+            size: size * .56,
+            color: Colors.white,
+            shadows: const [
+              Shadow(
+                offset: Offset(0, 1),
+                color: Colors.black54,
+                blurRadius: 2,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: ring, width: size * 0.09),
+        gradient: RadialGradient(
+          center: const Alignment(-0.3, -0.3),
+          colors: [Color.lerp(fill, Colors.white, 0.35)!, fill],
+        ),
       ),
-    ),
-    child: Icon(glyph, size: size * 0.55, color: Colors.white),
-  );
+      child: Icon(glyph, size: size * 0.55, color: Colors.white),
+    );
+  }
 }
 
 /// Gold edge connector of a chip: a row of contacts.
 class ChipContactsPainter extends CustomPainter {
-  const ChipContactsPainter();
+  const ChipContactsPainter({this.raised = false});
+  final bool raised;
 
   static const Color _gold = Color(0xFFD9B45A);
   static const Color _goldDark = Color(0xFF9C7A2B);
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (raised) {
+      final slot = Rect.fromLTWH(0, 0, size.width, size.height * .78);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(slot, const Radius.circular(2)),
+        Paint()..color = const Color(0xFF160F0D),
+      );
+      final pitch = size.width / 9;
+      final pin = RRect.fromRectAndRadius(
+        Rect.fromLTWH(pitch * .15, 1, pitch * .7, slot.height - 2),
+        const Radius.circular(.9),
+      );
+      final gold = Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            _goldDark,
+            _gold,
+            Color(0xFFFFF6BF),
+            Color(0xFFE9AE39),
+            _goldDark,
+          ],
+        ).createShader(pin.outerRect);
+      canvas.save();
+      for (var i = 0; i < 9; i++) {
+        canvas.drawRRect(pin, gold);
+        canvas.translate(pitch, 0);
+      }
+      canvas.restore();
+      return;
+    }
     const n = 8;
     final gap = size.width * 0.03;
     final w = (size.width - gap * (n + 1)) / n;
@@ -293,5 +446,6 @@ class ChipContactsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(ChipContactsPainter oldDelegate) => false;
+  bool shouldRepaint(ChipContactsPainter oldDelegate) =>
+      raised != oldDelegate.raised;
 }
