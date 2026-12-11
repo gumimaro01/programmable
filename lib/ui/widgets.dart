@@ -367,63 +367,151 @@ Future<void> showBlockDetail(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) {
-      final p = context.pal;
-      final rare = p.rarity(rarityOf(type));
-      return SafeArea(
-        child: Padding(
-          key: const Key('block-detail'),
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  BlockTag(type),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      blockName(type, level),
-                      style: const TextStyle(
-                        fontSize: Fs.title,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    rarityOf(type).label,
-                    style: TextStyle(
-                      fontSize: Fs.title,
-                      fontWeight: FontWeight.bold,
-                      color: rare,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${type.category.label} ・ コスト ${gb(type.costGb)}GB'
-                '${level > 0 ? ' ・ 効果 x${levelFactor(level).toStringAsFixed(1)}' : ''}',
-                style: TextStyle(fontSize: Fs.caption, color: p.muted),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                blockDescription(type),
-                style: const TextStyle(fontSize: Fs.body, height: 1.5),
-              ),
-              if (note != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  note,
-                  style: TextStyle(fontSize: Fs.caption, color: p.danger),
+    builder: (context) => SafeArea(
+      child: Padding(
+        key: const Key('block-detail'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: BlockDetailBody(type: type, level: level, note: note),
+      ),
+    ),
+  );
+}
+
+/// Name, rarity, cost and effect text of a block.
+class BlockDetailBody extends StatelessWidget {
+  const BlockDetailBody({
+    super.key,
+    required this.type,
+    this.level = 0,
+    this.note,
+  });
+
+  final BlockType type;
+  final int level;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final rare = p.rarity(rarityOf(type));
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            BlockTag(type),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                blockName(type, level),
+                style: const TextStyle(
+                  fontSize: Fs.title,
+                  fontWeight: FontWeight.bold,
                 ),
-              ],
-            ],
+              ),
+            ),
+            Text(
+              rarityOf(type).label,
+              style: TextStyle(
+                fontSize: Fs.title,
+                fontWeight: FontWeight.bold,
+                color: rare,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${type.category.label} ・ コスト ${gb(type.costGb)}GB'
+          '${level > 0 ? ' ・ 効果 x${levelFactor(level).toStringAsFixed(1)}' : ''}',
+          style: TextStyle(fontSize: Fs.caption, color: p.muted),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          blockDescription(type),
+          style: const TextStyle(fontSize: Fs.body, height: 1.5),
+        ),
+        if (note case final note?) ...[
+          const SizedBox(height: 8),
+          Text(
+            note,
+            style: TextStyle(fontSize: Fs.caption, color: p.danger),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Shows a block's detail card while [child] is pressed and held; letting
+/// go closes it.
+class HoldForDetail extends StatefulWidget {
+  const HoldForDetail({
+    super.key,
+    required this.type,
+    this.level = 0,
+    required this.child,
+  });
+
+  final BlockType type;
+  final int level;
+  final Widget child;
+
+  @override
+  State<HoldForDetail> createState() => _HoldForDetailState();
+}
+
+class _HoldForDetailState extends State<HoldForDetail> {
+  OverlayEntry? _entry;
+
+  void _show() {
+    _hide();
+    final p = context.pal;
+    _entry = OverlayEntry(
+      builder: (context) => IgnorePointer(
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.35),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(24),
+          child: Material(
+            key: const Key('block-detail'),
+            color: p.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: p.br,
+              side: BorderSide(
+                color: p.rarity(rarityOf(widget.type)),
+                width: p.border + 0.5,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: BlockDetailBody(type: widget.type, level: widget.level),
+            ),
           ),
         ),
-      );
-    },
+      ),
+    );
+    Overlay.of(context).insert(_entry!);
+  }
+
+  void _hide() {
+    _entry?.remove();
+    _entry = null;
+  }
+
+  @override
+  void dispose() {
+    _hide();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onLongPressStart: (_) => _show(),
+    onLongPressEnd: (_) => _hide(),
+    onLongPressCancel: _hide,
+    child: widget.child,
   );
 }
 

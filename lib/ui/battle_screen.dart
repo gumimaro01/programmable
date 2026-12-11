@@ -180,6 +180,16 @@ class _BattleScreenState extends State<BattleScreen>
                           '${e.timeLeft.toStringAsFixed(1)} / ${floorTimeLimit.toStringAsFixed(1)}s',
                       value: e.timeLeft / floorTimeLimit,
                     ),
+                    // The enemy HP sits right under the time so both are read
+                    // in one glance.
+                    const SizedBox(height: 4),
+                    Meter(
+                      key: const Key('battle-hp'),
+                      label: '敵HP',
+                      valueText: '${e.enemyHp} / ${e.enemyMaxHp}',
+                      value: e.enemyMaxHp == 0 ? 0 : e.enemyHp / e.enemyMaxHp,
+                      color: p.design == DesignTheme.mono ? p.ink : p.enemy,
+                    ),
                     const SizedBox(height: 6),
                     _DisruptionBar(engine: e),
                     const SizedBox(height: 6),
@@ -201,14 +211,7 @@ class _BattleScreenState extends State<BattleScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Meter(
-                      label: '敵HP',
-                      valueText: '${e.enemyHp} / ${e.enemyMaxHp}',
-                      value: e.enemyMaxHp == 0 ? 0 : e.enemyHp / e.enemyMaxHp,
-                      color: p.design == DesignTheme.mono ? p.ink : p.enemy,
-                    ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     SizedBox(
                       height: 18,
                       child: Text(
@@ -229,7 +232,7 @@ class _BattleScreenState extends State<BattleScreen>
               key: const Key('battle-controls'),
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
               decoration: BoxDecoration(
-                color: p.dark ? const Color(0xFF0E141B) : p.surface,
+                color: p.navBar,
                 border: Border(top: BorderSide(color: p.line)),
               ),
               child: Row(

@@ -49,8 +49,9 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
       ),
-      // The ad bar sits under the bottom tab bar (spec on Notion, 5.5) and
-      // goes away with ad removal.
+      // The ad bar sits under the bottom tab bar (spec on Notion, 5.5). Its
+      // space is always kept, so the screen does not jump when the ad loads,
+      // fails or is removed, and it is painted in the theme's colour.
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -72,12 +73,39 @@ class _HomeShellState extends State<HomeShell> {
                 ),
             ],
           ),
-          if (!GameScope.of(context).adsRemoved)
-            SafeArea(
-              top: false,
-              child: ServicesScope.of(context).ads.banner(context),
-            ),
+          AdSlot(showAd: !GameScope.of(context).adsRemoved),
         ],
+      ),
+    );
+  }
+}
+
+/// Height kept under the tab bar for the banner ad, whether or not one is
+/// showing. A taller ad makes the slot grow to fit it.
+const double adSlotHeight = 60;
+
+/// The space under the tab bar, in the tab bar's colour, with the banner ad
+/// centred on it.
+class AdSlot extends StatelessWidget {
+  const AdSlot({super.key, required this.showAd});
+  final bool showAd;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return ColoredBox(
+      key: const Key('adSlot'),
+      color: p.navBar,
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: adSlotHeight),
+          child: Center(
+            child: showAd
+                ? ServicesScope.of(context).ads.banner(context)
+                : const SizedBox.shrink(),
+          ),
+        ),
       ),
     );
   }

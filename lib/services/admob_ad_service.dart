@@ -153,6 +153,7 @@ class _AdMobBanner extends StatefulWidget {
 class _AdMobBannerState extends State<_AdMobBanner> {
   BannerAd? _ad;
   bool _loaded = false;
+  AdSize? _served;
   int? _width;
 
   @override
@@ -179,8 +180,16 @@ class _AdMobBannerState extends State<_AdMobBanner> {
       size: size,
       request: const AdRequest(),
       listener: BannerAdListener(
-        onAdLoaded: (_) {
-          if (mounted) setState(() => _loaded = true);
+        onAdLoaded: (loaded) async {
+          // Size the view to the ad actually served, so no empty (white)
+          // part of the native view shows around it.
+          final served = await (loaded as BannerAd).getPlatformAdSize();
+          if (mounted) {
+            setState(() {
+              _served = served;
+              _loaded = true;
+            });
+          }
         },
         onAdFailedToLoad: (ad, error) {
           debugPrint('AdMob banner failed to load: $error');
@@ -192,6 +201,7 @@ class _AdMobBannerState extends State<_AdMobBanner> {
     setState(() {
       _ad = ad;
       _loaded = false;
+      _served = null;
     });
     await ad.load();
   }
@@ -206,9 +216,10 @@ class _AdMobBannerState extends State<_AdMobBanner> {
   Widget build(BuildContext context) {
     final ad = _ad;
     if (ad == null || !_loaded) return const SizedBox.shrink();
+    final size = _served ?? ad.size;
     return SizedBox(
-      width: ad.size.width.toDouble(),
-      height: ad.size.height.toDouble(),
+      width: size.width.toDouble(),
+      height: size.height.toDouble(),
       child: AdWidget(ad: ad),
     );
   }

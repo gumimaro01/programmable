@@ -152,6 +152,9 @@ void main() {
   });
 
   testWidgets('home screen reset asks first, then resets', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
     final state = GameState(gold: 1234)..recordRun(9);
     await tester.pumpWidget(ProgrammableApp(state: state));
     await tester.scrollUntilVisible(
