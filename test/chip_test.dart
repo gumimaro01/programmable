@@ -66,9 +66,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('every chip fits its grid cell without overflow', (
-    tester,
-  ) async {
+  testWidgets('every chip fits its grid cell without overflow', (tester) async {
     tester.view.physicalSize = const Size(320 * 3, 640 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
