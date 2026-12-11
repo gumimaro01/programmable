@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
+import '../services/ad_service.dart';
 import 'shop_screen.dart';
 import 'transfer_screens.dart';
 import 'widgets.dart';
@@ -99,6 +100,17 @@ class SettingsScreen extends StatelessWidget {
                     subtitle: const Text('広告除去を同じストアアカウントから戻す'),
                     onTap: () => ShopScreen.restorePurchases(context, game),
                   ),
+                  if (adDevTools) ...[
+                    const Divider(),
+                    _SectionTitle('テスト版のみ'),
+                    SwitchListTile(
+                      key: const Key('devAdsRemoved'),
+                      title: const Text('広告除去'),
+                      subtitle: const Text('オフで広告バーが戻ります。ストアの購入状態は変わりません'),
+                      value: game.adsRemoved,
+                      onChanged: game.setAdsRemoved,
+                    ),
+                  ],
                   const Divider(),
                   const Padding(
                     padding: EdgeInsets.all(16),
