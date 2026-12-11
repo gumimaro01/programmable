@@ -46,10 +46,7 @@ class ShopScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(
-          title: 'ショップ',
-          trailing: '${goldText(game.gold)}  ${chipText(game.chips)}',
-        ),
+        ScreenHeader(title: 'ショップ', gold: game.gold, chips: game.chips),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(16),

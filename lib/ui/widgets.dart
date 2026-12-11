@@ -162,12 +162,20 @@ class ScreenHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.trailing,
+    this.gold,
+    this.chips,
     this.leading,
     this.action,
   });
 
   final String title;
   final String? trailing;
+
+  /// Gold shown with the coin icon, after [trailing].
+  final int? gold;
+
+  /// Chips shown with the chip icon, after [gold].
+  final int? chips;
   final Widget? leading;
 
   /// Widget after [trailing], e.g. a settings button.
@@ -199,13 +207,147 @@ class ScreenHeader extends StatelessWidget {
           if (trailing != null)
             Text(
               trailing!,
-              style: TextStyle(fontSize: Fs.caption, color: p.muted),
+              style: TextStyle(fontSize: headerFontSize, color: p.headerInk),
             ),
-          ?action,
+          if (gold != null)
+            CurrencyAmount(
+              key: const Key('header-gold'),
+              icon: const GoldIcon(),
+              amount: gold!,
+            ),
+          if (chips != null) ...[
+            if (gold != null) const SizedBox(width: 10),
+            CurrencyAmount(
+              key: const Key('header-chips'),
+              icon: const ChipIcon(),
+              amount: chips!,
+            ),
+          ],
+          if (action != null) ...[const SizedBox(width: 4), action!],
         ],
       ),
     );
   }
+}
+
+/// Font size of the counters on the right of [ScreenHeader].
+const double headerFontSize = 14;
+
+extension HeaderInk on AppPalette {
+  /// Colour of the header counters: white on dark designs, ink on light ones
+  /// (white would vanish there).
+  Color get headerInk => dark ? Colors.white : ink;
+}
+
+/// An amount with its currency icon in front, for the screen header.
+class CurrencyAmount extends StatelessWidget {
+  const CurrencyAmount({super.key, required this.icon, required this.amount});
+  final Widget icon;
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      icon,
+      const SizedBox(width: 4),
+      Text(
+        withCommas(amount),
+        style: TextStyle(
+          fontSize: headerFontSize,
+          fontWeight: FontWeight.bold,
+          color: context.pal.headerInk,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Gold coin: a yellow disc with a "G" in it.
+class GoldIcon extends StatelessWidget {
+  const GoldIcon({super.key, this.size = 18});
+  final double size;
+
+  static const Color _face = Color(0xFFFFC928);
+  static const Color _rim = Color(0xFFC58A00);
+  static const Color _letter = Color(0xFF7A4E00);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('gold-icon'),
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: const RadialGradient(
+        center: Alignment(-0.35, -0.35),
+        colors: [Color(0xFFFFE787), _face],
+      ),
+      border: Border.all(color: _rim, width: size * 0.09),
+    ),
+    child: Text(
+      'G',
+      style: TextStyle(
+        fontFamily: appFont,
+        fontSize: size * 0.58,
+        height: 1,
+        fontWeight: FontWeight.w900,
+        color: _letter,
+      ),
+    ),
+  );
+}
+
+/// Chip: a small computer chip with pins on every side.
+class ChipIcon extends StatelessWidget {
+  const ChipIcon({super.key, this.size = 18});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const Key('chip-icon'),
+    width: size,
+    height: size,
+    child: CustomPaint(painter: _ChipPainter()),
+  );
+}
+
+class _ChipPainter extends CustomPainter {
+  static const Color _body = Color(0xFF39D0E6);
+  static const Color _core = Color(0xFF0B3A44);
+  static const Color _pin = Color(0xFFB8F3FB);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final pin = Paint()
+      ..color = _pin
+      ..strokeWidth = s * 0.08
+      ..strokeCap = StrokeCap.round;
+    // Three pins on each side.
+    for (final t in [0.32, 0.5, 0.68]) {
+      final d = s * t;
+      canvas
+        ..drawLine(Offset(d, s * 0.04), Offset(d, s * 0.2), pin)
+        ..drawLine(Offset(d, s * 0.8), Offset(d, s * 0.96), pin)
+        ..drawLine(Offset(s * 0.04, d), Offset(s * 0.2, d), pin)
+        ..drawLine(Offset(s * 0.8, d), Offset(s * 0.96, d), pin);
+    }
+    final body = RRect.fromRectAndRadius(
+      Rect.fromLTRB(s * 0.18, s * 0.18, s * 0.82, s * 0.82),
+      Radius.circular(s * 0.1),
+    );
+    canvas.drawRRect(body, Paint()..color = _body);
+    final core = RRect.fromRectAndRadius(
+      Rect.fromLTRB(s * 0.34, s * 0.34, s * 0.66, s * 0.66),
+      Radius.circular(s * 0.05),
+    );
+    canvas.drawRRect(core, Paint()..color = _core);
+  }
+
+  @override
+  bool shouldRepaint(_ChipPainter oldDelegate) => false;
 }
 
 String goldText(int gold) => 'G ${withCommas(gold)}';

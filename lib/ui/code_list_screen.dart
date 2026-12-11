@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
-import 'program_edit_screen.dart';
+import 'block_query.dart';
 import 'widgets.dart';
 
 /// 04 コード一覧: every owned card with count, rarity and detail. Each
@@ -17,17 +17,14 @@ class CodeListScreen extends StatefulWidget {
 }
 
 class _CodeListScreenState extends State<CodeListScreen> {
-  BlockFilter _filter = BlockFilter.all;
+  BlockQuery _query = const BlockQuery();
   CardKind? _selected;
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final game = GameScope.of(context);
-    final cards = [
-      for (final c in game.cardKinds)
-        if (_filter.matches(c.type)) c,
-    ];
+    final cards = _query.apply(game);
     final selected = _selected;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -35,17 +32,21 @@ class _CodeListScreenState extends State<CodeListScreen> {
         ScreenHeader(title: 'コード一覧', trailing: '所持 ${game.inventory.length}個'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: FilterChips<BlockFilter>(
-            options: BlockFilter.options,
-            selected: _filter,
-            onSelected: (f) => setState(() => _filter = f),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: BlockQueryBar(
+              query: _query,
+              onChanged: (q) => setState(() => _query = q),
+            ),
           ),
         ),
         Expanded(
           child: cards.isEmpty
               ? Center(
                   child: Text(
-                    'コードブロックがありません',
+                    game.cardKinds.isEmpty
+                        ? 'コードブロックがありません'
+                        : '条件に合うブロックがありません',
                     style: TextStyle(color: p.muted),
                   ),
                 )

@@ -129,7 +129,8 @@ class _MiningScreenState extends State<MiningScreen> {
                 onPressed: () => Navigator.of(context).pop(),
               ),
               title: '${_kind.label}ガチャ',
-              trailing: '${goldText(game.gold)}  ${chipText(game.chips)}',
+              gold: game.gold,
+              chips: game.chips,
             ),
             Expanded(
               child: ListView(
