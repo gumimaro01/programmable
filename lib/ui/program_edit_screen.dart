@@ -219,8 +219,8 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
     );
   }
 
-  /// Back button, the file name, and right after it rename (pen) and
-  /// delete (bin).
+  /// Back button, the file name, and rename (pen) and delete (bin) at the
+  /// right end, level with the name.
   Widget _header(BuildContext context, GameState game) {
     final p = context.pal;
     Widget small(IconData icon, String tip, VoidCallback onTap, Color c) =>
@@ -228,12 +228,12 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
           tooltip: tip,
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          icon: Icon(icon, size: 18, color: c),
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          icon: Icon(icon, size: 20, color: c),
           onPressed: onTap,
         );
     return Container(
-      padding: const EdgeInsets.fromLTRB(4, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(color: p.line, width: p.border),
@@ -246,9 +246,10 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
             tooltip: '戻る',
             onPressed: () => Navigator.of(context).pop(),
           ),
-          Flexible(
+          Expanded(
             child: Text(
               widget.file.name,
+              key: const Key('edit-file-name'),
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: Fs.title,
@@ -256,23 +257,10 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 2),
-          // Top right of the title.
-          Transform.translate(
-            offset: const Offset(0, -8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                small(
-                  Icons.edit_outlined,
-                  '名前を変更',
-                  () => _rename(game),
-                  p.muted,
-                ),
-                small(Icons.delete_outline, 'ファイルを削除', _delete, p.danger),
-              ],
-            ),
-          ),
+          const SizedBox(width: 8),
+          // Right end of the header, on the same line as the name.
+          small(Icons.edit_outlined, '名前を変更', () => _rename(game), p.muted),
+          small(Icons.delete_outline, 'ファイルを削除', _delete, p.danger),
         ],
       ),
     );

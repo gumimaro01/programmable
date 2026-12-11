@@ -4,6 +4,7 @@ import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'ad_reward.dart';
+import 'hacking_screen.dart';
 import 'widgets.dart';
 
 /// 06 データマイニング (gacha), opened from the shop. The normal gacha takes
@@ -73,6 +74,12 @@ class _MiningScreenState extends State<MiningScreen> {
         _log.add('> 取得: [${rarityOf(t).label}] ${t.label}');
       }
     });
+    // The hacking animation, then back here with the log above.
+    if (got != null && got.isNotEmpty && mounted) {
+      setState(() => _busy = true);
+      await showHacking(context, got);
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _pullButton(GameState game, int count, GachaCurrency currency) {

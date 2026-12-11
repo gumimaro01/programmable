@@ -5,7 +5,8 @@ import '../ui/widgets.dart';
 /// True in test builds (the default, test ad units), false in production
 /// builds (`--dart-define=ADMOB_PRODUCTION=true`). Gates the developer
 /// tools for the ad slot: its outline after ad removal and the 設定 switch
-/// that turns ad removal off and on. Players never see them.
+/// that turns ad removal off and on, and the 設定 gold adjuster for
+/// debugging. Players never see them.
 const bool adDevTools = !bool.fromEnvironment('ADMOB_PRODUCTION');
 
 /// Shows ads: the banner below the bottom tab bar and rewarded ads

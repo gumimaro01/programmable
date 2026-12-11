@@ -110,6 +110,7 @@ class SettingsScreen extends StatelessWidget {
                       value: game.adsRemoved,
                       onChanged: game.setAdsRemoved,
                     ),
+                    _DebugGold(game: game),
                   ],
                   const Divider(),
                   const Padding(
@@ -305,6 +306,113 @@ class _AccentOption extends StatelessWidget {
             Text(accent.label, style: const TextStyle(fontSize: Fs.caption)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Test builds only: shows the gold and changes it for debugging.
+class _DebugGold extends StatelessWidget {
+  const _DebugGold({required this.game});
+  final GameState game;
+
+  Future<void> _enter(BuildContext context) async {
+    final controller = TextEditingController(text: '${game.gold}');
+    final value = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ゴールドを入力'),
+        content: TextField(
+          key: const Key('debugGoldField'),
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(suffixText: 'G'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            key: const Key('debugGoldOk'),
+            onPressed: () => Navigator.pop(
+              ctx,
+              int.tryParse(controller.text.replaceAll(',', '').trim()),
+            ),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (value != null) game.setGoldForDebug(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    Widget step(String label, int delta) => OutlinedButton(
+      key: Key('debugGold$label'),
+      style: OutlinedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+      onPressed: () => game.setGoldForDebug(game.gold + delta),
+      child: Text(label, style: const TextStyle(fontSize: Fs.caption)),
+    );
+    return Padding(
+      key: const Key('debugGold'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Text('ゴールド（デバッグ）'),
+              const Spacer(),
+              Text(
+                goldText(game.gold),
+                key: const Key('debugGoldValue'),
+                style: TextStyle(color: p.accent, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              step('-10000', -10000),
+              step('+10000', 10000),
+              step('+100000', 100000),
+              step('+1000000', 1000000),
+              OutlinedButton(
+                key: const Key('debugGoldZero'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                onPressed: () => game.setGoldForDebug(0),
+                child: const Text(
+                  '0にする',
+                  style: TextStyle(fontSize: Fs.caption),
+                ),
+              ),
+              OutlinedButton(
+                key: const Key('debugGoldEnter'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                onPressed: () => _enter(context),
+                child: const Text(
+                  '数値を入力',
+                  style: TextStyle(fontSize: Fs.caption),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -153,6 +153,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('広告で1回（今日あと3回）'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hacking-close')));
+      await tester.pumpAndSettle();
       expect(find.textContaining('取得:'), findsOneWidget);
       expect(find.text('広告で1回（今日あと2回）'), findsOneWidget);
       expect(state.adSinglePullsLeft, 2);
@@ -198,6 +200,8 @@ void main() {
       await tester.tap(find.text('ノーマルガチャ'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('無料で10連（今週あと1回）'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hacking-close')));
       await tester.pumpAndSettle();
       expect(find.textContaining('取得:'), findsNWidgets(10));
       expect(state.adTenPullsLeft, 0);

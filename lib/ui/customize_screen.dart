@@ -30,7 +30,7 @@ class CustomizeScreen extends StatelessWidget {
       builder: (ctx) {
         final pal = ctx.pal;
         final spares = game.rig.spare(kind);
-        return SafeArea(
+        return CurveSafeArea(
           child: ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.all(16),
@@ -73,7 +73,7 @@ class CustomizeScreen extends StatelessWidget {
       context: context,
       builder: (ctx) {
         final removeError = game.rig.removeError(part);
-        return SafeArea(
+        return CurveSafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

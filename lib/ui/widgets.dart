@@ -6,6 +6,44 @@ import 'theme.dart';
 
 export 'theme.dart';
 
+/// Extra space kept below the system's bottom inset on phones with rounded
+/// screen corners (iPhone 15 and other full-screen phones), so banners and
+/// bottom sheets stay clear of the curve. Phones without a bottom inset get
+/// none.
+const double cornerCurveGap = 16;
+
+/// Bottom padding for content that touches the bottom of the screen: the
+/// system inset plus [cornerCurveGap], or 0 when there is no inset.
+double bottomCurvePadding(BuildContext context) {
+  final inset = MediaQuery.paddingOf(context).bottom;
+  return inset > 0 ? inset + cornerCurveGap : 0;
+}
+
+/// [SafeArea] whose bottom also keeps [cornerCurveGap] clear of the rounded
+/// screen corners. Used for the ad bar and the bottom sheets.
+class CurveSafeArea extends StatelessWidget {
+  const CurveSafeArea({super.key, this.top = true, required this.child});
+  final bool top;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = bottomCurvePadding(context);
+    return SafeArea(
+      top: top,
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottom),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// Labeled progress bar, matching the wireframe "Meter" component.
 class Meter extends StatelessWidget {
   const Meter({
@@ -378,7 +416,7 @@ Future<void> showBlockDetail(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) => SafeArea(
+    builder: (context) => CurveSafeArea(
       child: Padding(
         key: const Key('block-detail'),
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),

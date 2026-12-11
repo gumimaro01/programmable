@@ -13,6 +13,7 @@ import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
 import 'package:programmable/ui/settings_screen.dart';
 import 'package:programmable/ui/theme.dart';
+import 'package:programmable/ui/widgets.dart' show cornerCurveGap;
 
 void phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2400);
@@ -144,6 +145,59 @@ void main() {
       await tester.pump();
       expect(state.adsRemoved, isTrue);
     });
+
+    testWidgets('test builds can change the gold on 設定', (tester) async {
+      final state = GameState(gold: 500);
+      await tester.pumpWidget(
+        GameScope(
+          state: state,
+          child: MaterialApp(
+            theme: AppPalette.of(
+              DesignTheme.terminal,
+              AccentChoice.standard,
+            ).toTheme(),
+            home: const SettingsScreen(),
+          ),
+        ),
+      );
+      final plus = find.byKey(const Key('debugGold+10000'));
+      await tester.scrollUntilVisible(plus, 200);
+      await tester.tap(plus);
+      await tester.pump();
+      expect(state.gold, 10500);
+      expect(find.text('G 10,500'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('debugGold-10000')));
+      await tester.tap(find.byKey(const Key('debugGold-10000')));
+      await tester.pump();
+      expect(state.gold, 0);
+      await tester.tap(find.byKey(const Key('debugGoldEnter')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('debugGoldField')), '123456');
+      await tester.tap(find.byKey(const Key('debugGoldOk')));
+      await tester.pumpAndSettle();
+      expect(state.gold, 123456);
+    });
+
+    for (final inset in [0.0, 34.0]) {
+      testWidgets('ad and tab bar clear the rounded corners (inset $inset)', (
+        tester,
+      ) async {
+        phone(tester);
+        tester.view.padding = FakeViewPadding(bottom: inset * 2.5);
+        tester.view.viewPadding = FakeViewPadding(bottom: inset * 2.5);
+        await tester.pumpWidget(ProgrammableApp(state: GameState()));
+        final screen = tester.getSize(find.byType(HomeShell)).height;
+        final slot = tester.getRect(find.byKey(const Key('adSlot')));
+        final ad = tester.getRect(find.byKey(const Key('adBanner')));
+        final nav = tester.getRect(find.byType(NavigationBar));
+        expect(slot.bottom, closeTo(screen, 0.5));
+        // The tab bar sits right on the ad bar, with no gap of its own.
+        expect(nav.bottom, closeTo(slot.top, 0.5));
+        final gap = inset == 0 ? 0.0 : inset + cornerCurveGap;
+        expect(screen - ad.bottom, greaterThanOrEqualTo(gap));
+        expect(slot.height, greaterThanOrEqualTo(adSlotHeight + gap));
+      });
+    }
   });
 
   testWidgets('battle: enemy HP sits right under the time bar', (tester) async {
@@ -205,13 +259,16 @@ void main() {
       expect(find.text('コード'), findsNothing);
       expect(find.textContaining('実行順'), findsNothing);
       expect(find.textContaining('ドラッグ'), findsNothing);
-      // Rename and delete sit right after the title.
-      final title = tester.getTopRight(find.text(f.name));
+      // Rename and delete sit at the right end, level with the title.
+      final title = tester.getCenter(find.text(f.name));
       final pen = tester.getCenter(find.byTooltip('名前を変更'));
       final bin = tester.getCenter(find.byTooltip('ファイルを削除'));
+      final width = tester.getSize(find.byType(ProgramEditScreen)).width;
       expect(pen.dx, greaterThan(title.dx));
       expect(bin.dx, greaterThan(pen.dx));
-      expect(pen.dy, lessThan(tester.getCenter(find.text(f.name)).dy));
+      expect(bin.dx, greaterThan(width - 40));
+      expect(pen.dy, closeTo(title.dy, 1));
+      expect(bin.dy, closeTo(title.dy, 1));
       // The owned blocks start right under the rows.
       final rows = tester.getRect(find.byKey(const Key('program-rows')));
       final owned = tester.getRect(find.byKey(const Key('owned-panel')));
