@@ -7,6 +7,7 @@ import 'package:programmable/battle/program.dart';
 import 'package:programmable/game/catalog.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
+import 'package:programmable/services/services.dart';
 import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
@@ -21,14 +22,17 @@ void phone(WidgetTester tester) {
 
 Future<void> openEditor(WidgetTester tester, GameState state, SavedFile f) {
   return tester.pumpWidget(
-    GameScope(
-      state: state,
-      child: MaterialApp(
-        theme: AppPalette.of(
-          DesignTheme.terminal,
-          AccentChoice.standard,
-        ).toTheme(),
-        home: ProgramEditScreen(file: f),
+    ServicesScope(
+      services: AppServices(),
+      child: GameScope(
+        state: state,
+        child: MaterialApp(
+          theme: AppPalette.of(
+            DesignTheme.terminal,
+            AccentChoice.standard,
+          ).toTheme(),
+          home: ProgramEditScreen(file: f),
+        ),
       ),
     ),
   );
@@ -164,7 +168,25 @@ void main() {
   });
 
   group('program editor', () {
-    testWidgets('shows one row per SSD slot and the estimated DPS', (
+    Future<void> drag(
+      WidgetTester tester,
+      Finder from,
+      Finder to, {
+      bool longPress = false,
+    }) async {
+      final g = await tester.startGesture(tester.getCenter(from));
+      if (longPress) await tester.pump(const Duration(milliseconds: 300));
+      await g.moveBy(const Offset(0, -30));
+      await tester.pump();
+      await g.moveBy(const Offset(0, -30));
+      await tester.pump();
+      await g.moveTo(tester.getCenter(to));
+      await tester.pump();
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows one row per SSD slot, the DPS and the ad space', (
       tester,
     ) async {
       phone(tester);
@@ -178,16 +200,77 @@ void main() {
       expect(find.text('空き'), findsNWidgets(slots));
       expect(find.byKey(const Key('estimated-dps')), findsOneWidget);
       expect(find.text('0.0'), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('owned-normalAttack-0')));
-      await tester.pumpAndSettle();
-      expect(f.blockIds, hasLength(1));
-      expect(find.text('空き'), findsNWidgets(slots - 1));
-      final dps = tester.widget<Text>(find.byKey(const Key('estimated-dps')));
-      expect(double.parse(dps.data!), greaterThan(0));
+      expect(find.byKey(const Key('adSlot')), findsOneWidget);
+      // No code view, no hints, no up / down buttons.
+      expect(find.text('コード'), findsNothing);
+      expect(find.textContaining('実行順'), findsNothing);
+      expect(find.textContaining('ドラッグ'), findsNothing);
+      // Rename and delete sit right after the title.
+      final title = tester.getTopRight(find.text(f.name));
+      final pen = tester.getCenter(find.byTooltip('名前を変更'));
+      final bin = tester.getCenter(find.byTooltip('ファイルを削除'));
+      expect(pen.dx, greaterThan(title.dx));
+      expect(bin.dx, greaterThan(pen.dx));
+      expect(pen.dy, lessThan(tester.getCenter(find.text(f.name)).dy));
+      // The owned blocks start right under the rows.
+      final rows = tester.getRect(find.byKey(const Key('program-rows')));
+      final owned = tester.getRect(find.byKey(const Key('owned-panel')));
+      expect(owned.top, closeTo(rows.bottom, 1));
+      expect(rows.height, closeTo(programRowHeight * 5 + 6 * 4, 1));
     });
 
-    testWidgets('dragging a block onto a row places it there', (tester) async {
+    testWidgets('five rows show and the rest scroll', (tester) async {
+      phone(tester);
+      final state = GameState(hardware: const Hardware(ssdBlocks: 8));
+      final f = state.createFile();
+      await openEditor(tester, state, f);
+      final rows = tester.getRect(find.byKey(const Key('program-rows')));
+      expect(
+        tester.getRect(find.byKey(const Key('slot-4'))).bottom,
+        lessThanOrEqualTo(rows.bottom + 1),
+      );
+      final hidden = find.byKey(const Key('slot-7'));
+      expect(
+        hidden.evaluate().isEmpty ||
+            tester.getRect(hidden).top >= rows.bottom - 1,
+        isTrue,
+      );
+      await tester.drag(
+        find.byKey(const Key('program-rows')),
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('slot-7')), findsOneWidget);
+    });
+
+    testWidgets('tapping a block shows its effect; tapping outside hides it', (
+      tester,
+    ) async {
+      phone(tester);
+      final state = GameState();
+      final f = state.createFile();
+      state.addBlock(f, BlockType.boost);
+      await openEditor(tester, state, f);
+      // The placed row shows the effect itself (two lines at most).
+      final desc = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('slot-0')),
+          matching: find.text(blockDescription(BlockType.boost)),
+        ),
+      );
+      expect(desc.maxLines, 2);
+      expect(desc.overflow, TextOverflow.ellipsis);
+
+      await tester.tap(find.byKey(const Key('placed-0')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('block-detail')), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('block-detail')), findsNothing);
+      expect(state.toProgram(f).blocks, [BlockType.boost]);
+    });
+
+    testWidgets('dragging owned blocks onto rows places them', (tester) async {
       phone(tester);
       final state = GameState();
       final f = state.createFile();
@@ -195,27 +278,21 @@ void main() {
       await openEditor(tester, state, f);
 
       // Onto an empty row: goes at the end.
-      Future<void> dragTo(String owned, Finder target) async {
-        final from = tester.getCenter(find.byKey(Key(owned)));
-        final to = tester.getCenter(target);
-        final g = await tester.startGesture(from);
-        await g.moveBy(const Offset(0, -30));
-        await tester.pump();
-        await g.moveBy(const Offset(0, -30));
-        await tester.pump();
-        await g.moveTo(to);
-        await tester.pump();
-        await g.up();
-        await tester.pumpAndSettle();
-      }
-
-      await dragTo('owned-clockUp-0', find.byKey(const Key('slot-2')));
+      await drag(
+        tester,
+        find.byKey(const Key('owned-clockUp-0')),
+        find.byKey(const Key('slot-2')),
+      );
       expect(state.toProgram(f).blocks, [
         BlockType.normalAttack,
         BlockType.clockUp,
       ]);
       // Onto a placed block: goes in its place, the rest move down.
-      await dragTo('owned-boost-0', find.byKey(const Key('slot-0')));
+      await drag(
+        tester,
+        find.byKey(const Key('owned-boost-0')),
+        find.byKey(const Key('slot-0')),
+      );
       expect(state.toProgram(f).blocks, [
         BlockType.boost,
         BlockType.normalAttack,
@@ -223,24 +300,94 @@ void main() {
       ]);
     });
 
-    testWidgets('holding a block shows its effect until let go', (
+    testWidgets('placed blocks move by drag and come off by drag or X', (
       tester,
     ) async {
       phone(tester);
       final state = GameState();
       final f = state.createFile();
+      state.addBlock(f, BlockType.normalAttack);
+      state.addBlock(f, BlockType.boost);
+      state.addBlock(f, BlockType.clockUp);
       await openEditor(tester, state, f);
-      final g = await tester.startGesture(
-        tester.getCenter(find.byKey(const Key('owned-boost-0'))),
+      expect(find.byTooltip('上へ'), findsNothing);
+
+      // Last block onto the first row.
+      await drag(
+        tester,
+        find.byKey(const Key('placed-2')),
+        find.byKey(const Key('slot-0')),
+        longPress: true,
       );
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byKey(const Key('block-detail')), findsOneWidget);
-      expect(find.text(blockDescription(BlockType.boost)), findsOneWidget);
-      await g.up();
-      await tester.pump();
-      expect(find.byKey(const Key('block-detail')), findsNothing);
-      // A long press adds nothing.
-      expect(f.blockIds, isEmpty);
+      expect(state.toProgram(f).blocks, [
+        BlockType.clockUp,
+        BlockType.normalAttack,
+        BlockType.boost,
+      ]);
+      // Out of the rows, onto the owned list: removed.
+      await drag(
+        tester,
+        find.byKey(const Key('placed-0')),
+        find.byKey(const Key('owned-panel')),
+        longPress: true,
+      );
+      expect(state.toProgram(f).blocks, [
+        BlockType.normalAttack,
+        BlockType.boost,
+      ]);
+      expect(state.freeCount(BlockType.clockUp), 1);
+      // The X button.
+      await tester.tap(find.byTooltip('外す').first);
+      await tester.pumpAndSettle();
+      expect(state.toProgram(f).blocks, [BlockType.boost]);
+    });
+
+    testWidgets('going over the RAM is allowed and shown in red', (
+      tester,
+    ) async {
+      phone(tester);
+      final state = GameState(
+        inventory: [BlockType.heavyAttack, BlockType.boost, BlockType.loop],
+        files: [],
+      );
+      final f = state.createFile();
+      state.addBlock(f, BlockType.heavyAttack);
+      state.addBlock(f, BlockType.boost);
+      await openEditor(tester, state, f);
+      final pal = AppPalette.of(DesignTheme.terminal, AccentChoice.standard);
+      Color? ramColor() => tester
+          .widget<Text>(find.byKey(const Key('ram-meter-value')))
+          .style
+          ?.color;
+      expect(ramColor(), isNot(pal.danger));
+      await drag(
+        tester,
+        find.byKey(const Key('owned-loop-0')),
+        find.byKey(const Key('slot-3')),
+      );
+      expect(state.toProgram(f).blocks, hasLength(3));
+      expect(state.isOverRam(f), isTrue);
+      expect(ramColor(), pal.danger);
+      expect(find.text('RAM超過のため実行できません'), findsOneWidget);
+    });
+
+    testWidgets('rename with the pen, delete with the bin', (tester) async {
+      phone(tester);
+      final state = GameState();
+      final f = state.createFile();
+      await openEditor(tester, state, f);
+      await tester.tap(find.byTooltip('名前を変更'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('rename-field')), 'boss');
+      await tester.tap(find.byKey(const Key('rename-ok')));
+      await tester.pumpAndSettle();
+      expect(f.name, 'boss.prg');
+      expect(find.text('boss.prg'), findsOneWidget);
+      await tester.tap(find.byTooltip('ファイルを削除'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-delete')));
+      await tester.pumpAndSettle();
+      expect(state.files.contains(f), isFalse);
     });
   });
 }

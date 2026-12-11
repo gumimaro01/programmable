@@ -244,8 +244,20 @@ class CustomizeScreen extends StatelessWidget {
                               value: null,
                               child: Text('（空き）'),
                             ),
+                            // A file over the RAM can't be picked.
                             for (final f in game.files)
-                              DropdownMenuItem(value: f, child: Text(f.name)),
+                              DropdownMenuItem(
+                                value: f,
+                                enabled: !game.isOverRam(f),
+                                child: Text(
+                                  game.isOverRam(f)
+                                      ? '${f.name}（RAM超過）'
+                                      : f.name,
+                                  style: game.isOverRam(f)
+                                      ? TextStyle(color: context.pal.danger)
+                                      : null,
+                                ),
+                              ),
                           ],
                           onChanged: (f) =>
                               _toast(context, game.assignRam(i, f)),

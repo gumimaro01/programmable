@@ -25,11 +25,9 @@ void main() {
     }
   });
 
-  test('labels and code statements are unique', () {
+  test('labels are unique', () {
     final labels = {for (final b in BlockType.values) b.label};
-    final codes = {for (final b in BlockType.values) b.code};
     expect(labels.length, BlockType.values.length);
-    expect(codes.length, BlockType.values.length);
   });
 
   test('every rarity has blocks, so data mining uses all rates', () {

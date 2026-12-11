@@ -2,16 +2,83 @@ import 'package:flutter/material.dart';
 
 import '../game/catalog.dart';
 import '../game/game_state.dart';
+import 'file_icons.dart';
+import 'file_info_screen.dart';
 import 'program_edit_screen.dart';
 import 'widgets.dart';
 
-/// 02 プログラムファイル一覧: pick a file or make a new one.
+/// 02 プログラムファイル一覧: the files as icons, three to a row. Tapping one
+/// offers コード編集, ファイル情報編集 and 削除.
 class ProgramListScreen extends StatelessWidget {
   const ProgramListScreen({super.key});
 
-  void _open(BuildContext context, SavedFile f) {
+  static void _openEditor(BuildContext context, SavedFile f) {
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => ProgramEditScreen(file: f)));
+  }
+
+  static Future<SavedFile?> _openInfo(BuildContext context, [SavedFile? f]) =>
+      Navigator.of(context).push<SavedFile>(
+        MaterialPageRoute(builder: (_) => FileInfoScreen(file: f)),
+      );
+
+  Future<void> _create(BuildContext context) async {
+    final f = await _openInfo(context);
+    if (f != null && context.mounted) _openEditor(context, f);
+  }
+
+  Future<void> _menu(BuildContext context, SavedFile f) async {
+    final p = context.pal;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                f.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: Fs.title,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            ListTile(
+              key: const Key('menu-edit-code'),
+              leading: const Icon(Icons.code),
+              title: const Text('コード編集'),
+              onTap: () => Navigator.pop(ctx, 'code'),
+            ),
+            ListTile(
+              key: const Key('menu-edit-info'),
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('ファイル情報編集'),
+              onTap: () => Navigator.pop(ctx, 'info'),
+            ),
+            ListTile(
+              key: const Key('menu-delete'),
+              leading: Icon(Icons.delete_outline, color: p.danger),
+              title: Text('削除', style: TextStyle(color: p.danger)),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case 'code':
+        _openEditor(context, f);
+      case 'info':
+        await _openInfo(context, f);
+      case 'delete':
+        await confirmDeleteFile(context, f);
+    }
   }
 
   @override
@@ -26,25 +93,34 @@ class ProgramListScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                'ファイルを選んで編集、または新規作成',
-                style: TextStyle(fontSize: Fs.body, color: p.muted),
-              ),
-              const SizedBox(height: 8),
               OutlinedButton(
                 style: secondaryButton(),
-                onPressed: () => _open(context, game.createFile()),
+                onPressed: () => _create(context),
                 child: const Text('＋ 新規プログラムファイル'),
               ),
               const SizedBox(height: 12),
-              for (final f in game.files) ...[
-                _FileCard(file: f, onTap: () => _open(context, f)),
-                const SizedBox(height: 8),
-              ],
-              const SizedBox(height: 8),
+              GridView.count(
+                key: const Key('file-grid'),
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.82,
+                children: [
+                  for (final f in game.files)
+                    _FileTile(
+                      key: ObjectKey(f),
+                      file: f,
+                      onTap: () => _menu(context, f),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
                 '1つのファイルで使ったコードブロックは他のファイルでは使えません'
-                '（重複所持分は別ファイルに入れられます）',
+                '（重複所持分は別ファイルに入れられます）。'
+                '赤枠のファイルはRAM超過のため実行できません',
                 style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
             ],
@@ -55,8 +131,37 @@ class ProgramListScreen extends StatelessWidget {
   }
 }
 
-class _FileCard extends StatelessWidget {
-  const _FileCard({required this.file, required this.onTap});
+/// Asks before deleting [f]. Returns whether it was deleted.
+Future<bool> confirmDeleteFile(BuildContext context, SavedFile f) async {
+  final p = context.pal;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('ファイルを削除'),
+      content: Text('${f.name} を削除しますか？'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('キャンセル'),
+        ),
+        TextButton(
+          key: const Key('confirm-delete'),
+          style: TextButton.styleFrom(foregroundColor: p.danger),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('削除'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  GameScope.of(context).deleteFile(f);
+  return true;
+}
+
+/// One file in the grid: its icon, name and RAM use. Red frame when the
+/// file needs more RAM than fitted (it can't be run).
+class _FileTile extends StatelessWidget {
+  const _FileTile({super.key, required this.file, required this.onTap});
   final SavedFile file;
   final VoidCallback onTap;
 
@@ -65,38 +170,60 @@ class _FileCard extends StatelessWidget {
     final p = context.pal;
     final game = GameScope.of(context);
     final ram = game.ramSlotOf(file);
+    final over = game.isOverRam(file);
     return InkWell(
       onTap: onTap,
       borderRadius: p.br,
-      child: Panel(
-        child: Row(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+        decoration: BoxDecoration(
+          color: p.surface,
+          border: Border.all(
+            color: over ? p.danger : p.line,
+            width: over ? p.border + 1.5 : p.border,
+          ),
+          borderRadius: p.br,
+        ),
+        child: Column(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  Text(
-                    file.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  Icon(
+                    fileIconOf(file.icon),
+                    size: 40,
+                    color: fileColorOf(file.color, p.accent),
                   ),
-                  if (file.note.isNotEmpty)
-                    Text(
-                      file.note,
-                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
-                    ),
-                  Text(
-                    '${file.blockIds.length}/${game.hardware.ssdBlocks}ブロック ・ '
-                    '${gb(game.costOf(file))}/${gb(game.maxRamGb)}GB',
-                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
-                  ),
-                  if (ram != null) ...[
-                    const SizedBox(height: 4),
-                    Tag('実行中 RAM${ram + 1}'),
-                  ],
+                  if (ram != null)
+                    Positioned(top: 0, right: 0, child: Tag('RAM${ram + 1}')),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, color: p.muted),
+            Text(
+              file.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: Fs.caption,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              file.note.isEmpty ? ' ' : file.note,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: Fs.caption, color: p.muted),
+            ),
+            Text(
+              '${gb(game.costOf(file))}/${gb(game.maxRamGb)}GB',
+              key: Key('file-ram-${game.files.indexOf(file)}'),
+              style: TextStyle(
+                fontSize: Fs.caption,
+                color: over ? p.danger : p.muted,
+                fontWeight: over ? FontWeight.bold : null,
+              ),
+            ),
           ],
         ),
       ),

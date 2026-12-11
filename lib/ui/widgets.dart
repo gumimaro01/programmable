@@ -14,6 +14,8 @@ class Meter extends StatelessWidget {
     required this.valueText,
     required this.value,
     this.color,
+    this.valueColor,
+    this.valueKey,
   });
 
   final String label;
@@ -22,6 +24,10 @@ class Meter extends StatelessWidget {
 
   /// Fill colour; the accent by default.
   final Color? color;
+
+  /// Colour of [valueText]; muted by default.
+  final Color? valueColor;
+  final Key? valueKey;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +48,12 @@ class Meter extends StatelessWidget {
             const Spacer(),
             Text(
               valueText,
-              style: TextStyle(fontSize: Fs.caption, color: p.muted),
+              key: valueKey,
+              style: TextStyle(
+                fontSize: Fs.caption,
+                color: valueColor ?? p.muted,
+                fontWeight: valueColor == null ? null : FontWeight.bold,
+              ),
             ),
           ],
         ),
@@ -444,74 +455,54 @@ class BlockDetailBody extends StatelessWidget {
   }
 }
 
-/// Shows a block's detail card while [child] is pressed and held; letting
-/// go closes it.
-class HoldForDetail extends StatefulWidget {
-  const HoldForDetail({
-    super.key,
-    required this.type,
-    this.level = 0,
-    required this.child,
-  });
-
-  final BlockType type;
-  final int level;
-  final Widget child;
-
-  @override
-  State<HoldForDetail> createState() => _HoldForDetailState();
-}
-
-class _HoldForDetailState extends State<HoldForDetail> {
-  OverlayEntry? _entry;
-
-  void _show() {
-    _hide();
-    final p = context.pal;
-    _entry = OverlayEntry(
-      builder: (context) => IgnorePointer(
-        child: Container(
-          color: Colors.black.withValues(alpha: 0.35),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(24),
-          child: Material(
-            key: const Key('block-detail'),
-            color: p.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: p.br,
-              side: BorderSide(
-                color: p.rarity(rarityOf(widget.type)),
-                width: p.border + 0.5,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: BlockDetailBody(type: widget.type, level: widget.level),
-            ),
-          ),
+/// Shows a block's detail card in the middle of the screen. Tapping
+/// outside the card closes it. With [action], the card has a button for it
+/// (e.g. 追加) that closes the card and runs it.
+Future<void> showBlockPopup(
+  BuildContext context,
+  BlockType type, {
+  int level = 0,
+  String? actionLabel,
+  VoidCallback? action,
+}) {
+  final p = context.pal;
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.35),
+    builder: (ctx) => Dialog(
+      key: const Key('block-detail'),
+      backgroundColor: p.surface,
+      insetPadding: const EdgeInsets.all(24),
+      shape: RoundedRectangleBorder(
+        borderRadius: p.br,
+        side: BorderSide(
+          color: p.rarity(rarityOf(type)),
+          width: p.border + 0.5,
         ),
       ),
-    );
-    Overlay.of(context).insert(_entry!);
-  }
-
-  void _hide() {
-    _entry?.remove();
-    _entry = null;
-  }
-
-  @override
-  void dispose() {
-    _hide();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onLongPressStart: (_) => _show(),
-    onLongPressEnd: (_) => _hide(),
-    onLongPressCancel: _hide,
-    child: widget.child,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BlockDetailBody(type: type, level: level),
+            if (action != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const Key('block-detail-action'),
+                style: primaryButton(),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  action();
+                },
+                child: Text(actionLabel ?? 'OK'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
   );
 }
 
