@@ -77,12 +77,17 @@ class PartSpec {
           : 3,
   };
 
-  String get model => switch (kind) {
-    PartKind.cpu => 'VORTEX X${(value * 10).round()}',
-    PartKind.ram => 'NEXUS R${_n(value)}',
-    PartKind.ssd => 'PHANTOM S${_n(value)}',
-    PartKind.psu => 'TITAN P${_n(value)}',
-  };
+  String get model {
+    final series = switch (kind) {
+      PartKind.cpu => 'VORTEX',
+      PartKind.ram => 'NEXUS',
+      PartKind.ssd => 'PHANTOM',
+      PartKind.psu => 'TITAN',
+    };
+    final generation =
+        1 + shopParts.where((p) => p.kind == kind && p.value < value).length;
+    return '$series Mrk-$generation';
+  }
 
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',

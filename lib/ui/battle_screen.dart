@@ -26,6 +26,7 @@ class BattleScreen extends StatefulWidget {
     required this.files,
     this.startFloor = 1,
     this.onRunEnd,
+    this.timeTrial = false,
   });
 
   final Hardware hardware;
@@ -37,6 +38,7 @@ class BattleScreen extends StatefulWidget {
   /// Called once when the run ends; returns the reward. Null for debug
   /// runs, which give no reward.
   final RunEnd? onRunEnd;
+  final bool timeTrial;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
@@ -65,6 +67,7 @@ class _BattleScreenState extends State<BattleScreen>
     _engine = BattleEngine(
       hardware: widget.hardware,
       files: widget.files,
+      singleFloor: widget.timeTrial,
       startFloor: widget.startFloor,
     );
     _ticker = createTicker(_onTick)..start();
@@ -123,6 +126,11 @@ class _BattleScreenState extends State<BattleScreen>
     if (_finished) return;
     _finished = true;
     _ticker.stop();
+    if (widget.timeTrial) {
+      Navigator.of(context)
+          .pop((state: _engine.state, ms: (_engine.totalTime * 1000).round()));
+      return;
+    }
     final reward = widget.onRunEnd?.call(
       _engine.floor,
       startFloor: widget.startFloor,
@@ -175,7 +183,9 @@ class _BattleScreenState extends State<BattleScreen>
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'FLOOR ${e.floor} / $maxFloor',
+                                  widget.timeTrial
+                                      ? 'TRIAL  ${e.floor}F    ${e.totalTime.toStringAsFixed(2)}s'
+                                      : 'FLOOR ${e.floor} / $maxFloor',
                                   style: const TextStyle(
                                     fontSize: Fs.title,
                                     fontWeight: FontWeight.bold,

@@ -5,6 +5,7 @@ import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'ad_reward.dart';
 import 'battle_screen.dart';
+import 'boss_trials.dart';
 import 'cyber_space.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
@@ -38,106 +39,139 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            children: [
-              DiveGate(
-                floor: startFloor,
-                best: game.bestFloor,
-                height: MediaQuery.sizeOf(context).height < 700
-                    ? 100
-                    : (MediaQuery.sizeOf(context).height * .33).clamp(
-                        130.0,
-                        330.0,
-                      ),
-              ),
-              const SizedBox(height: 12),
-              InkWell(
-                key: const Key('home-program'),
-                onTap: () => _pick(context, game),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: MediaQuery.sizeOf(context).height < 700 ? 5 : 13,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: p.br,
-                    border: Border.all(color: p.line),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.terminal, color: p.accent),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '実行プログラム',
-                              style: TextStyle(color: p.muted, fontSize: 11),
-                            ),
-                            Text(
-                              game.selectedProgram?.name ?? '未セット',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 17,
-                              ),
-                            ),
-                          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DiveGate(
+                  floor: startFloor,
+                  best: game.bestFloor,
+                  height: MediaQuery.sizeOf(context).height < 700
+                      ? 100
+                      : (MediaQuery.sizeOf(context).height * .33).clamp(
+                          130.0,
+                          330.0,
                         ),
-                      ),
-                      if (game.selectedProgram != null)
-                        Text(
-                          '${gb(game.ramUsedGb())}GB',
-                          style: TextStyle(
-                            color: p.accent,
-                            fontWeight: FontWeight.bold,
+                ),
+                const SizedBox(height: 12),
+                InkWell(
+                  key: const Key('home-program'),
+                  onTap: () => _pick(context, game),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: MediaQuery.sizeOf(context).height < 700
+                          ? 5
+                          : 13,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: p.br,
+                      border: Border.all(color: p.line),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.terminal, color: p.accent),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '実行プログラム',
+                                style: TextStyle(color: p.muted, fontSize: 11),
+                              ),
+                              Text(
+                                game.selectedProgram?.name ?? '未セット',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 17,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      const SizedBox(width: 8),
-                      Icon(Icons.unfold_more, color: p.accent),
+                        if (game.selectedProgram != null)
+                          Text(
+                            '${gb(game.ramUsedGb())}GB',
+                            style: TextStyle(
+                              color: p.accent,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        const SizedBox(width: 8),
+                        Icon(Icons.unfold_more, color: p.accent),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  key: const Key('boss-trials'),
+                  style: secondaryButton(),
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const BossTrials())),
+                  child: Row(
+                    children: [
+                      Icon(Icons.timer_outlined, size: 18, color: p.accent),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text('ボスタイムアタック'),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.star,
+                        size: 16,
+                        color: Color(0xffffcb60),
+                      ),
+                      Text(' ${game.totalStars}/${trialFloors.length * 3}'),
+                      const Icon(Icons.chevron_right, size: 16),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton(
-                key: const Key('dailyBonus'),
-                style: secondaryButton(),
-                onPressed: game.dailyBonusAvailable
-                    ? () async {
-                        if (await earnAdReward(context, game)) {
-                          game.claimDailyBonus();
+                const SizedBox(height: 6),
+                OutlinedButton(
+                  key: const Key('dailyBonus'),
+                  style: secondaryButton(),
+                  onPressed: game.dailyBonusAvailable
+                      ? () async {
+                          if (await earnAdReward(context, game)) {
+                            game.claimDailyBonus();
+                          }
                         }
-                      }
-                    : null,
-                child: game.dailyBonusAvailable
-                    ? FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: PriceLabel(
-                          dailyBonusGold,
-                          prefix: '${adPrefix(game)}デイリーボーナス',
-                          reward: true,
+                      : null,
+                  child: game.dailyBonusAvailable
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: PriceLabel(
+                            dailyBonusGold,
+                            prefix: '${adPrefix(game)}デイリーボーナス',
+                            reward: true,
+                          ),
+                        )
+                      : const Text(
+                          'デイリーボーナス受け取り済み（0時に回復）',
+                          style: TextStyle(fontSize: Fs.body),
                         ),
-                      )
-                    : const Text(
-                        'デイリーボーナス受け取り済み（0時に回復）',
-                        style: TextStyle(fontSize: Fs.body),
-                      ),
-              ),
-              Center(
-                child: TextButton(
-                  onPressed: () => _confirmReset(context, game),
-                  child: Text(
-                    'セーブデータを消去（テスト用）',
-                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
+                ),
+                Center(
+                  child: TextButton(
+                    onPressed: () => _confirmReset(context, game),
+                    child: Text(
+                      'セーブデータを消去（テスト用）',
+                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         Padding(

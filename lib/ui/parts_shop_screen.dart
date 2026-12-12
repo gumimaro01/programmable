@@ -62,7 +62,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _ShopRow(
-                    title: 'ATLAS MK-${next?.level ?? game.rig.board.level}',
+                    title: 'ATLAS Mrk-${next?.level ?? game.rig.board.level}',
                     stats: [
                       (
                         'スペック',

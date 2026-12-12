@@ -145,26 +145,28 @@ class ChipArchive extends StatelessWidget {
           type: type,
           owned: game.ownedCount(type),
           onClose: () => Navigator.pop(ctx),
-          footer: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${r.label}の欠片  $balance / ${GameState.copyCost}個',
-                style: const TextStyle(color: Colors.white),
-              ),
-              const SizedBox(height: 6),
-              FilledButton(
-                onPressed: balance >= GameState.copyCost
-                    ? () => Navigator.pop(ctx, true)
-                    : null,
-                style: FilledButton.styleFrom(
-                  disabledForegroundColor: Colors.white60,
-                  disabledBackgroundColor: Colors.white12,
+          footer: type.secret
+              ? const Text('合成限定', style: TextStyle(color: Colors.white))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${r.label}の欠片  $balance / ${GameState.copyCost}個',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    const SizedBox(height: 6),
+                    FilledButton(
+                      onPressed: balance >= GameState.copyCost
+                          ? () => Navigator.pop(ctx, true)
+                          : null,
+                      style: FilledButton.styleFrom(
+                        disabledForegroundColor: Colors.white60,
+                        disabledBackgroundColor: Colors.white12,
+                      ),
+                      child: Text('欠片${GameState.copyCost}個で複製'),
+                    ),
+                  ],
                 ),
-                child: Text('欠片${GameState.copyCost}個で複製'),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -180,6 +182,7 @@ class ChipArchive extends StatelessWidget {
   Widget build(BuildContext context) {
     final game = GameScope.of(context);
     final p = context.pal;
+    final entries = game.archiveEntries;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -187,17 +190,17 @@ class ChipArchive extends StatelessWidget {
           children: [
             ScreenHeader(
               title: 'チップ図鑑',
-              trailing: '${game.discoveredCount} / ${BlockType.archive.length}',
+              trailing: '${game.discoveredCount} / ${entries.length}',
               leading: BackButton(onPressed: () => Navigator.pop(context)),
             ),
             LinearProgressIndicator(
-              value: game.discoveredCount / BlockType.archive.length,
+              value: game.discoveredCount / entries.length,
               minHeight: 3,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: Text(
-                '一覧で重複チップを解析すると、同レアの欠片${GameState.copyCost}個で登録済みチップを複製できます。',
+                '一覧で重複チップを解析すると、同レアの欠片${GameState.copyCost}個で登録済みの通常チップを複製できます。',
                 style: TextStyle(fontSize: 12, color: p.ink),
               ),
             ),
@@ -228,9 +231,9 @@ class ChipArchive extends StatelessWidget {
                   crossAxisSpacing: 6,
                   childAspectRatio: .59,
                 ),
-                itemCount: BlockType.archive.length,
+                itemCount: entries.length,
                 itemBuilder: (ctx, i) {
-                  final type = BlockType.archive[i];
+                  final type = entries[i];
                   final id = number(type);
                   if (!game.discovered(type)) {
                     return Container(
