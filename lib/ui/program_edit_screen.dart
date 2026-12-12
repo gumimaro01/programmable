@@ -108,7 +108,11 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
     final hw = game.hardware;
     final cost = game.costOf(file);
     final over = game.isOverRam(file);
-    final dps = estimateDps(game.toProgram(file), cpuSpeed: hw.cpuSpeed);
+    final dps = estimateDps(
+      game.toProgram(file),
+      cpuSpeed: hw.cpuSpeed,
+      ramSticks: hw.ramCount,
+    );
     return Scaffold(
       // The rename dialog's keyboard should not squash the editor.
       resizeToAvoidBottomInset: false,

@@ -211,28 +211,11 @@ class _BattleScreenState extends State<BattleScreen>
                                 'disruption-bar',
                                 '${e.floor}F の妨害',
                                 e.nextSkill == null
-                                    ? 'この敵は妨害を使いません。中ボスとボスは次の3種類の妨害を使います。'
-                                    : '${bossSkillsFor(e.floor).map((s) => switch (s) {
-                                        DisruptSkill.freeze => "フリーズ  2秒間停止",
-                                        DisruptSkill.clockDown => "クロックダウン  6秒間、速度−40%",
-                                        DisruptSkill.corrupt => "データ破損  5秒間、対象の威力−50%",
-                                      }).join("\n")}\nここで次の妨害と発動までの秒数を確認できます。',
+                                    ? 'この敵は妨害を使いません。中ボスは1種類、ボスは次の3種類の妨害を順番に使います。\n${DisruptSkill.values.map(disruptSummary).join("\n")}'
+                                    : '${bossSkillsFor(e.floor).map(disruptSummary).join("\n")}\nここで次の妨害と発動までの秒数を確認できます。',
                               ),
-                              const Tip(
-                                'duel',
-                                'フリーズ',
-                                '2秒間、プログラムの処理が止まります。制限時間は経過します。',
-                              ),
-                              const Tip(
-                                'duel',
-                                'クロックダウン',
-                                '6秒間、処理速度が40%低下します。再発動で残り時間が更新されます。',
-                              ),
-                              const Tip(
-                                'duel',
-                                'データ破損',
-                                '5秒間、対象となる攻撃・必殺チップの威力が半分になります。重なると対象が増えます。',
-                              ),
+                              for (final s in DisruptSkill.values)
+                                Tip('duel', s.label, disruptDetail(s)),
                               const Tip(
                                 'disruption-bar',
                                 'シールド',
@@ -505,11 +488,16 @@ class _ReceivedEffects extends StatelessWidget {
       if (e.frozenLeft > 0)
         (Icons.ac_unit, 'フリーズ', e.frozenLeft, const Color(0xff8eeeff)),
       if (e.clockDownLeft > 0)
-        (Icons.speed, '速度−40%', e.clockDownLeft, const Color(0xffffbc65)),
+        (
+          Icons.speed,
+          '速度−${((1 - clockDownSpeedFactor) * 100).round()}%',
+          e.clockDownLeft,
+          const Color(0xffffbc65),
+        ),
       if (e.corruptLeft > 0)
         (
           Icons.broken_image_outlined,
-          '威力−50%',
+          '威力−${((1 - corruptPowerFactor) * 100).round()}%',
           e.corruptLeft,
           const Color(0xffff759d),
         ),

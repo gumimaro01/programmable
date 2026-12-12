@@ -7,13 +7,22 @@ import 'program.dart';
 /// damage it deals over one full floor timer ([floorTimeLimit]) on a normal
 /// floor, divided by that time. Runs the real [BattleEngine] against an
 /// enemy that cannot die and sits at half HP, so HP-dependent effects
-/// (先制 / 処刑-type blocks) do not kick in. 0 for an empty file.
-double estimateDps(ProgramFile file, {double cpuSpeed = 1.0}) {
+/// (先制 / 処刑-type blocks) do not kick in. [ramSticks] is the number of
+/// fitted RAM sticks. 0 for an empty file.
+double estimateDps(
+  ProgramFile file, {
+  double cpuSpeed = 1.0,
+  int ramSticks = 1,
+}) {
   if (file.blocks.isEmpty) return 0;
   final engine = BattleEngine(
     hardware: Hardware(
       cpuSpeed: cpuSpeed,
-      ramGb: [file.totalCostGb + 1],
+      // Same capacity split over [ramSticks] sticks (並列攻撃 counts them).
+      ramGb: List.filled(
+        ramSticks < 1 ? 1 : ramSticks,
+        (file.totalCostGb + 1) / (ramSticks < 1 ? 1 : ramSticks),
+      ),
       ssdBlocks: file.blocks.length,
     ),
     files: [file],

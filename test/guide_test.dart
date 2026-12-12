@@ -151,7 +151,7 @@ void main() {
     expect(game.inventory, isEmpty);
   });
   test('existing top power supplies use 1100W', () {
-    final g = GameState(gold: 30000);
+    final g = GameState(gold: 120000);
     g.buyPart(partCatalog['psu_380']!);
     g.fitPart(
       g.rig.spare(PartKind.psu).single,

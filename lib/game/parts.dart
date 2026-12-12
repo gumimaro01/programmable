@@ -68,11 +68,11 @@ class PartSpec {
           ? 2
           : 3,
     PartKind.psu =>
-      value < 140
+      value < 200
           ? 0
-          : value < 200
+          : value < 400
           ? 1
-          : value < 380
+          : value < 800
           ? 2
           : 3,
   };
@@ -352,11 +352,48 @@ const shopParts = <PartSpec>[
     price: 12000,
   ),
   PartSpec(
+    id: 'psu_400',
+    kind: PartKind.psu,
+    value: 400,
+    power: 0,
+    price: 20000,
+  ),
+  PartSpec(
+    id: 'psu_500',
+    kind: PartKind.psu,
+    value: 500,
+    power: 0,
+    price: 30000,
+  ),
+  PartSpec(
+    id: 'psu_650',
+    kind: PartKind.psu,
+    value: 650,
+    power: 0,
+    price: 45000,
+  ),
+  PartSpec(
+    id: 'psu_800',
+    kind: PartKind.psu,
+    value: 800,
+    power: 0,
+    price: 65000,
+  ),
+  PartSpec(
+    id: 'psu_950',
+    kind: PartKind.psu,
+    value: 950,
+    power: 0,
+    price: 90000,
+  ),
+  // Kept as psu_380 so saves that bought the old top model own the
+  // 1100W one.
+  PartSpec(
     id: 'psu_380',
     kind: PartKind.psu,
     value: 1100,
     power: 0,
-    price: 30000,
+    price: 120000,
     role: '最上位',
   ),
 ];

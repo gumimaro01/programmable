@@ -218,6 +218,7 @@ typedef RunReward = ({int gold, int chips});
 /// the format changes and teach [GameState.restore] to read older versions.
 /// v2: energy replaced by chips, ad limits, ad removal and transfer state.
 /// v3: persistent chip discoveries and per-rarity analysis fragments.
+/// v4: boss time trial records (retired in v5; ignored when read).
 /// v5: remember completion of the interactive introduction.
 const int saveVersion = 5;
 

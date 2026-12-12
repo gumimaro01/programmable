@@ -3,7 +3,11 @@
 //   clears all 1000 floors,
 // - from 990F, that build clears 1000F in about one minute,
 // - the same build without fusion does not reach 1000F, and
-// - the starting gear stops at the 100F boss.
+// - the starting gear stops at the 100F boss,
+// - on the fullest legal rig (1100W, 6 x 24GB RAM, 48 chips), LR/XR
+//   chip-count builds at +0 still do not reach 1000F, and
+// - the secret ZR chips at +0 clear 1000F about as fast as SSR +5 (strong,
+//   but not a one-shot of every floor).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/balance.dart';
 import 'package:programmable/battle/battle_engine.dart';
@@ -75,6 +79,40 @@ Map<int, double> runAll(BattleEngine e) {
   }
   return entered;
 }
+
+/// The biggest legal rig: every slot filled with the top parts.
+Hardware fullRig() {
+  final rig = Rig(boardIndex: boardLevels.length - 1);
+  OwnedPart fitted(PartKind k) => rig.fitted(k).first;
+  expect(
+    rig.fit(rig.add(shop('psu_380')), replacing: fitted(PartKind.psu)),
+    isNull,
+  );
+  expect(
+    rig.fit(rig.add(shop('cpu_3_5')), replacing: fitted(PartKind.cpu)),
+    isNull,
+  );
+  expect(
+    rig.fit(rig.add(shop('ram_24')), replacing: fitted(PartKind.ram)),
+    isNull,
+  );
+  for (var i = 1; i < boardLevels.last.ramSlots; i++) {
+    expect(rig.fit(rig.add(shop('ram_24'))), isNull);
+  }
+  expect(
+    rig.fit(rig.add(shop('ssd_16')), replacing: fitted(PartKind.ssd)),
+    isNull,
+  );
+  for (var i = 1; i < boardLevels.last.ssdSlots; i++) {
+    expect(rig.fit(rig.add(shop('ssd_16'))), isNull);
+  }
+  expect(rig.powerUsed, lessThanOrEqualTo(rig.powerLimit));
+  return rig.hardware;
+}
+
+List<BlockType> repeat(List<BlockType> unit, int n) => [
+  for (var i = 0; i < n; i++) ...unit,
+];
 
 void main() {
   test('HP curve values', () {
@@ -162,5 +200,57 @@ void main() {
     runAll(e);
     expect(e.state, BattleState.timeOver);
     expect(e.floor, 100);
+  });
+
+  test('the fullest rig is legal: 144GB RAM, 48 chips, CPU 3.5x', () {
+    final h = fullRig();
+    expect(h.totalRamGb, 144);
+    expect(h.ssdBlocks, 48);
+    expect(h.cpuSpeed, 3.5);
+  });
+
+  test(
+    'LR/XR chip-count builds at +0 stop before 1000F on the fullest rig',
+    () {
+      final h = fullRig();
+      for (final blocks in [
+        [
+          BlockType.fullThrottle,
+          BlockType.firewall,
+          ...repeat([BlockType.heavyCharge, BlockType.finale], 19),
+          ...repeat([BlockType.jab], 8),
+        ],
+        [
+          BlockType.fullThrottle,
+          BlockType.firewall,
+          ...repeat([BlockType.limitBreak, BlockType.grandFinale], 13),
+          ...repeat([BlockType.jab], 18),
+        ],
+      ]) {
+        final e = BattleEngine(
+          hardware: h,
+          files: [leveled('main.prg', blocks, 0)],
+        );
+        runAll(e);
+        expect(e.state, BattleState.timeOver);
+        expect(e.floor, lessThan(maxFloor));
+      }
+    },
+  );
+
+  test('secret ZR at +0 clears 1000F, 990F to 1000F takes 40-75s', () {
+    final e = BattleEngine(
+      hardware: fullRig(),
+      files: [
+        leveled('main.prg', [
+          BlockType.firewall,
+          ...repeat([BlockType.infinityCore, BlockType.singularity], 13),
+          ...repeat([BlockType.jab], 20),
+        ], 0),
+      ],
+    );
+    final entered = runAll(e);
+    expect(e.state, BattleState.cleared);
+    expect(e.totalTime - entered[990]!, inInclusiveRange(40, 75));
   });
 }
