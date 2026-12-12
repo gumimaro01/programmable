@@ -65,7 +65,7 @@ class ShieldCharge {
   final bool viaLoop;
 }
 
-/// Runs one program file on one RAM stick.
+/// Runs the selected program using the pooled RAM.
 ///
 /// A block's effect fires when its processing time finishes. Every block
 /// takes `0.5s / cpuSpeed`. MOD blocks collect power, speed and hit bonuses
@@ -329,24 +329,18 @@ class BattleEngine {
     required List<ProgramFile> files,
     this.startFloor = 1,
   }) : runners = [
-         for (final f in files.take(hardware.ramCount))
-           ProgramRunner(f, hardware.cpuSpeed),
+         if (files.length == 1) ProgramRunner(files.single, hardware.cpuSpeed),
        ] {
-    if (runners.isEmpty) {
-      throw ArgumentError('実行するプログラムファイルがありません');
+    if (files.length != 1) {
+      throw ArgumentError('実行するプログラムファイルを1つ選択してください');
     }
-    for (final r in runners) {
-      final errors = r.file.validate(
-        ssdBlocks: hardware.ssdBlocks,
-        ramGb: hardware.totalRamGb,
-      );
-      if (errors.isNotEmpty) {
-        throw ArgumentError('${r.file.name}: ${errors.join(', ')}');
-      }
-    }
-    final used = runners.fold(0.0, (a, r) => a + r.file.totalCostGb);
-    if (used > hardware.totalRamGb + 1e-9) {
-      throw ArgumentError('RAM超過: 合計 $used/${hardware.totalRamGb}GB');
+    final file = files.single;
+    final errors = file.validate(
+      ssdBlocks: hardware.ssdBlocks,
+      ramGb: hardware.totalRamGb,
+    );
+    if (errors.isNotEmpty) {
+      throw ArgumentError('${file.name}: ${errors.join(', ')}');
     }
     if (startFloor < 1 || startFloor > maxFloor) {
       throw ArgumentError.value(startFloor, 'startFloor');

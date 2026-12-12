@@ -97,7 +97,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     _row('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
-                    _row('RAM', hw.ramGb.map((g) => '${gb(g)}GB').join(' + ')),
+                    _row('RAM', '${gb(hw.totalRamGb)}GB'),
                     _row('SSD容量', '${hw.ssdBlocks}チップ'),
                     _row('GPU', '未搭載'),
                   ],
@@ -113,11 +113,7 @@ class HomeScreen extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
-                    for (var i = 0; i < game.ramAssignment.length; i++)
-                      _row(
-                        'RAM ${i + 1}',
-                        game.ramAssignment[i]?.name ?? '（空き）',
-                      ),
+                    _row('プログラム', game.selectedProgram?.name ?? '（空き）'),
                   ],
                 ),
               ),
@@ -143,7 +139,7 @@ class HomeScreen extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text(
-                    '実行できるファイルがありません。カスタマイズでRAMにファイルを割り当ててください',
+                    '実行できるファイルがありません。カスタマイズでプログラムをセットしてください',
                     style: TextStyle(fontSize: Fs.caption, color: p.danger),
                   ),
                 ),

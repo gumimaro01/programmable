@@ -11,9 +11,7 @@
 //   --level=<n>     every block is at fusion level +n (0-10)
 //
 // A file's score is the enemy HP it removes in [simSeconds] starting at
-// [startFloor] on CPU 1.0x, with six RAM sticks all running that file (so
-// blocks that scale with the number of files are counted fairly), divided
-// by six. Files are built block by block with a beam search; a partial file
+// [startFloor] on CPU 1.0x with one device program. A partial file
 // is ranked by its best score after adding one more attack or special block.
 import 'dart:io';
 import 'dart:math' as math;
@@ -26,7 +24,6 @@ import 'package:programmable/battle/program.dart';
 
 const int startFloor = 951;
 const double simSeconds = 12;
-const int copies = 6;
 
 /// Highest rarity used, and the fusion level of every block (see options).
 Rarity maxRarity = Rarity.values.last;
@@ -39,12 +36,8 @@ double score(List<BlockType> blocks, double ramGb, int ssd, {double cpu = 1}) {
     levels: List.filled(blocks.length, level),
   );
   final e = BattleEngine(
-    hardware: Hardware(
-      cpuSpeed: cpu,
-      ramGb: List.filled(copies, ramGb),
-      ssdBlocks: ssd,
-    ),
-    files: List.filled(copies, file),
+    hardware: Hardware(cpuSpeed: cpu, ramGb: [ramGb], ssdBlocks: ssd),
+    files: [file],
     startFloor: startFloor,
   );
   e.tick(simSeconds);
@@ -53,7 +46,7 @@ double score(List<BlockType> blocks, double ramGb, int ssd, {double cpu = 1}) {
     removed += enemyHpForFloor(f);
   }
   removed += e.enemyMaxHp - e.enemyHp;
-  return removed / copies;
+  return removed.toDouble();
 }
 
 double cost(List<BlockType> b) => b.fold(0.0, (s, x) => s + x.costGb);

@@ -620,12 +620,14 @@ class BlockDetailBody extends StatelessWidget {
     this.note,
     this.footer,
     this.owned,
+    this.onClose,
   });
   final BlockType type;
   final int level;
   final String? note;
   final Widget? footer;
   final int? owned;
+  final VoidCallback? onClose;
 
   Widget _line(String label, String value) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -728,6 +730,16 @@ class BlockDetailBody extends StatelessWidget {
                         fontSize: 12,
                       ),
                     ),
+                    if (onClose != null)
+                      IconButton(
+                        tooltip: '詳細を閉じる',
+                        onPressed: onClose,
+                        icon: const Icon(
+                          Icons.close,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),

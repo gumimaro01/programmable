@@ -98,11 +98,11 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   ),
                 )
               : GridView.count(
-                  padding: const EdgeInsets.all(16),
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.62,
+                  padding: const EdgeInsets.all(8),
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 5,
+                  crossAxisSpacing: 5,
+                  childAspectRatio: 0.68,
                   children: [
                     for (final c in cards)
                       ChipCard(
@@ -127,6 +127,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: _Detail(
+                  onClose: () => setState(() => _selected = null),
                   type: selected.type,
                   level: selected.level,
                   game: game,
@@ -166,11 +167,12 @@ class _Detail extends StatelessWidget {
     required this.level,
     required this.game,
     required this.onFuse,
+    required this.onClose,
   });
   final BlockType type;
   final int level;
   final GameState game;
-  final VoidCallback onFuse;
+  final VoidCallback onFuse, onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -178,6 +180,7 @@ class _Detail extends StatelessWidget {
     final material = target == null ? null : game.fusionMaterial(type, target);
     final maxed = level >= maxBlockLevel;
     return BlockDetailBody(
+      onClose: onClose,
       type: type,
       level: level,
       owned: game.ownedCountAt(type, level),

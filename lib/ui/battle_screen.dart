@@ -290,7 +290,7 @@ class _BlockStrip extends StatelessWidget {
         children: [
           for (var r = 0; r < runners.length; r++) ...[
             if (r > 0) const SizedBox(width: 12),
-            _FileLabel(index: r, runner: runners[r]),
+            _FileLabel(runner: runners[r]),
             for (var i = 0; i < runners[r].file.blocks.length; i++)
               Padding(
                 padding: const EdgeInsets.only(left: 6),
@@ -332,10 +332,9 @@ class _BlockStrip extends StatelessWidget {
   }
 }
 
-/// "RAM1 / main.prg" at the start of each file's blocks.
+/// "RUN / main.prg" at the start of each file's blocks.
 class _FileLabel extends StatelessWidget {
-  const _FileLabel({required this.index, required this.runner});
-  final int index;
+  const _FileLabel({required this.runner});
   final ProgramRunner runner;
 
   @override
@@ -348,7 +347,7 @@ class _FileLabel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'RAM${index + 1}',
+            'RUN',
             style: TextStyle(
               fontSize: Fs.caption,
               fontWeight: FontWeight.bold,

@@ -6,6 +6,7 @@ import '../services/services.dart';
 import 'mining_screen.dart';
 import 'parts_shop_screen.dart';
 import 'widgets.dart';
+import 'shop_art.dart';
 
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
@@ -55,14 +56,14 @@ class ShopScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _ShopItem(
-                item: _Item.normal,
+                item: ShopArt.normal,
                 title: 'ノーマルガチャ',
                 subtitle: 'ゴールドか$adNoteで回す',
                 onTap: () => open(GachaKind.normal),
               ),
               const SizedBox(height: 8),
               _ShopItem(
-                item: _Item.rare,
+                item: ShopArt.rare,
                 title: game.isGachaUnlocked(GachaKind.rare)
                     ? 'レアガチャ'
                     : 'レアガチャ（${GachaKind.rare.unlockFloor}F到達で解放）',
@@ -71,7 +72,7 @@ class ShopScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _ShopItem(
-                item: _Item.parts,
+                item: ShopArt.parts,
                 title: 'パーツショップ',
                 subtitle: 'CPU・RAM・SSD・電源の購入と基板の強化',
                 onTap: () => Navigator.of(context).push(
@@ -80,7 +81,7 @@ class ShopScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _ShopItem(
-                item: _Item.adFree,
+                item: ShopArt.adFree,
                 title: game.adsRemoved ? '広告除去（購入済み）' : '広告除去',
                 subtitle: game.adsRemoved
                     ? '広告バーが消え、広告の報酬を広告なしで受け取れます'
@@ -111,17 +112,6 @@ class ShopScreen extends StatelessWidget {
   }
 }
 
-/// Four sprites in reading order, sharing one transparent texture.
-enum _Item {
-  normal(Color(0xff4aecc6)),
-  rare(Color(0xffc491ff)),
-  parts(Color(0xffffb455)),
-  adFree(Color(0xff6abbff));
-
-  const _Item(this.tint);
-  final Color tint;
-}
-
 class _ShopItem extends StatelessWidget {
   const _ShopItem({
     required this.item,
@@ -129,7 +119,7 @@ class _ShopItem extends StatelessWidget {
     required this.subtitle,
     this.onTap,
   });
-  final _Item item;
+  final ShopArt item;
   final String title, subtitle;
   final VoidCallback? onTap;
 
@@ -161,28 +151,7 @@ class _ShopItem extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 9),
             child: Row(
               children: [
-                ExcludeSemantics(
-                  child: SizedBox.square(
-                    dimension: size,
-                    child: ClipRect(
-                      child: OverflowBox(
-                        minWidth: size * 2,
-                        maxWidth: size * 2,
-                        minHeight: size * 2,
-                        maxHeight: size * 2,
-                        alignment: Alignment(
-                          item.index.isEven ? -1 : 1,
-                          item.index < 2 ? -1 : 1,
-                        ),
-                        child: Image.asset(
-                          'assets/shop/items.webp',
-                          key: Key('shop-art-${item.name}'),
-                          filterQuality: FilterQuality.medium,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                ShopPicture(item, size),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(

@@ -7,6 +7,28 @@ import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/ui/home_shell.dart';
 
 void main() {
+  testWidgets('four chips per row and close detail on a narrow phone', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ProgrammableApp(state: GameState()));
+    await t.tap(find.text('チップ一覧'));
+    await t.pumpAndSettle();
+    final grid = t.widget<GridView>(find.byType(GridView).first);
+    expect(
+      (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
+          .crossAxisCount,
+      4,
+    );
+    await t.tap(find.byKey(const Key('chip-normalAttack-0')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('詳細を閉じる'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('fuse-chip')), findsNothing);
+  });
+
   test('fusion descriptions scale only the battle values', () {
     expect(blockDescription(BlockType.normalAttack, 1), '威力17の基本攻撃');
     expect(blockDescription(BlockType.virus, 1), contains('13ダメージを5回'));
@@ -93,12 +115,12 @@ void main() {
     final tray = find.byKey(const Key('equipment-tray'));
     await t.tap(find.descendant(of: tray, matching: find.text(f.name)));
     await t.pumpAndSettle();
-    expect(game.ramAssignment.first, f);
+    expect(game.selectedProgram, f);
     expect(tray, findsNothing);
     await t.tap(slot);
     await t.pumpAndSettle();
     await t.tap(find.text('解除'));
     await t.pumpAndSettle();
-    expect(game.ramAssignment.first, isNull);
+    expect(game.selectedProgram, isNull);
   });
 }

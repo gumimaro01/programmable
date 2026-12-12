@@ -169,7 +169,7 @@ class _FileTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final game = GameScope.of(context);
-    final ram = game.ramSlotOf(file);
+    final selected = game.selectedProgram == file;
     final over = game.isOverRam(file);
     return InkWell(
       onTap: onTap,
@@ -195,8 +195,7 @@ class _FileTile extends StatelessWidget {
                     size: 40,
                     color: fileColorOf(file.color, p.accent),
                   ),
-                  if (ram != null)
-                    Positioned(top: 0, right: 0, child: Tag('RAM${ram + 1}')),
+                  if (selected) Positioned(top: 0, right: 0, child: Tag('SET')),
                 ],
               ),
             ),
