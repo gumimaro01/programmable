@@ -513,7 +513,9 @@ class BattleEngine {
       case BlockEffect.floorScale:
         power += (floor / b.perUnit).floor();
       case BlockEffect.parallel:
-        power *= runners.length;
+        // One program runs at a time, so "parallel" scales with the RAM
+        // sticks fitted instead (1 to 6).
+        power *= math.max(1, hardware.ramCount);
       default:
         break;
     }

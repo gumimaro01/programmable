@@ -100,14 +100,14 @@ int enemyHpForFloor(int floor) {
 // PLACEHOLDERs (the spec names the skills but gives no values).
 
 enum DisruptSkill {
-  /// All program files stop processing for [freezeSeconds].
+  /// The device program stops processing for [freezeSeconds].
   freeze('フリーズ'),
 
-  /// All program files process at [clockDownSpeedFactor] for
+  /// The device program processes at [clockDownSpeedFactor] for
   /// [clockDownSeconds]. A new cast restarts the timer; it does not stack.
   clockDown('クロックダウン'),
 
-  /// In every file, the strongest attack or special block not yet corrupted
+  /// The strongest attack or special block not yet corrupted
   /// deals x[corruptPowerFactor] for [corruptSeconds]. A new cast corrupts
   /// one more block and restarts the timer for all of them.
   corrupt('データ破損');
@@ -134,6 +134,30 @@ const double clockDownSeconds = 6;
 /// データ破損: power factor of a corrupted block, and how long it lasts.
 const double corruptPowerFactor = 0.5;
 const double corruptSeconds = 5;
+
+String _secs(double s) =>
+    s == s.roundToDouble() ? s.toStringAsFixed(0) : s.toStringAsFixed(1);
+
+int _percentLess(double factor) => ((1 - factor) * 100).round();
+
+/// One-line summary for help text, e.g. "フリーズ  2秒間停止". Built from the
+/// constants above so the help never drifts from the battle numbers.
+String disruptSummary(DisruptSkill s) => switch (s) {
+  DisruptSkill.freeze => 'フリーズ  ${_secs(freezeSeconds)}秒間停止',
+  DisruptSkill.clockDown =>
+    'クロックダウン  ${_secs(clockDownSeconds)}秒間、速度−${_percentLess(clockDownSpeedFactor)}%',
+  DisruptSkill.corrupt =>
+    'データ破損  ${_secs(corruptSeconds)}秒間、対象の威力−${_percentLess(corruptPowerFactor)}%',
+};
+
+/// Longer help text for [s].
+String disruptDetail(DisruptSkill s) => switch (s) {
+  DisruptSkill.freeze => '${_secs(freezeSeconds)}秒間、プログラムの処理が止まります。制限時間は経過します。',
+  DisruptSkill.clockDown =>
+    '${_secs(clockDownSeconds)}秒間、処理速度が${_percentLess(clockDownSpeedFactor)}%低下します。再発動で残り時間が更新されます。',
+  DisruptSkill.corrupt =>
+    '${_secs(corruptSeconds)}秒間、対象となる攻撃・必殺チップの威力が${_percentLess(corruptPowerFactor)}%低下します。重なると対象が増えます。',
+};
 
 /// Skills the boss on [floor] uses, in order; it repeats the list. Normal
 /// floors have none. Each mid-boss uses one skill (10F フリーズ, 20F

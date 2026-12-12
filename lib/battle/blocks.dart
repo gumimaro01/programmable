@@ -98,7 +98,7 @@ enum BlockEffect {
   /// +1 power for every [BlockType.perUnit] floors.
   floorScale,
 
-  /// power x number of program files running.
+  /// power x number of RAM sticks fitted.
   parallel,
 
   /// +[BlockType.perUnit] power for each earlier run of this block on this
@@ -436,9 +436,9 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.r,
     costGb: 2,
-    power: 7,
+    power: 8,
     effect: BlockEffect.parallel,
-    desc: '威力7×実行中のファイル数',
+    desc: '威力8×装着しているRAMの枚数',
   ),
   solo(
     label: '一点集中',
@@ -712,9 +712,9 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.ssr,
     costGb: 6,
-    power: 15,
+    power: 20,
     effect: BlockEffect.parallel,
-    desc: '威力15×実行中のファイル数',
+    desc: '威力20×装着しているRAMの枚数',
   ),
   zeroDay(
     label: 'ゼロデイ',
@@ -1117,18 +1117,18 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.zr,
     costGb: 6,
-    power: 120,
+    power: 40,
     effect: BlockEffect.finale,
-    desc: '威力120×このファイルのチップ数',
+    desc: '威力40×このファイルのチップ数',
   ),
   infinityCore(
     label: '無限機関',
     category: BlockCategory.mod,
     rarity: Rarity.zr,
     costGb: 4,
-    powerBonus: 5,
-    speedBonus: 2,
-    desc: '次の攻撃の威力+500%、処理速度+200%',
+    powerBonus: 2.5,
+    speedBonus: 1,
+    desc: '次の攻撃の威力+250%、処理速度+100%',
   );
 
   bool get secret => rarity == Rarity.zr;
