@@ -7,6 +7,7 @@ import 'package:programmable/services/services.dart';
 import 'package:programmable/ui/chip_finish.dart';
 import 'package:programmable/ui/hacking_screen.dart';
 import 'package:programmable/ui/customize_screen.dart';
+import 'package:programmable/ui/widgets.dart' show Meter;
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/game/parts.dart';
 
@@ -76,6 +77,10 @@ void main() {
       );
       final board = find.byKey(const Key('system-board'));
       final power = find.byKey(const Key('power-bay'));
+      expect(
+        t.widget<Meter>(find.byType(Meter)).color,
+        const Color(0xffffc772),
+      );
       for (final kind in PartKind.values) {
         final part = state.rig.fitted(kind).first;
         expect(

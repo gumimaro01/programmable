@@ -223,6 +223,7 @@ class _Arena extends CustomPainter {
     c.save();
     c.translate(b.dx - side / 2, b.dy - side / 2);
     EnemyPainter(
+      time: time,
       floor: floor,
       rank: rank,
       hitFlash: hit,
