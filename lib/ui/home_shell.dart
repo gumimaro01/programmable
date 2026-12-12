@@ -124,7 +124,8 @@ class BannerFrame extends StatelessWidget {
         child: MediaQuery.removePadding(
           context: context,
           removeBottom: true,
-          child: child,
+          // Both pages are transparent at the midpoint of a route fade.
+          child: ColoredBox(color: Colors.black, child: child),
         ),
       ),
       Material(child: AdSlot(showAd: !GameScope.of(context).adsRemoved)),
