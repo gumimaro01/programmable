@@ -49,16 +49,23 @@ EnemyRank rankForFloor(int floor) {
 /// Enemy HP of a normal enemy on floor 1.
 const double enemyHpBase = 60;
 
-/// Enemy HP grows as `enemyHpBase + enemyHpScale x (floor - 1) ^
-/// enemyHpExponent`.
+/// Extra HP that builds up over the first [enemyHpEarlyFloors] floors (+0 on
+/// 1F, the full amount from 11F), so that the starting gear (CPU 0.8x, a
+/// program of 通常攻撃 only) is stopped by the 20F mid-boss.
+const double enemyHpEarly = 100;
+const int enemyHpEarlyFloors = 10;
+
+/// Enemy HP grows as `enemyHpBase + early + enemyHpScale x (floor - 1) ^
+/// enemyHpExponent`, where early is [enemyHpEarly] reached over the first
+/// [enemyHpEarlyFloors] floors.
 ///
 /// Tuned with test/floor_curve_test.dart so that:
 /// - a Lv5 board with CPU 3.5x, RAM 24GB + 10GB and SSD 16 can run a
 ///   single SSR-or-lower +5 program through 1000F, taking about 60 seconds
 ///   from 990F to victory;
 /// - the same program without fusion (+0) does not reach 1000F;
-/// - the starting gear (CPU 1.0x, one RAM 4GB running 増幅 → 重撃) stops at
-///   the 100F boss.
+/// - the starting gear (CPU 0.8x, one RAM 4GB running 通常攻撃 only) stops
+///   at the 20F mid-boss, and CPU 1.0x gets past it.
 /// If stronger parts or blocks are added, retune these with that test.
 const double enemyHpScale = 0.98;
 const double enemyHpExponent = 1.42;
@@ -75,15 +82,18 @@ const double midBossHpMultiplier = 3.0;
 const double bossHpMultiplier = 8.0;
 
 /// Enemy HP for a floor, x3 for mid-bosses and x8 for big bosses.
-/// Examples: 1F 60, 10F 247, 100F boss 5,884, 995F 35,305,
-/// 1000F boss 285,884.
+/// Examples: 1F 60, 10F mid-boss 517, 20F mid-boss 673, 100F boss 6,692,
+/// 995F 35,504, 1000F boss 287,484.
 int enemyHpForFloor(int floor) {
   final late =
       1 +
       enemyHpLateBoost *
           math.pow((floor - 1) / (maxFloor - 1), enemyHpLateExponent);
+  final early = enemyHpEarly * math.min(1.0, (floor - 1) / enemyHpEarlyFloors);
   final base =
-      (enemyHpBase + enemyHpScale * math.pow(floor - 1, enemyHpExponent)) *
+      (enemyHpBase +
+          early +
+          enemyHpScale * math.pow(floor - 1, enemyHpExponent)) *
       late;
   final mult = switch (rankForFloor(floor)) {
     EnemyRank.normal => 1.0,

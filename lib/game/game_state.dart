@@ -249,7 +249,7 @@ class GameState extends ChangeNotifier {
       for (final t in [
         BlockType.normalAttack,
         BlockType.normalAttack,
-        BlockType.heavyAttack,
+        BlockType.normalAttack,
       ]) {
         addBlock(main, t);
       }
@@ -257,15 +257,12 @@ class GameState extends ChangeNotifier {
     if (this.files.isNotEmpty) _selectedProgram = this.files.first;
   }
 
-  /// PLACEHOLDER starter set.
+  /// Starter chips: 通常攻撃 only, all of them in main.prg. With the
+  /// starter CPU (VORTEX Mrk-1, 0.8x) this stops at the 20F mid-boss.
   static const _starterInventory = [
     BlockType.normalAttack,
     BlockType.normalAttack,
     BlockType.normalAttack,
-    BlockType.heavyAttack,
-    BlockType.boost,
-    BlockType.clockUp,
-    BlockType.loop,
   ];
 
   final math.Random _random;

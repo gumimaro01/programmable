@@ -24,7 +24,17 @@ class Duel extends StatelessWidget {
     required this.chip,
     required this.pulse,
     required this.counter,
+    this.dissolve,
+    this.ripples = const [],
   });
+
+  /// A destroyed boss fading out: 0 just beaten, 1 gone; null otherwise.
+  /// It shakes harder and fainter as it goes, with no beam or flash.
+  final double? dissolve;
+
+  /// Seconds since each of the destroyed boss's blasts: one ring each,
+  /// spreading out from around the boss and fading.
+  final List<double> ripples;
   final int defeated;
   final double burst;
   final int floor, damage, shields, strike;
@@ -55,6 +65,8 @@ class Duel extends StatelessWidget {
               strike,
               defeated,
               still ? 0 : burst,
+              dissolve,
+              still ? const [] : ripples,
             ),
           ),
           const Positioned(
@@ -114,8 +126,12 @@ class _Arena extends CustomPainter {
     this.strike,
     this.defeated,
     this.burst,
+    this.dissolve,
+    this.ripples,
   );
   final AppPalette palette;
+  final double? dissolve;
+  final List<double> ripples;
   final int defeated;
   final double burst;
   final int floor, shields, strike;
@@ -182,7 +198,7 @@ class _Arena extends CustomPainter {
     }
 
     halo(a, aqua, time);
-    if (burst == 0 || defeated != floor) {
+    if (dissolve == null && (burst == 0 || defeated != floor)) {
       halo(b, const Color(0xffff4777), -time);
     }
     c.save();
@@ -248,7 +264,10 @@ class _Arena extends CustomPainter {
       c.restore();
     }
 
-    if (burst == 0) {
+    final fading = dissolve;
+    if (fading != null) {
+      _fadeOut(c, b, r, fading, () => enemy(floor, rank, 1, 0));
+    } else if (burst == 0) {
       enemy(floor, rank, 1, hit);
     } else {
       final progress = 1 - burst;
@@ -470,8 +489,66 @@ class _Arena extends CustomPainter {
     c.drawCircle(end, r * hit * .23, Paint()..color = Colors.white);
   }
 
+  /// The destroyed boss: drawn by [draw] at [center], shaking harder and
+  /// fading out as [k] goes 0 → 1, while rings spread from around it like
+  /// explosions ([ripples]).
+  void _fadeOut(
+    Canvas c,
+    Offset center,
+    double r,
+    double k,
+    void Function() draw,
+  ) {
+    final alpha = (1 - k) * (1 - k * .3);
+    if (alpha > 0.01) {
+      final shake = r * (.03 + .16 * k);
+      final dx = time == 0 ? 0.0 : shake * math.sin(time * 71);
+      final dy = time == 0 ? 0.0 : shake * .6 * math.cos(time * 53);
+      c.saveLayer(
+        null,
+        Paint()..color = Colors.white.withValues(alpha: alpha.clamp(0, 1)),
+      );
+      c.translate(dx, dy);
+      draw();
+      c.restore();
+    }
+    final tint = switch (rank) {
+      EnemyRank.boss => const Color(0xffffd576),
+      _ => const Color(0xff7deaff),
+    };
+    const life = .9;
+    final pen = Paint()..style = PaintingStyle.stroke;
+    for (var i = 0; i < ripples.length; i++) {
+      final age = ripples[i] / life;
+      if (age >= 1) continue;
+      final last = i == ripples.length - 1 && k >= .9;
+      // Each blast goes off at a different spot on the boss; the last
+      // one is in the middle and the biggest.
+      final at = last || i == 0
+          ? center
+          : center + Offset.fromDirection(i * 2.4, r * (.35 + i % 3 * .15));
+      final grow = Curves.easeOut.transform(age);
+      final size = r * (last ? 2.4 : 1.5);
+      for (var ring = 0; ring < 2; ring++) {
+        final radius = size * (.15 + grow) * (1 - ring * .35);
+        if (radius <= 0) continue;
+        c.drawCircle(
+          at,
+          radius,
+          pen
+            ..color = (ring == 0 ? tint : Colors.white).withValues(
+              alpha: (1 - age) * (ring == 0 ? .9 : .6),
+            )
+            ..strokeWidth = (last ? 4 : 2.5) * (1 - age) + 1,
+        );
+      }
+    }
+  }
+
   @override
   bool shouldRepaint(_Arena old) =>
+      old.dissolve != dissolve ||
+      old.ripples.length != ripples.length ||
       old.burst != burst ||
       old.defeated != defeated ||
       old.time != time ||

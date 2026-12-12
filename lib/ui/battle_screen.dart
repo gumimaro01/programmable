@@ -76,19 +76,31 @@ class _BattleScreenState extends State<BattleScreen>
   /// for its sound ([defeatHold]) before the next floor starts.
   double _holdLeft = 0;
 
-  /// How long the current defeat burst lasts (longer for bosses).
-  double _burstSeconds = .36;
+  /// How long the defeat burst of a normal enemy lasts.
+  static const _burstSeconds = .36;
 
   /// The destroyed boss shown while [_holdLeft] runs, and its max HP.
   int _beatenFloor = 0, _beatenMaxHp = 0;
 
-  /// Seconds since the boss was destroyed, its explosion times
-  /// ([blastsFor]) and how many have gone off.
+  /// Seconds since the boss was destroyed and its explosion times
+  /// ([blastsFor]). Each one sends a ring out from the boss.
   double _holdTime = 0;
   List<double> _blasts = const [];
-  int _blastsDone = 0;
 
   bool get _holding => _holdLeft > 0;
+
+  /// How far a destroyed boss has faded out: 0 just beaten, 1 gone. It
+  /// shakes harder and grows fainter until the last blast has passed.
+  double get _dissolve {
+    if (_blasts.isEmpty) return 1;
+    return (_holdTime / (_blasts.last + 0.5)).clamp(0.0, 1.0);
+  }
+
+  /// Seconds since each blast that has gone off (its ring's age).
+  List<double> get _ripples => [
+    for (final b in _blasts)
+      if (_holdTime >= b) _holdTime - b,
+  ];
 
   /// Seconds since the boss on this floor appeared (for the red alert).
   double _alertTime = 0;
@@ -148,7 +160,10 @@ class _BattleScreenState extends State<BattleScreen>
           _holdLeft = hold.inMicroseconds / 1e6;
           _holdTime = 0;
           _blasts = blastsFor(beaten);
-          _blastsDone = 0;
+          // No beam or white flash on the beaten boss: it only shakes,
+          // fades and sends out rings.
+          _hitFlash = 0;
+          _burst = 0;
           _beatenFloor = beatenFloor;
           _beatenMaxHp = enemyHpForFloor(beatenFloor);
         } else {
@@ -181,26 +196,9 @@ class _BattleScreenState extends State<BattleScreen>
       // up, then the next floor comes in.
       _holdLeft = math.max(0, _holdLeft - dt);
       _holdTime += dt;
-      _hitFlash = (_hitFlash - dt * 3.3).clamp(0, 1);
-      final still = MediaQuery.disableAnimationsOf(context);
-      while (_blastsDone < _blasts.length &&
-          _holdTime >= _blasts[_blastsDone]) {
-        _blastsDone++;
-        if (still) continue;
-        final last = _blastsDone == _blasts.length;
-        _defeated = _beatenFloor;
-        _burst = 1;
-        _burstSeconds = last ? .7 : .26;
-        _hitFlash = 1;
-      }
-      // After the last blast the boss stays gone (a burst that has run
-      // its course draws nothing) until the next floor.
-      if (!still && _blastsDone == _blasts.length) {
-        _burst = math.max(_burst, 1e-4);
-      }
+      _hitFlash = 0;
+      _burst = 0;
       if (_holdLeft == 0) {
-        _burst = 0;
-        _burstSeconds = .36;
         _floorLife = 1;
         _bossAppears();
         _floor = _engine.floor;
@@ -244,7 +242,7 @@ class _BattleScreenState extends State<BattleScreen>
           : (_floorLife - dt / .52).clamp(0, 1);
       _hitFlash = (_hitFlash - dt * 3.3).clamp(0, 1);
       final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
-      if (damage > 0) {
+      if (damage > 0 && !_holding) {
         _damage = damage;
         _chip = events.where((e) => e.source != null).lastOrNull?.source;
         _strike++;
@@ -426,6 +424,8 @@ class _BattleScreenState extends State<BattleScreen>
                                 chip: _chip,
                                 pulse: _pulse,
                                 counter: _counter,
+                                dissolve: _holding ? _dissolve : null,
+                                ripples: _holding ? _ripples : const [],
                               ),
                               Align(
                                 alignment: const Alignment(-1, .78),
