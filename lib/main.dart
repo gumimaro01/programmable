@@ -41,15 +41,14 @@ class ProgrammableApp extends StatelessWidget {
   }) : state = state ?? GameState(),
        services = services ?? AppServices();
 
-  final GameState state;
-
-  /// Starts on the opening screen (タップで次へ). Off in tests.
+  /// Starts on the opening screen ("TAP TO START"). On in the app; tests
+  /// usually go straight to ホーム.
   final bool opening;
+
+  final GameState state;
 
   /// Ads, store and data transfer. Stubs unless set up (see services.dart).
   final AppServices services;
-
-  Widget _withOpening(Widget home) => opening ? OpeningGate(child: home) : home;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +82,7 @@ class ProgrammableApp extends StatelessWidget {
                       child: BannerFrame(child: TransferGate(child: child!)),
                     ),
                   ),
-              home: _withOpening(
+              home: _maybeOpening(
                 game.needsTutorial
                     ? Practice(onFinish: game.finishTutorial)
                     : const HomeShell(),
@@ -94,4 +93,7 @@ class ProgrammableApp extends StatelessWidget {
       ),
     );
   }
+
+  Widget _maybeOpening(Widget first) =>
+      opening ? OpeningGate(child: first) : first;
 }

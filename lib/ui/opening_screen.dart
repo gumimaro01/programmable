@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../audio/sound.dart';
 import 'theme.dart';
 
-/// Shows the opening screen when the app starts, then [child] after the
-/// player taps.
+/// Shows the opening screen until the player taps, then fades to [child]
+/// (ホーム, or the tutorial on the first start). [child] is only built
+/// after the tap, so its music and timers start with it.
 class OpeningGate extends StatefulWidget {
   const OpeningGate({super.key, required this.child});
   final Widget child;
@@ -16,22 +18,28 @@ class OpeningGate extends StatefulWidget {
 }
 
 class _OpeningGateState extends State<OpeningGate> {
-  bool _open = false;
+  bool _started = false;
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: const Duration(milliseconds: 450),
-    child: _open
-        ? KeyedSubtree(key: const ValueKey('game'), child: widget.child)
+    duration: Duration(
+      milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 450,
+    ),
+    child: _started
+        ? KeyedSubtree(key: const ValueKey('app'), child: widget.child)
         : OpeningScreen(
-            key: const ValueKey('opening'),
-            onStart: () => setState(() => _open = true),
+            key: const ValueKey('opening-screen'),
+            onStart: () => setState(() => _started = true),
           ),
   );
 }
 
-/// The title screen: a neon grid running into the distance, the logo with
-/// a little glitch, boot log lines typing out and "TAP TO START".
+/// The title screen: "PROGRAMMABLE" typed out over a boot log and a grid,
+/// in the colours of the chosen design. Drawn only with text and paint.
+/// Tapping anywhere calls [onStart].
+///
+/// The ホーム music is asked for here; it starts on that first tap, since
+/// no sound may play before one (see [Sound.unlock]).
 class OpeningScreen extends StatefulWidget {
   const OpeningScreen({super.key, required this.onStart});
   final VoidCallback onStart;
@@ -40,35 +48,46 @@ class OpeningScreen extends StatefulWidget {
   State<OpeningScreen> createState() => _OpeningScreenState();
 }
 
+const _title = 'PROGRAMMABLE';
+
+const _bootLog = [
+  '> BOOT  kernel ........ OK',
+  '> LOAD  chips ......... OK',
+  '> LINK  cyber space ... OK',
+  '> READY',
+];
+
 class _OpeningScreenState extends State<OpeningScreen>
     with SingleTickerProviderStateMixin, MusicZone {
   @override
   Bgm get music => Bgm.lobby;
 
-  late final AnimationController _clock = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 60),
-  )..repeat();
-  bool _started = false;
+  /// Intro: the title types in over [_intro], the log lines follow.
+  static const _intro = Duration(milliseconds: 1800);
 
-  static const _boot = [
-    '> BIOS CHECK ............ OK',
-    '> MOUNT /dev/chip0 ...... OK',
-    '> LOAD kernel.prg ....... OK',
-    '> LINK NETWORK .......... OK',
-    '> SYSTEM READY',
-  ];
+  /// Seconds since the screen opened.
+  double _t = 0;
+  late final Ticker _ticker = createTicker(
+    (elapsed) => setState(() => _t = elapsed.inMicroseconds / 1e6),
+  );
+  bool _tapped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
 
   @override
   void dispose() {
-    _clock.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
   void _start() {
-    if (_started) return;
-    _started = true;
-    Sound.fx(Sfx.dive);
+    if (_tapped) return;
+    _tapped = true;
+    Sound.fx(Sfx.open);
     widget.onStart();
   }
 
@@ -77,230 +96,248 @@ class _OpeningScreenState extends State<OpeningScreen>
     final p = context.pal;
     final still = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
-      key: const Key('opening'),
-      backgroundColor: const Color(0xff03060f),
+      backgroundColor: p.bg,
       body: GestureDetector(
+        key: const Key('opening'),
         behavior: HitTestBehavior.opaque,
         onTap: _start,
-        child: AnimatedBuilder(
-          animation: _clock,
-          builder: (context, _) {
-            final t = still ? 30.0 : _clock.value * 60;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                CustomPaint(painter: _GridPainter(t, p.accent)),
-                SafeArea(
-                  child: Column(
-                    children: [
-                      const Spacer(flex: 3),
-                      _Logo(time: t, accent: p.accent, still: still),
-                      const SizedBox(height: 8),
-                      Text(
-                        'プログラマブル',
-                        style: TextStyle(
-                          color: p.accent.withValues(alpha: .85),
-                          fontSize: Fs.body,
-                          letterSpacing: 8,
-                        ),
-                      ),
-                      const Spacer(flex: 2),
-                      Opacity(
-                        opacity: still
-                            ? 1
-                            : 0.35 + 0.65 * (0.5 + 0.5 * math.sin(t * 4)),
-                        child: Text(
-                          'TAP TO START',
-                          key: const Key('tap-to-start'),
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: Fs.heading,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 6,
-                            shadows: [Shadow(color: p.accent, blurRadius: 14)],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        child: _BootLog(
-                          lines: _boot,
-                          time: still ? 99 : t,
-                          color: p.accent,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
-                ),
-              ],
+        child: Builder(
+          builder: (context) {
+            // Reduced motion: everything shown at once, nothing moves.
+            final t = still ? 0.0 : _t;
+            final intro = still
+                ? 1.0
+                : (t * 1000 / _intro.inMilliseconds).clamp(0.0, 1.0);
+            return CustomPaint(
+              painter: _GridPainter(p, t),
+              child: SafeArea(child: _content(p, t, intro)),
             );
           },
         ),
       ),
     );
   }
-}
 
-class _Logo extends StatelessWidget {
-  const _Logo({required this.time, required this.accent, required this.still});
-  final double time;
-  final Color accent;
-  final bool still;
-
-  @override
-  Widget build(BuildContext context) {
-    // A short glitch every few seconds: the logo splits into a cyan and a
-    // magenta copy for a moment.
-    final phase = time % 3.2;
-    final glitch = !still && phase < 0.14;
-    final shift = glitch ? 3.0 + 3 * math.sin(time * 90) : 0.0;
-    TextStyle style(Color c) => TextStyle(
-      color: c,
-      fontSize: 40,
+  Widget _content(AppPalette p, double t, double intro) {
+    final typed = (_title.length * math.min(1.0, intro * 1.6)).floor();
+    final cursorOn = (t * 2).floor().isEven;
+    final logShown = ((intro - 0.5) / 0.5 * _bootLog.length).ceil().clamp(
+      0,
+      _bootLog.length,
+    );
+    final ready = intro >= 1;
+    final titleStyle = TextStyle(
+      fontFamily: appFont,
+      fontSize: 38,
       fontWeight: FontWeight.w900,
       letterSpacing: 3,
+      color: p.ink,
+      shadows: p.glow
+          ? [Shadow(color: p.accent.withValues(alpha: 0.8), blurRadius: 18)]
+          : null,
     );
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Stack(
-          children: [
-            if (glitch) ...[
-              Transform.translate(
-                offset: Offset(-shift, 0),
-                child: Text(
-                  'PROGRAMMABLE',
-                  style: style(const Color(0xccff2bd6)),
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(shift, 0),
-                child: Text(
-                  'PROGRAMMABLE',
-                  style: style(const Color(0xcc22f3ff)),
-                ),
-              ),
-            ],
-            Text(
-              'PROGRAMMABLE',
-              key: const Key('opening-logo'),
-              style: style(Colors.white).copyWith(
-                shadows: [
-                  Shadow(color: accent, blurRadius: 18),
-                  Shadow(color: accent, blurRadius: 36),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Boot log lines typing out one after another.
-class _BootLog extends StatelessWidget {
-  const _BootLog({
-    required this.lines,
-    required this.time,
-    required this.color,
-  });
-  final List<String> lines;
-  final double time;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    const perChar = 0.025, gap = 0.25;
-    var at = 0.4;
-    final shown = <String>[];
-    for (final l in lines) {
-      final chars = ((time - at) / perChar).floor().clamp(0, l.length);
-      if (time < at) break;
-      shown.add(l.substring(0, chars));
-      at += l.length * perChar + gap;
-    }
-    return SizedBox(
-      height: lines.length * 16.0,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final l in shown)
-            Text(
-              l,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              style: TextStyle(
-                color: color.withValues(alpha: .7),
-                fontSize: 11,
-                height: 1.4,
-                fontFamily: 'monospace',
-              ),
+          const Spacer(flex: 3),
+          _Frame(
+            p: p,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: _title.substring(0, typed)),
+                        // Untyped letters keep their space so the title
+                        // does not shift while it types in.
+                        TextSpan(
+                          text: _title.substring(typed),
+                          style: const TextStyle(color: Colors.transparent),
+                        ),
+                        TextSpan(
+                          text: '_',
+                          style: TextStyle(
+                            color: cursorOn ? p.accent : Colors.transparent,
+                            shadows: const [],
+                          ),
+                        ),
+                      ],
+                    ),
+                    key: const Key('opening-title'),
+                    style: titleStyle,
+                    semanticsLabel: _title,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Opacity(
+                  opacity: ((intro - 0.55) / 0.25).clamp(0.0, 1.0),
+                  child: Text(
+                    'プログラマブル',
+                    style: TextStyle(
+                      fontFamily: appFont,
+                      fontSize: Fs.title,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 8,
+                      color: p.accent,
+                    ),
+                  ),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(height: 28),
+          SizedBox(
+            height: _bootLog.length * 18.0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < logShown; i++)
+                  Text(
+                    _bootLog[i],
+                    style: TextStyle(
+                      fontFamily: appFont,
+                      fontSize: Fs.caption,
+                      height: 1.6,
+                      color: i == _bootLog.length - 1 ? p.accent : p.muted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const Spacer(flex: 2),
+          Opacity(
+            // Breathes once the boot log is done.
+            opacity: ready ? 0.45 + 0.55 * (0.5 + 0.5 * math.cos(t * 3.4)) : 0,
+            child: Column(
+              children: [
+                Text(
+                  'TAP TO START',
+                  style: TextStyle(
+                    fontFamily: appFont,
+                    fontSize: Fs.title,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 4,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '画面をタップしてスタート',
+                  style: TextStyle(
+                    fontFamily: appFont,
+                    fontSize: Fs.caption,
+                    color: p.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
         ],
       ),
     );
   }
 }
 
-/// A neon floor grid scrolling towards the viewer under a glowing horizon,
-/// with faint scanlines over everything.
-class _GridPainter extends CustomPainter {
-  _GridPainter(this.time, this.accent);
-  final double time;
-  final Color accent;
+/// The box around the title: a panel with corner brackets, styled by the
+/// design (glowing on ターミナル, hard lines on モノクロ, soft on ブループリント).
+class _Frame extends StatelessWidget {
+  const _Frame({required this.p, required this.child});
+  final AppPalette p;
+  final Widget child;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final horizon = h * .58;
-    // Sky glow at the horizon.
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, horizon),
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: _CornerPainter(p.accent),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 26, 16, 22),
+      decoration: BoxDecoration(
+        color: p.surface.withValues(alpha: p.dark ? 0.7 : 0.85),
+        borderRadius: p.br,
+        border: Border.all(color: p.line, width: p.border),
+        boxShadow: p.glowOf(p.accent, blur: 24),
+      ),
+      child: child,
+    ),
+  );
+}
+
+class _CornerPainter extends CustomPainter {
+  const _CornerPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas c, Size s) {
+    const l = 14.0, o = -5.0;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final path = Path()
+      ..moveTo(o, o + l)
+      ..lineTo(o, o)
+      ..lineTo(o + l, o)
+      ..moveTo(s.width - o - l, o)
+      ..lineTo(s.width - o, o)
+      ..lineTo(s.width - o, o + l)
+      ..moveTo(s.width - o, s.height - o - l)
+      ..lineTo(s.width - o, s.height - o)
+      ..lineTo(s.width - o - l, s.height - o)
+      ..moveTo(o + l, s.height - o)
+      ..lineTo(o, s.height - o)
+      ..lineTo(o, s.height - o - l);
+    c.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_CornerPainter old) => old.color != color;
+}
+
+/// Background: a faint grid drifting down, with a scan line passing over.
+class _GridPainter extends CustomPainter {
+  const _GridPainter(this.p, this.t);
+  final AppPalette p;
+  final double t;
+
+  @override
+  void paint(Canvas c, Size s) {
+    const step = 28.0;
+    final grid = Paint()
+      ..color = p.dark
+          ? p.accent.withValues(alpha: 0.07)
+          // モノクロ draws its lines in ink, so keep them faint.
+          : p.line.withValues(alpha: p.design == DesignTheme.mono ? 0.07 : 0.6)
+      ..strokeWidth = 1;
+    final shift = (t * 10) % step;
+    for (var x = (s.width % step) / 2; x < s.width; x += step) {
+      c.drawLine(Offset(x, 0), Offset(x, s.height), grid);
+    }
+    for (var y = shift - step; y < s.height; y += step) {
+      c.drawLine(Offset(0, y), Offset(s.width, y), grid);
+    }
+    // Scan line: one sweep every 4 seconds.
+    final y = (t / 4 % 1) * (s.height + 80) - 40;
+    final rect = Rect.fromLTWH(0, y - 40, s.width, 80);
+    c.drawRect(
+      rect,
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [const Color(0xff03060f), accent.withValues(alpha: .18)],
-        ).createShader(Rect.fromLTWH(0, 0, w, horizon)),
+          colors: [
+            p.accent.withValues(alpha: 0),
+            p.accent.withValues(alpha: p.dark ? 0.10 : 0.06),
+            p.accent.withValues(alpha: 0),
+          ],
+        ).createShader(rect),
     );
-    final line = Paint()
-      ..strokeWidth = 1.2
-      ..color = accent.withValues(alpha: .55);
-    canvas.drawLine(Offset(0, horizon), Offset(w, horizon), line);
-    // Lines running to the vanishing point.
-    final cx = w / 2;
-    for (var i = -12; i <= 12; i++) {
-      final x = cx + i * w * .12;
-      canvas.drawLine(
-        Offset(cx + i * 6.0, horizon),
-        Offset(x, h),
-        line..color = accent.withValues(alpha: .35),
-      );
-    }
-    // Cross lines coming closer.
-    final scroll = (time * .5) % 1;
-    for (var k = 0; k < 14; k++) {
-      final z = (k + 1 - scroll) / 14;
-      if (z <= 0) continue;
-      final y = horizon + (h - horizon) * z * z;
-      canvas.drawLine(
-        Offset(0, y),
-        Offset(w, y),
-        line..color = accent.withValues(alpha: .1 + .4 * z),
-      );
-    }
-    // Scanlines.
-    final scan = Paint()..color = const Color(0x14000000);
-    for (var y = 0.0; y < h; y += 3) {
-      canvas.drawRect(Rect.fromLTWH(0, y, w, 1), scan);
-    }
   }
 
   @override
-  bool shouldRepaint(_GridPainter old) =>
-      old.time != time || old.accent != accent;
+  bool shouldRepaint(_GridPainter old) => true;
 }

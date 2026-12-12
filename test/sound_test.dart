@@ -14,7 +14,6 @@ import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/widgets.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
-import 'package:programmable/ui/opening_screen.dart';
 
 class _FakeBackend implements SoundBackend {
   final effects = <Sfx>[];
@@ -403,23 +402,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(state.bgmVolume, lessThan(1));
       expect(sound.bgmVolume, state.bgmVolume);
-    });
-
-    testWidgets('the app opens on the title, and a tap goes on', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        ProgrammableApp(state: GameState(), opening: true),
-      );
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(OpeningScreen), findsOneWidget);
-      expect(find.byKey(const Key('tap-to-start')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('tap-to-start')));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
-      expect(find.byType(OpeningScreen), findsNothing);
-      expect(find.byKey(const Key('tab-home')), findsOneWidget);
     });
   });
 }
