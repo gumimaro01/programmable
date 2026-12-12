@@ -4,12 +4,39 @@ import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import '../services/ad_service.dart';
 import 'shop_screen.dart';
+import 'practice.dart';
+import 'setup_screen.dart';
+import 'guide.dart';
 import 'transfer_screens.dart';
 import 'widgets.dart';
 
 /// 設定 (spec on Notion, 6.1). Sound and the other settings come later.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  static Future<void> _confirmReset(
+    BuildContext context,
+    GameState game,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('セーブデータを消去'),
+        content: const Text('所持品・ゴールド・到達階・ファイルがすべて初期状態に戻ります。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('消去する'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) game.reset();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +54,18 @@ class SettingsScreen extends StatelessWidget {
                 onPressed: () => Navigator.of(context).pop(),
               ),
               title: '設定',
+              help: const [
+                Tip(
+                  'design-terminal',
+                  'デザイン',
+                  '端末の見た目とアクセント色を変更できます。プレイ記録は変わりません。',
+                ),
+                Tip(
+                  'transfer-start',
+                  'データの引き継ぎ',
+                  '機種変更の前にここから引き継ぎIDを発行してください。',
+                ),
+              ],
             ),
             Expanded(
               child: ListView(
@@ -77,6 +116,7 @@ class SettingsScreen extends StatelessWidget {
                   const Divider(),
                   _SectionTitle('データ'),
                   ListTile(
+                    key: const Key('transfer-start'),
                     title: const Text('引き継ぎ'),
                     subtitle: const Text('この端末のデータを別の端末へ移す'),
                     onTap: () async {
@@ -103,6 +143,23 @@ class SettingsScreen extends StatelessWidget {
                   if (adDevTools) ...[
                     const Divider(),
                     _SectionTitle('テスト版のみ'),
+                    ListTile(
+                      leading: const Icon(Icons.school_outlined),
+                      title: const Text('チュートリアルを始める'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const Practice()),
+                      ),
+                    ),
+                    ListTile(
+                      title: const Text('デバッグ実行'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const SetupScreen()),
+                      ),
+                    ),
+                    ListTile(
+                      title: const Text('セーブデータを消去（テスト用）'),
+                      onTap: () => _confirmReset(context, game),
+                    ),
                     SwitchListTile(
                       key: const Key('devAdsRemoved'),
                       title: const Text('広告除去'),

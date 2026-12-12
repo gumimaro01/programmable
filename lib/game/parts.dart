@@ -328,8 +328,7 @@ const shopParts = <PartSpec>[
     price: 80000,
     role: '最上位',
   ),
-  // Power supplies. Their capacities match the old HARD cost limits x10, so
-  // the strongest legal build stays the same.
+  // Keep legacy IDs so existing top-tier supplies also receive 1100W.
   psu100,
   PartSpec(
     id: 'psu_140',
@@ -355,7 +354,7 @@ const shopParts = <PartSpec>[
   PartSpec(
     id: 'psu_380',
     kind: PartKind.psu,
-    value: 380,
+    value: 1100,
     power: 0,
     price: 30000,
     role: '最上位',
@@ -363,7 +362,7 @@ const shopParts = <PartSpec>[
 ];
 
 /// Power supply given to an old save (made before power supplies existed)
-/// with HARD at [boardIndex]: the one whose capacity equals that level's old
+/// with HARD at [boardIndex]: capacity meets or exceeds that level's old
 /// cost limit, so the saved build stays legal.
 const legacyPsuIds = ['psu_100', 'psu_140', 'psu_200', 'psu_280', 'psu_380'];
 

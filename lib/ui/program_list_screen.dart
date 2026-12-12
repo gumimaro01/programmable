@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'file_icons.dart';
@@ -52,7 +54,10 @@ class ProgramListScreen extends StatelessWidget {
               key: const Key('menu-edit-code'),
               leading: const Icon(Icons.code),
               title: const Text('コード編集'),
-              onTap: () => Navigator.pop(ctx, 'code'),
+              onTap: () {
+                PracticeScope.done(context, 'menu-edit-code');
+                Navigator.pop(ctx, 'code');
+              },
             ),
             ListTile(
               key: const Key('menu-edit-info'),
@@ -88,13 +93,30 @@ class ProgramListScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'プログラムファイル', gold: game.gold),
+        ScreenHeader(
+          title: 'プログラムファイル',
+          gold: game.gold,
+          help: [
+            const Tip(
+              'new-file',
+              'ファイル作成',
+              '名前とアイコンを決めて作成します。実行ファイルはホームかカスタマイズから選べます。',
+            ),
+            if (game.files.isNotEmpty)
+              const Tip(
+                'first-file',
+                'プログラム編集',
+                'ファイルをタップするとコードの編集、名前・アイコンの変更、削除ができます。',
+              ),
+          ],
+        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               OutlinedButton(
                 style: secondaryButton(),
+                key: const Key('new-file'),
                 onPressed: () => _create(context),
                 child: const Text('＋ 新規プログラムファイル'),
               ),
@@ -109,10 +131,18 @@ class ProgramListScreen extends StatelessWidget {
                 childAspectRatio: 0.82,
                 children: [
                   for (final f in game.files)
-                    _FileTile(
-                      key: ObjectKey(f),
-                      file: f,
-                      onTap: () => _menu(context, f),
+                    KeyedSubtree(
+                      key: f == game.files.first
+                          ? const Key('first-file')
+                          : null,
+                      child: _FileTile(
+                        key: ObjectKey(f),
+                        file: f,
+                        onTap: () {
+                          PracticeScope.done(context, 'first-file');
+                          _menu(context, f);
+                        },
+                      ),
                     ),
                 ],
               ),

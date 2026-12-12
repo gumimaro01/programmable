@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import '../game/parts.dart';
@@ -111,6 +113,9 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                       const Text('プログラム画面でファイルを作成してください。'),
                     for (final file in game.files)
                       ListTile(
+                        key: file == game.files.first
+                            ? const Key('practice-file')
+                            : ObjectKey(file),
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: Text(file.name),
@@ -124,7 +129,10 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                             ? const Text('セット済み')
                             : null,
                         selected: game.selectedProgram == file,
-                        onTap: () => _finish(game.selectProgram(file)),
+                        onTap: () {
+                          _finish(game.selectProgram(file));
+                          PracticeScope.done(context, 'practice-file');
+                        },
                       ),
                   ],
                 ),
@@ -216,7 +224,10 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               padding: const EdgeInsets.only(top: 6),
               child: InkWell(
                 key: const Key('program-slot-0'),
-                onTap: () => _select('program'),
+                onTap: () {
+                  _select('program');
+                  PracticeScope.done(context, 'program-slot-0');
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -292,7 +303,20 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'カスタマイズ', gold: game.gold),
+        ScreenHeader(
+          title: 'カスタマイズ',
+          gold: game.gold,
+          help: const [
+            Tip('spec-power', '消費電力', 'オレンジのバーは使用中の電力です。上限を超える場合は電源を交換します。'),
+            Tip(
+              'system-board',
+              'パーツを装着',
+              'CPUは処理速度、RAMは合計容量、SSDはセット枠を決めます。枠をタップし、反対側の一覧からドラッグして交換します。',
+            ),
+            Tip('program-slot-0', 'プログラム', 'ここからデバイスにセットするファイルを1本選べます。'),
+            Tip('power-bay', '電源', '電源の容量が全パーツの消費電力の上限です。最上位の電源は1100Wです。'),
+          ],
+        ),
         Expanded(
           child: Stack(
             fit: StackFit.expand,
@@ -305,6 +329,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Meter(
+                          key: const Key('spec-power'),
                           label: 'SPEC 消費電力',
                           color: _powerTint,
                           valueText: '${game.powerUsed}W / ${game.powerLimit}W',

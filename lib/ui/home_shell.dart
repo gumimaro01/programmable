@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import 'code_list_screen.dart';
 import '../game/game_state.dart';
 import '../services/ad_service.dart';
@@ -42,7 +44,9 @@ class _HomeShellState extends State<HomeShell>
 
   Future<void> _switch(int index) async {
     _destination = MainTab.values[index];
-    if (MediaQuery.disableAnimationsOf(context)) {
+    PracticeScope.done(context, 'tab-${_destination.name}');
+    if (PracticeScope.active(context) ||
+        MediaQuery.disableAnimationsOf(context)) {
       _opacity.value = 1;
       setState(() => _tab = _destination);
       return;
@@ -95,6 +99,7 @@ class _HomeShellState extends State<HomeShell>
         destinations: [
           for (final t in MainTab.values)
             NavigationDestination(
+              key: Key("tab-${t.name}"),
               icon: Icon(t.icon, color: p.muted),
               selectedIcon: Icon(
                 t.icon,

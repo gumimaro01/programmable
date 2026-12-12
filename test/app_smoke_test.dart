@@ -52,6 +52,14 @@ void main() {
 
   testWidgets('debug run still opens the old setup screen', (tester) async {
     await tester.pumpWidget(ProgrammableApp());
+    expect(find.text('デバッグ実行'), findsNothing);
+    await tester.tap(find.byTooltip('設定'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('デバッグ実行'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('デバッグ実行'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('バトル開始'), 150);

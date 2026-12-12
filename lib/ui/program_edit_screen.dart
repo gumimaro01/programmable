@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../battle/blocks.dart';
 import '../battle/dps.dart';
 import '../game/catalog.dart';
@@ -243,8 +245,12 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
         children: [
           IconButton(
             icon: const Icon(Icons.arrow_back),
+            key: const Key('editor-back'),
             tooltip: '戻る',
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              PracticeScope.done(context, 'editor-back');
+              Navigator.of(context).pop();
+            },
           ),
           Expanded(
             child: Text(
@@ -261,6 +267,19 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
           // Right end of the header, on the same line as the name.
           small(Icons.edit_outlined, '名前を変更', () => _rename(game), p.muted),
           small(Icons.delete_outline, 'ファイルを削除', _delete, p.danger),
+          const HelpButton([
+            Tip(
+              'program-rows',
+              '実行順',
+              '上から順に実行して繰り返します。セットしたチップをドラッグして順番を変えられます。',
+            ),
+            Tip(
+              'owned-panel',
+              'セット方法',
+              'チップを枠にドラッグするか、タップして末尾に追加します。合計GBがRAM容量に収まるようにします。',
+            ),
+            Tip('estimated-dps', '推定DPS', '1秒あたりのダメージの目安です。チップの順番を変えて比べましょう。'),
+          ]),
         ],
       ),
     );
@@ -855,13 +874,16 @@ class _OwnedPanel extends StatelessWidget {
       feedback: _FloatingChip(type: c.type, level: c.level),
       childWhenDragging: Opacity(opacity: 0.4, child: chip()),
       child: chip(
-        onTap: () => showBlockPopup(
-          context,
-          c.type,
-          level: c.level,
-          actionLabel: free > 0 ? '末尾に追加' : null,
-          action: free > 0 ? () => onAdd(c) : null,
-        ),
+        onTap: () {
+          PracticeScope.done(context, 'owned-${c.type.name}-${c.level}');
+          showBlockPopup(
+            context,
+            c.type,
+            level: c.level,
+            actionLabel: free > 0 ? '末尾に追加' : null,
+            action: free > 0 ? () => onAdd(c) : null,
+          );
+        },
       ),
     );
   }

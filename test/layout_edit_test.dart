@@ -266,7 +266,10 @@ void main() {
       final width = tester.getSize(find.byType(ProgramEditScreen)).width;
       expect(pen.dx, greaterThan(title.dx));
       expect(bin.dx, greaterThan(pen.dx));
-      expect(bin.dx, greaterThan(width - 40));
+      expect(
+        tester.getCenter(find.byTooltip('ヘルプ')).dx,
+        greaterThan(width - 40),
+      );
       expect(pen.dy, closeTo(title.dy, 1));
       expect(bin.dy, closeTo(title.dy, 1));
       // The owned blocks start right under the rows.

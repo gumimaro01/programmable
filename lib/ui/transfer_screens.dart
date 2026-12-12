@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'guide.dart';
+
 import 'package:flutter/services.dart';
 
 import '../game/game_state.dart';
@@ -162,7 +165,16 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ScreenHeader(title: '引き継ぎ'),
+              const ScreenHeader(
+                title: '引き継ぎ',
+                help: [
+                  Tip(
+                    'transferId',
+                    '引き継ぎID',
+                    'コピーして新端末の設定から入力します。他の人には共有しないでください。',
+                  ),
+                ],
+              ),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.all(16),
@@ -219,6 +231,13 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                       onPressed: _busy ? null : _check,
                       child: const Text('引き継ぎが終わったか確認'),
                     ),
+                    if (_message != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _message!,
+                        style: TextStyle(fontSize: Fs.body, color: p.danger),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     const Text(
                       'この端末に戻す',
@@ -245,13 +264,6 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                       onPressed: _busy ? null : _cancel,
                       child: const Text('この端末に戻す'),
                     ),
-                    if (_message != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _message!,
-                        style: TextStyle(fontSize: Fs.body, color: p.danger),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -413,6 +425,13 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
                 onPressed: () => Navigator.of(context).pop(),
               ),
               title: 'ID を入力して引き継ぐ',
+              help: const [
+                Tip(
+                  'restoreIdField',
+                  'IDを入力',
+                  '前の端末で発行されたIDを入力し、移行元のデータを確認してから引き継いでください。',
+                ),
+              ],
             ),
             Expanded(
               child: ListView(

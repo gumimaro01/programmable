@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import 'theme.dart';
@@ -77,14 +79,20 @@ class Meter extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: Fs.caption,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: Fs.caption,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 3),
             Text(
               valueText,
               key: valueKey,
@@ -163,6 +171,7 @@ class ScreenHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.trailing,
+    this.help = const [],
     this.gold,
     this.chips,
     this.leading,
@@ -171,6 +180,7 @@ class ScreenHeader extends StatelessWidget {
 
   final String title;
   final String? trailing;
+  final List<Tip> help;
 
   /// Gold shown with the coin icon, after [trailing].
   final int? gold;
@@ -225,6 +235,7 @@ class ScreenHeader extends StatelessWidget {
             ),
           ],
           if (action != null) ...[const SizedBox(width: 4), action!],
+          if (help.isNotEmpty) HelpButton(help),
         ],
       ),
     );
@@ -754,6 +765,7 @@ class BlockDetailBody extends StatelessWidget {
                     ChipBadge(type, rank: true, large: true),
                     if (onClose != null)
                       IconButton(
+                        key: const Key('training-detail'),
                         tooltip: '詳細を閉じる',
                         onPressed: onClose,
                         icon: const Icon(
@@ -825,6 +837,7 @@ Future<void> showBlockPopup(
   VoidCallback? action,
 }) {
   return showDialog<void>(
+    useRootNavigator: false,
     context: context,
     builder: (ctx) => Dialog(
       key: const Key('block-detail'),
@@ -840,6 +853,7 @@ Future<void> showBlockPopup(
                   key: const Key('block-detail-action'),
                   style: primaryButton(),
                   onPressed: () {
+                    PracticeScope.done(context, 'block-detail-action');
                     Navigator.of(ctx).pop();
                     action();
                   },
