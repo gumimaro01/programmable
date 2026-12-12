@@ -218,17 +218,8 @@ typedef RunReward = ({int gold, int chips});
 /// the format changes and teach [GameState.restore] to read older versions.
 /// v2: energy replaced by chips, ad limits, ad removal and transfer state.
 /// v3: persistent chip discoveries and per-rarity analysis fragments.
-/// v4: boss time trial personal bests, in milliseconds.
-const int saveVersion = 4;
-
-const trialFloors = [10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
-int trialStars(int? ms) => ms == null
-    ? 0
-    : ms <= 5000
-    ? 3
-    : ms <= 15000
-    ? 2
-    : 1;
+/// v5: remember completion of the interactive introduction.
+const int saveVersion = 5;
 
 /// Player progress shared by every tab. Saved on the device by
 /// `GameAutosave` (see save_store.dart).
@@ -359,29 +350,15 @@ class GameState extends ChangeNotifier {
   static const copyCost = 5;
   int get discoveredCount => _discovered.length;
   List<BlockType> get archiveEntries => [
-    for (final t in BlockType.values)
-      if (!t.secret || discovered(t)) t,
+    for (final category in BlockCategory.values)
+      for (final t in BlockType.values)
+        if (t.category == category && (!t.secret || discovered(t))) t,
   ];
 
-  final _trialBests = <int, int>{};
-  int? trialBest(int floor) => _trialBests[floor];
-  int get totalStars =>
-      _trialBests.values.fold(0, (sum, ms) => sum + trialStars(ms));
-
-  /// Stars are derived from the best time, so a replay cannot pay twice.
-  int recordTrial(int floor, int ms) {
-    final old = trialBest(floor);
-    if (!trialFloors.contains(floor) ||
-        floor > bestCleared ||
-        ms <= 0 ||
-        (old != null && ms >= old)) {
-      return 0;
-    }
-    final gained = trialStars(ms) - trialStars(old);
-    _trialBests[floor] = ms;
-    chips += gained;
+  bool needsTutorial = false;
+  void finishTutorial() {
+    needsTutorial = false;
     notifyListeners();
-    return gained;
   }
 
   static const synthesisCost = 5;
@@ -492,16 +469,10 @@ class GameState extends ChangeNotifier {
 
   // ---- cards (one per block and fusion level) --------------------------------
 
-  /// Each block and fusion level that is owned counts as its own card:
-  /// 重撃 +0 and 重撃 +3 are listed apart. Block order, then highest level
-  /// first.
-  List<CardKind> get cardKinds {
-    final kinds = {for (final b in inventory) (type: b.type, level: b.level)};
-    return kinds.toList()..sort((a, b) {
-      final byType = a.type.index.compareTo(b.type.index);
-      return byType != 0 ? byType : b.level.compareTo(a.level);
-    });
-  }
+  /// Inventory is appended in acquisition order. Keep the first surviving
+  /// copy of each type/level pair at its original position.
+  List<CardKind> get cardKinds =>
+      {for (final b in inventory) (type: b.type, level: b.level)}.toList();
 
   /// Copies of [t] at fusion level [level].
   List<OwnedBlock> copiesAt(BlockType t, int level) => [
@@ -771,9 +742,7 @@ class GameState extends ChangeNotifier {
     'settings': {'design': design.name, 'accent': accent.name},
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
-    'trialBests': {
-      for (final e in _trialBests.entries) e.key.toString(): e.value,
-    },
+    'needsTutorial': needsTutorial,
     'startFloor': startFloor,
     'discovered': [for (final t in _discovered) t.name],
     'fragments': {for (final e in _fragments.entries) e.key.name: e.value},
@@ -865,14 +834,7 @@ class GameState extends ChangeNotifier {
         AccentChoice.values.asNameMap()[settings['accent']] ??
         AccentChoice.standard;
     bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
-    _trialBests.clear();
-    final records = json['trialBests'];
-    if (records is Map) {
-      for (final f in trialFloors) {
-        final ms = records[f.toString()];
-        if (f <= bestCleared && ms is int && ms > 0) _trialBests[f] = ms;
-      }
-    }
+    needsTutorial = json["needsTutorial"] == true;
     // Older saves have no start floor; locked values fall back to 1F.
     _startFloor = (json['startFloor'] as int?) ?? 1;
     if (!startFloorOptions.contains(_startFloor)) _startFloor = 1;

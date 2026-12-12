@@ -8,6 +8,7 @@ import 'game/save_store.dart';
 import 'services/admob_ad_service.dart';
 import 'services/services.dart';
 import 'ui/home_shell.dart';
+import 'ui/practice.dart';
 import 'ui/theme.dart';
 import 'ui/transfer_screens.dart';
 
@@ -60,7 +61,9 @@ class ProgrammableApp extends StatelessWidget {
                         : SystemUiOverlayStyle.dark,
                     child: BannerFrame(child: TransferGate(child: child!)),
                   ),
-              home: const HomeShell(),
+              home: game.needsTutorial
+                  ? Practice(onFinish: game.finishTutorial)
+                  : const HomeShell(),
             );
           },
         ),

@@ -157,6 +157,8 @@ void main() {
     addTearDown(tester.view.reset);
     final state = GameState(gold: 1234)..recordRun(9);
     await tester.pumpWidget(ProgrammableApp(state: state));
+    await tester.tap(find.byTooltip('設定'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('セーブデータを消去（テスト用）'),
       100,

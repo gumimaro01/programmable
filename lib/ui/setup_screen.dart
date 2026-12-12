@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../battle/hardware.dart';
 import '../battle/presets.dart';
 import '../battle/program.dart';
@@ -37,6 +39,16 @@ class _SetupScreenState extends State<SetupScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const Align(
+              alignment: Alignment.centerRight,
+              child: HelpButton([
+                Tip(
+                  'debug-cpu',
+                  '動作テスト',
+                  '処理速度とサンプルを選んで試します。デバッグ実行では報酬はありません。',
+                ),
+              ]),
+            ),
             const Center(
               child: Text(
                 'PROGRAMMABLE',
@@ -63,6 +75,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   ),
                   const SizedBox(height: 8),
                   Wrap(
+                    key: const Key('debug-cpu'),
                     spacing: 8,
                     children: [
                       for (final c in _cpuChoices)

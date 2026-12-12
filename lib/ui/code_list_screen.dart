@@ -2,6 +2,8 @@ import 'synthesis.dart';
 
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import 'block_query.dart';
@@ -83,8 +85,23 @@ class _CodeListScreenState extends State<CodeListScreen> {
       children: [
         ScreenHeader(
           title: 'チップ一覧',
+          help: const [
+            Tip(
+              'block-filter',
+              '絞り込み',
+              '種類、レア度、未使用の条件で探せます。チップをタップして詳細・強化・解析を確認できます。',
+            ),
+            Tip('block-sort', '並び替え', '標準はカテゴリごとに入手した順です。レア度やコスト順にも変更できます。'),
+            Tip(
+              'synthesize',
+              '合成',
+              '余った未使用・未強化チップを解析し、同じレア度の欠片5個で上位チップに合成します。',
+            ),
+            Tip('archive', '図鑑', '登録済みチップを確認して、同レアの欠片で複製できます。'),
+          ],
           trailing: '所持 ${game.inventory.length}個',
           action: TextButton.icon(
+            key: const Key('archive'),
             icon: const Icon(Icons.menu_book, size: 18),
             label: const Text('図鑑'),
             onPressed: () => Navigator.of(context)
@@ -111,6 +128,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
                 icon: const Icon(Icons.auto_awesome, size: 16),
+                key: const Key('synthesize'),
                 label: const Text('合成'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const SynthesisScreen()),
@@ -158,7 +176,13 @@ class _CodeListScreenState extends State<CodeListScreen> {
                                 count: game.ownedCountAt(c.type, c.level),
                                 level: c.level,
                                 selected: c == selected,
-                                onTap: () => setState(() => _selected = c),
+                                onTap: () {
+                                  setState(() => _selected = c);
+                                  PracticeScope.done(
+                                    context,
+                                    'chip-${c.type.name}-${c.level}',
+                                  );
+                                },
                               ),
                           ],
                         ),
@@ -176,7 +200,10 @@ class _CodeListScreenState extends State<CodeListScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: _Detail(
-                  onClose: () => setState(() => _selected = null),
+                  onClose: () {
+                    setState(() => _selected = null);
+                    PracticeScope.done(context, 'training-detail');
+                  },
                   type: selected.type,
                   level: selected.level,
                   game: game,

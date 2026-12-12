@@ -7,6 +7,7 @@ import '../battle/hardware.dart';
 import '../battle/program.dart';
 import '../game/game_state.dart';
 import 'duel.dart';
+import 'guide.dart';
 import '../battle/blocks.dart';
 import 'result_screen.dart';
 import 'widgets.dart';
@@ -26,7 +27,6 @@ class BattleScreen extends StatefulWidget {
     required this.files,
     this.startFloor = 1,
     this.onRunEnd,
-    this.timeTrial = false,
   });
 
   final Hardware hardware;
@@ -38,7 +38,6 @@ class BattleScreen extends StatefulWidget {
   /// Called once when the run ends; returns the reward. Null for debug
   /// runs, which give no reward.
   final RunEnd? onRunEnd;
-  final bool timeTrial;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
@@ -67,7 +66,7 @@ class _BattleScreenState extends State<BattleScreen>
     _engine = BattleEngine(
       hardware: widget.hardware,
       files: widget.files,
-      singleFloor: widget.timeTrial,
+      singleFloor: PracticeScope.active(context),
       startFloor: widget.startFloor,
     );
     _ticker = createTicker(_onTick)..start();
@@ -76,6 +75,7 @@ class _BattleScreenState extends State<BattleScreen>
   void _onTick(Duration now) {
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
     _burst = (_burst - dt / .36).clamp(0, 1);
     if (_engine.state == BattleState.cleared) {
       if (_burst == 0) {
@@ -126,11 +126,6 @@ class _BattleScreenState extends State<BattleScreen>
     if (_finished) return;
     _finished = true;
     _ticker.stop();
-    if (widget.timeTrial) {
-      Navigator.of(context)
-          .pop((state: _engine.state, ms: (_engine.totalTime * 1000).round()));
-      return;
-    }
     final reward = widget.onRunEnd?.call(
       _engine.floor,
       startFloor: widget.startFloor,
@@ -183,9 +178,7 @@ class _BattleScreenState extends State<BattleScreen>
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  widget.timeTrial
-                                      ? 'TRIAL  ${e.floor}F    ${e.totalTime.toStringAsFixed(2)}s'
-                                      : 'FLOOR ${e.floor} / $maxFloor',
+                                  'FLOOR ${e.floor} / $maxFloor',
                                   style: const TextStyle(
                                     fontSize: Fs.title,
                                     fontWeight: FontWeight.bold,
@@ -213,6 +206,44 @@ class _BattleScreenState extends State<BattleScreen>
                                   ),
                                 ),
                               ),
+                            HelpButton([
+                              Tip(
+                                'disruption-bar',
+                                '${e.floor}F の妨害',
+                                e.nextSkill == null
+                                    ? 'この敵は妨害を使いません。中ボスとボスは次の3種類の妨害を使います。'
+                                    : '${bossSkillsFor(e.floor).map((s) => switch (s) {
+                                        DisruptSkill.freeze => "フリーズ  2秒間停止",
+                                        DisruptSkill.clockDown => "クロックダウン  6秒間、速度−40%",
+                                        DisruptSkill.corrupt => "データ破損  5秒間、対象の威力−50%",
+                                      }).join("\n")}\nここで次の妨害と発動までの秒数を確認できます。',
+                              ),
+                              const Tip(
+                                'duel',
+                                'フリーズ',
+                                '2秒間、プログラムの処理が止まります。制限時間は経過します。',
+                              ),
+                              const Tip(
+                                'duel',
+                                'クロックダウン',
+                                '6秒間、処理速度が40%低下します。再発動で残り時間が更新されます。',
+                              ),
+                              const Tip(
+                                'duel',
+                                'データ破損',
+                                '5秒間、対象となる攻撃・必殺チップの威力が半分になります。重なると対象が増えます。',
+                              ),
+                              const Tip(
+                                'disruption-bar',
+                                'シールド',
+                                'ファイアウォールで妨害を1回防げます。自機下のマークは受けている妨害と残り時間です。',
+                              ),
+                              const Tip(
+                                'battle-controls',
+                                '速度と帰還',
+                                '速度を1倍・4倍に切り替えられます。帰還すると、それまでに倒した敵の報酬を受け取れます。',
+                              ),
+                            ]),
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -274,6 +305,13 @@ class _BattleScreenState extends State<BattleScreen>
                                 pulse: _pulse,
                                 counter: _counter,
                               ),
+                              Align(
+                                alignment: const Alignment(-1, .78),
+                                child: FractionallySizedBox(
+                                  widthFactor: .40,
+                                  child: _ReceivedEffects(engine: e),
+                                ),
+                              ),
                               if (_floorLife > 0)
                                 FloorFlash(
                                   e.floor,
@@ -283,7 +321,7 @@ class _BattleScreenState extends State<BattleScreen>
                             ],
                           ),
                         ),
-                        _ReceivedEffects(engine: e),
+
                         _BlockStrip(runners: e.runners),
                       ],
                     ),
@@ -385,10 +423,7 @@ class _BlockStrip extends StatelessWidget {
           SizedBox(
             width: 40,
             child: Center(
-              child: Text(
-                '↻',
-                style: TextStyle(fontSize: Fs.heading, color: p.muted),
-              ),
+              child: Icon(Icons.loop, size: Fs.heading, color: p.muted),
             ),
           ),
         ],
@@ -467,40 +502,54 @@ class _ReceivedEffects extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = engine;
     final effects = [
-      if (e.frozenLeft > 0) 'フリーズ  停止 ${e.frozenLeft.toStringAsFixed(1)}秒',
+      if (e.frozenLeft > 0)
+        (Icons.ac_unit, 'フリーズ', e.frozenLeft, const Color(0xff8eeeff)),
       if (e.clockDownLeft > 0)
-        'クロックダウン  速度−${((1 - clockDownSpeedFactor) * 100).round()}%  ${e.clockDownLeft.toStringAsFixed(1)}秒',
+        (Icons.speed, '速度−40%', e.clockDownLeft, const Color(0xffffbc65)),
       if (e.corruptLeft > 0)
-        'データ破損  威力−${((1 - corruptPowerFactor) * 100).round()}%  ${e.corruptLeft.toStringAsFixed(1)}秒',
+        (
+          Icons.broken_image_outlined,
+          '威力−50%',
+          e.corruptLeft,
+          const Color(0xffff759d),
+        ),
     ];
-    return SizedBox(
-      height: 30,
-      child: effects.isEmpty
-          ? null
-          : Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
+    if (effects.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          key: const Key('received-effects'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (icon, label, seconds, color) in effects)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xee07101d),
+                  border: Border.all(color: color),
+                  borderRadius: BorderRadius.circular(6),
+                ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      color: context.pal.danger,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 4),
+                    Icon(icon, size: 14, color: color),
+                    const SizedBox(width: 3),
                     Text(
-                      effects.join('  /  '),
-                      key: const Key('received-effects'),
+                      '$label  ${seconds.toStringAsFixed(1)}s',
                       style: TextStyle(
-                        color: context.pal.danger,
+                        color: color,
                         fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                        fontSize: 11,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
+          ],
+        ),
+      ),
     );
   }
 }

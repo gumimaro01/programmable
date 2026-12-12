@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../battle/battle_engine.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
@@ -65,7 +67,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final reason = switch (state) {
       BattleState.timeOver => 'タイムオーバー',
       BattleState.retreated => '帰還',
-      BattleState.cleared => '全階層踏破',
+      BattleState.cleared => PracticeScope.active(context) ? '練習クリア' : '全階層踏破',
       BattleState.running => '',
     };
     return Scaffold(
@@ -75,7 +77,17 @@ class _ResultScreenState extends State<ResultScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 40),
+              const Align(
+                alignment: Alignment.centerRight,
+                child: HelpButton([
+                  Tip('retry', 'もう一度', '同じプログラムと開始階層でもう一度挑戦します。'),
+                  Tip(
+                    'result-home',
+                    '終了',
+                    'ホームへ戻ってチップやパーツを見直しましょう。通常ダイブの報酬はすでに加算されています。',
+                  ),
+                ]),
+              ),
               const Center(
                 child: Text(
                   'RUN COMPLETE',
@@ -156,6 +168,7 @@ class _ResultScreenState extends State<ResultScreen> {
               const Spacer(),
               FilledButton(
                 style: primaryButton(),
+                key: const Key('retry'),
                 onPressed: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
                     builder: (_) => BattleScreen(
@@ -171,7 +184,11 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(height: 12),
               OutlinedButton(
                 style: secondaryButton(),
-                onPressed: () => Navigator.of(context).pop(),
+                key: const Key('result-home'),
+                onPressed: () {
+                  PracticeScope.done(context, 'result-home');
+                  Navigator.of(context).pop();
+                },
                 child: Text(widget.onRunEnd != null ? 'ホームへ' : 'ファイル選択に戻る'),
               ),
             ],

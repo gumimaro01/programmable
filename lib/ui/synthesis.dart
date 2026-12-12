@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import 'chip_card.dart';
@@ -81,7 +83,22 @@ class _SynthesisState extends State<SynthesisScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenHeader(title: 'チップ合成', leading: BackButton()),
+            const ScreenHeader(
+              title: 'チップ合成',
+              leading: BackButton(),
+              help: [
+                Tip(
+                  'combine-c',
+                  '欠片を合成',
+                  '同じランクの欠片が5個そろったら、その行の合成をタップ。次のランクからランダムに1枚入手します。',
+                ),
+                Tip(
+                  'xr-guide',
+                  'XRの合成',
+                  '未使用・未強化のXRを5枚選べます。最後の1枚も消費するので確定前に確認しましょう。',
+                ),
+              ],
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),
@@ -159,6 +176,7 @@ class _SynthesisState extends State<SynthesisScreen> {
                   const SizedBox(height: 14),
                   const Text(
                     'XRチップ合成',
+                    key: Key('xr-guide'),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const Text('未使用・未強化のXRを5枚選択。種類は混在できます。'),

@@ -7,7 +7,7 @@ import 'widgets.dart';
 
 /// Sort orders for the owned blocks (code list and program editor).
 enum BlockSort {
-  standard('標準'),
+  standard('入手順（標準）'),
   rarityDesc('レア度が高い順'),
   rarityAsc('レア度が低い順'),
   costAsc('コストが小さい順'),
@@ -64,7 +64,7 @@ class BlockQuery {
 
   /// [game]'s cards (each block and fusion level once), filtered and sorted.
   List<CardKind> apply(GameState game) {
-    final base = game.cardKinds; // standard order: block, then level down
+    final base = game.cardKinds; // oldest owned first
     final order = {for (var i = 0; i < base.length; i++) base[i]: i};
     int standard(CardKind a, CardKind b) => order[a]!.compareTo(order[b]!);
     int rarity(CardKind c) => rarityOf(c.type).index;

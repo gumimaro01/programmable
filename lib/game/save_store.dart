@@ -56,7 +56,7 @@ class MemorySaveStore implements SaveStore {
 Future<GameState> loadGame(SaveStore store) async {
   final state = GameState();
   final raw = await store.read();
-  if (raw == null) return state;
+  if (raw == null) return state..needsTutorial = true;
   try {
     state.restore((jsonDecode(raw) as Map).cast<String, Object?>());
   } catch (e) {

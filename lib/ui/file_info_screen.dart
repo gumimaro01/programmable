@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'guide.dart';
+
 import '../game/game_state.dart';
 import 'file_icons.dart';
 import 'widgets.dart';
@@ -87,6 +89,10 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
                 tooltip: '戻る',
                 onPressed: () => Navigator.of(context).pop(),
               ),
+              help: const [
+                Tip('file-name', 'ファイル名', '見分けやすい名前を入力し、下の一覧でアイコンと色を選びます。'),
+                Tip('file-info-save', '保存', 'このボタンでファイルの情報を確定します。'),
+              ],
               title: _isNew ? '新規プログラムファイル' : 'ファイル情報編集',
             ),
             Expanded(

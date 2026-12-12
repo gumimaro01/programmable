@@ -34,8 +34,8 @@ void main() {
           .map((c) => c.type);
       expect(attack, [
         BlockType.normalAttack,
-        BlockType.heavyAttack,
         BlockType.megaton,
+        BlockType.heavyAttack,
       ]);
       final ssr = const BlockQuery(rarities: {Rarity.ssr}).apply(s);
       expect(ssr.map((c) => c.type), [BlockType.megaton]);
