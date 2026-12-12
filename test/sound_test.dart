@@ -6,7 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/audio/sound.dart';
 import 'package:programmable/audio/sounds.dart';
 import 'package:programmable/audio/synth.dart';
+import 'package:programmable/battle/balance.dart';
 import 'package:programmable/battle/blocks.dart';
+import 'package:programmable/battle/hardware.dart';
+import 'package:programmable/battle/program.dart';
+import 'package:programmable/ui/battle_screen.dart';
+import 'package:programmable/ui/widgets.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
 
@@ -75,6 +80,44 @@ void main() {
       }
       final spread = levels.reduce(math.max) - levels.reduce(math.min);
       expect(spread, lessThan(3), reason: 'loudness in dB: $levels');
+    });
+
+    test('boss blasts are longer, and the battle waits exactly that long', () {
+      double secs(Sfx s) => sfxSamples(s).length / synthRate;
+      expect(secs(Sfx.midBossDown), greaterThan(secs(Sfx.enemyDown)));
+      expect(secs(Sfx.bossDown), greaterThan(secs(Sfx.midBossDown)));
+      for (final rank in EnemyRank.values) {
+        final hold = defeatHold(rank).inMilliseconds / 1000;
+        if (rank == EnemyRank.normal) {
+          expect(hold, 0);
+        } else {
+          expect(hold, closeTo(secs(downFor(rank)), 0.01), reason: '$rank');
+        }
+      }
+    });
+
+    test('each boss has its own music and alarm', () {
+      final music = EnemyRank.values.map(battleMusic).toSet();
+      expect(music, hasLength(EnemyRank.values.length));
+      expect(alertFor(EnemyRank.normal), isNull);
+      expect(alertFor(EnemyRank.midBoss), Sfx.midBossAlert);
+      expect(alertFor(EnemyRank.boss), Sfx.bossAlert);
+      for (final rank in [EnemyRank.midBoss, EnemyRank.boss]) {
+        final alarm = sfxSamples(alertFor(rank)!).length / synthRate;
+        expect(alarm, closeTo(alertSeconds(rank), 0.01), reason: '$rank');
+      }
+    });
+
+    test('chip clicks are short and snappy', () {
+      for (final s in [
+        Sfx.dragStart,
+        Sfx.drop,
+        Sfx.cancel,
+        Sfx.equip,
+        Sfx.unequip,
+      ]) {
+        expect(sfxSamples(s).length / synthRate, lessThanOrEqualTo(0.2));
+      }
     });
 
     test('WAV header matches the samples', () {
@@ -197,6 +240,103 @@ void main() {
       await tester.pumpAndSettle();
       expect(state.seOn, isFalse);
       expect(sound.seOn, isFalse);
+    });
+  });
+
+  group('boss floors', () {
+    late Sound sound;
+    setUp(() {
+      sound = Sound();
+      Sound.instance = sound;
+    });
+    tearDown(() => Sound.instance = Sound());
+
+    Future<void> start(
+      WidgetTester tester,
+      int floor, {
+      Hardware hardware = const Hardware(ramGb: [24], ssdBlocks: 10),
+    }) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BattleScreen(
+            hardware: hardware,
+            files: const [
+              ProgramFile('t.prg', [BlockType.jab]),
+            ],
+            startFloor: floor,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('a mid-boss sounds the WARNING alarm with its own music', (
+      tester,
+    ) async {
+      await start(tester, 10);
+      expect(sound.played, contains(Sfx.midBossAlert));
+      expect(sound.wanted, Bgm.guardian);
+      expect(find.byKey(const Key('emergency-midBoss')), findsOneWidget);
+      expect(find.text('WARNING'), findsOneWidget);
+      // The banner goes after the alarm; the red glow stays.
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(const Key('emergency-banner')), findsNothing);
+      expect(find.byKey(const Key('emergency-midBoss')), findsOneWidget);
+    });
+
+    testWidgets('the big boss sounds EMERGENCY with its own music', (
+      tester,
+    ) async {
+      await start(tester, 100);
+      expect(sound.played, contains(Sfx.bossAlert));
+      expect(sound.wanted, Bgm.overlord);
+      expect(find.text('EMERGENCY'), findsOneWidget);
+    });
+
+    testWidgets('normal floors have no alarm', (tester) async {
+      await start(tester, 11);
+      expect(sound.wanted, Bgm.breach);
+      expect(find.byKey(const Key('emergency-normal')), findsNothing);
+      expect(find.byKey(const Key('emergency-banner')), findsNothing);
+    });
+
+    testWidgets('a destroyed mid-boss plays its blast before 11F starts', (
+      tester,
+    ) async {
+      // A very fast CPU, so the mid-boss falls within a few frames.
+      await start(
+        tester,
+        10,
+        hardware: const Hardware(cpuSpeed: 40, ramGb: [24], ssdBlocks: 10),
+      );
+      var frames = 0;
+      while (!sound.played.contains(Sfx.midBossDown) && frames++ < 200) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(sound.played, contains(Sfx.midBossDown));
+      // The alarm and its music stop at once; the next floor waits.
+      expect(find.byKey(const Key('emergency-midBoss')), findsNothing);
+      expect(sound.wanted, isNull);
+      final hpBefore = tester
+          .widget<Meter>(find.byKey(const Key('battle-hp')))
+          .valueText;
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(
+        tester.widget<Meter>(find.byKey(const Key('battle-hp'))).valueText,
+        hpBefore,
+        reason: 'the 11F enemy takes no hits during the blast',
+      );
+      expect(find.byKey(const Key('floor-flash')), findsNothing);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(sound.wanted, Bgm.breach, reason: '${sound.played}');
+      expect(find.byKey(const Key('floor-flash')), findsOneWidget);
     });
   });
 }

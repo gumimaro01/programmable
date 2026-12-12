@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -8,6 +10,7 @@ import '../battle/hardware.dart';
 import '../battle/program.dart';
 import '../game/game_state.dart';
 import 'duel.dart';
+import 'emergency.dart';
 import 'guide.dart';
 import '../battle/blocks.dart';
 import 'result_screen.dart';
@@ -46,8 +49,13 @@ class BattleScreen extends StatefulWidget {
 
 class _BattleScreenState extends State<BattleScreen>
     with SingleTickerProviderStateMixin, MusicZone {
+  /// Boss floors get their own music. While a destroyed boss's sound plays
+  /// the music stops, so the blast is heard clearly.
   @override
-  Bgm get music => Bgm.breach;
+  Bgm? get music => _holdLeft > 0 ? null : battleMusic(rankForFloor(_floor));
+
+  /// The floor the music is for (read before the engine exists).
+  late int _floor = widget.startFloor;
 
   late final BattleEngine _engine;
   late final Ticker _ticker;
@@ -64,6 +72,16 @@ class _BattleScreenState extends State<BattleScreen>
   /// Whole seconds left at the last tick, for the countdown beeps.
   int _secondsLeft = 99;
 
+  /// Seconds left of the pause after a boss is destroyed: the battle waits
+  /// for its sound ([defeatHold]) before the next floor starts.
+  double _holdLeft = 0;
+
+  /// How long the current defeat burst lasts (longer for bosses).
+  double _burstSeconds = .36;
+
+  /// Seconds since the boss on this floor appeared (for the red alert).
+  double _alertTime = 0;
+
   /// Debug fast-forward (x1 / x4).
   double _speed = 1;
 
@@ -77,7 +95,14 @@ class _BattleScreenState extends State<BattleScreen>
       startFloor: widget.startFloor,
     );
     _ticker = createTicker(_onTick)..start();
-    if (_engine.rank != EnemyRank.normal) Sound.fx(Sfx.bossAlert);
+    _bossAppears();
+  }
+
+  /// Starts the red alert and its alarm if this floor has a boss.
+  void _bossAppears() {
+    _alertTime = 0;
+    final alarm = alertFor(_engine.rank);
+    if (alarm != null) Sound.fx(alarm);
   }
 
   /// Sounds for one tick: hits, a defeated enemy, a boss coming in, the
@@ -91,11 +116,26 @@ class _BattleScreenState extends State<BattleScreen>
       Sound.fx(heavy ? Sfx.heavyHit : Sfx.hit);
     }
     if (floorBefore != e.floor || e.state == BattleState.cleared) {
-      Sound.fx(Sfx.enemyDown);
       if (e.state == BattleState.cleared) {
+        Sound.fx(Sfx.enemyDown);
         Sound.fx(Sfx.victory);
-      } else if (e.rank != EnemyRank.normal) {
-        Sound.fx(Sfx.bossAlert);
+      } else {
+        // A strong build on x4 can clear several floors in one frame:
+        // the strongest enemy among them decides the sound.
+        final beaten = [
+          for (var f = floorBefore; f < e.floor; f++) rankForFloor(f),
+        ].reduce((a, b) => a.index >= b.index ? a : b);
+        Sound.fx(downFor(beaten));
+        final hold = defeatHold(beaten);
+        if (hold > Duration.zero) {
+          // Wait for the blast to finish before the next floor starts.
+          _holdLeft = hold.inMicroseconds / 1e6;
+          _burstSeconds = _holdLeft * .8;
+        } else {
+          _bossAppears();
+        }
+        _floor = _engine.floor;
+        musicChanged();
       }
       _secondsLeft = 99;
     }
@@ -114,7 +154,22 @@ class _BattleScreenState extends State<BattleScreen>
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
     if (ModalRoute.of(context)?.isCurrent == false) return;
-    _burst = (_burst - dt / .36).clamp(0, 1);
+    _burst = (_burst - dt / _burstSeconds).clamp(0, 1);
+    _alertTime += dt;
+    if (_holdLeft > 0) {
+      // A boss was just destroyed: the battle stands still while its
+      // sound plays, then the next floor comes in.
+      _holdLeft = math.max(0, _holdLeft - dt);
+      if (_holdLeft == 0) {
+        _burstSeconds = .36;
+        _floorLife = 1;
+        _bossAppears();
+        _floor = _engine.floor;
+        musicChanged();
+      }
+      setState(() {});
+      return;
+    }
     if (_engine.state == BattleState.cleared) {
       if (_burst == 0) {
         _finish();
@@ -144,7 +199,7 @@ class _BattleScreenState extends State<BattleScreen>
         _defeated = before;
         _burst = 1;
       }
-      _floorLife = before != _engine.floor
+      _floorLife = before != _engine.floor && _holdLeft == 0
           ? 1
           : (_floorLife - dt / .52).clamp(0, 1);
       _hitFlash = (_hitFlash - dt * 3.3).clamp(0, 1);
@@ -385,6 +440,12 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
               ],
             ),
+            if (_holdLeft == 0)
+              EmergencyAlert(
+                rank: e.rank,
+                elapsed: _alertTime,
+                intro: alertSeconds(e.rank),
+              ),
           ],
         ),
       ),
