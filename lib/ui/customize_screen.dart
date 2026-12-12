@@ -8,6 +8,8 @@ import 'device_case.dart';
 
 import 'widgets.dart';
 
+const _powerTint = Color(0xffffc772);
+
 class CustomizeScreen extends StatefulWidget {
   const CustomizeScreen({super.key});
   @override
@@ -304,6 +306,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                       children: [
                         Meter(
                           label: 'SPEC 消費電力',
+                          color: _powerTint,
                           valueText: '${game.powerUsed}W / ${game.powerLimit}W',
                           value: game.powerUsed / game.powerLimit,
                         ),
@@ -648,7 +651,7 @@ class _SlotTile extends StatelessWidget {
       PartKind.cpu => const Color(0xff66dcff),
       PartKind.ram => const Color(0xff6ee9bc),
       PartKind.ssd => const Color(0xffc6afff),
-      PartKind.psu => const Color(0xffffc772),
+      PartKind.psu => _powerTint,
     };
     final frame = switch (hover) {
       true => const Color(0xff68ffb1),
