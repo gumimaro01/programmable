@@ -77,6 +77,8 @@ class ProgrammableApp extends StatelessWidget {
                     child: SoundBridge(
                       bgmOn: game.bgmOn,
                       seOn: game.seOn,
+                      bgmVolume: game.bgmVolume,
+                      seVolume: game.seVolume,
                       child: BannerFrame(child: TransferGate(child: child!)),
                     ),
                   ),

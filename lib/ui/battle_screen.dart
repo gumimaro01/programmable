@@ -79,6 +79,17 @@ class _BattleScreenState extends State<BattleScreen>
   /// How long the current defeat burst lasts (longer for bosses).
   double _burstSeconds = .36;
 
+  /// The destroyed boss shown while [_holdLeft] runs, and its max HP.
+  int _beatenFloor = 0, _beatenMaxHp = 0;
+
+  /// Seconds since the boss was destroyed, its explosion times
+  /// ([blastsFor]) and how many have gone off.
+  double _holdTime = 0;
+  List<double> _blasts = const [];
+  int _blastsDone = 0;
+
+  bool get _holding => _holdLeft > 0;
+
   /// Seconds since the boss on this floor appeared (for the red alert).
   double _alertTime = 0;
 
@@ -122,15 +133,24 @@ class _BattleScreenState extends State<BattleScreen>
       } else {
         // A strong build on x4 can clear several floors in one frame:
         // the strongest enemy among them decides the sound.
-        final beaten = [
-          for (var f = floorBefore; f < e.floor; f++) rankForFloor(f),
-        ].reduce((a, b) => a.index >= b.index ? a : b);
+        var beatenFloor = floorBefore;
+        for (var f = floorBefore; f < e.floor; f++) {
+          if (rankForFloor(f).index > rankForFloor(beatenFloor).index) {
+            beatenFloor = f;
+          }
+        }
+        final beaten = rankForFloor(beatenFloor);
         Sound.fx(downFor(beaten));
         final hold = defeatHold(beaten);
         if (hold > Duration.zero) {
-          // Wait for the blast to finish before the next floor starts.
+          // The boss blows up in a chain of blasts; the next enemy only
+          // comes in once they and their sound are over.
           _holdLeft = hold.inMicroseconds / 1e6;
-          _burstSeconds = _holdLeft * .8;
+          _holdTime = 0;
+          _blasts = blastsFor(beaten);
+          _blastsDone = 0;
+          _beatenFloor = beatenFloor;
+          _beatenMaxHp = enemyHpForFloor(beatenFloor);
         } else {
           _bossAppears();
         }
@@ -156,11 +176,30 @@ class _BattleScreenState extends State<BattleScreen>
     if (ModalRoute.of(context)?.isCurrent == false) return;
     _burst = (_burst - dt / _burstSeconds).clamp(0, 1);
     _alertTime += dt;
-    if (_holdLeft > 0) {
-      // A boss was just destroyed: the battle stands still while its
-      // sound plays, then the next floor comes in.
+    if (_holding) {
+      // A boss was just destroyed: the battle stands still while it blows
+      // up, then the next floor comes in.
       _holdLeft = math.max(0, _holdLeft - dt);
+      _holdTime += dt;
+      _hitFlash = (_hitFlash - dt * 3.3).clamp(0, 1);
+      final still = MediaQuery.disableAnimationsOf(context);
+      while (_blastsDone < _blasts.length &&
+          _holdTime >= _blasts[_blastsDone]) {
+        _blastsDone++;
+        if (still) continue;
+        final last = _blastsDone == _blasts.length;
+        _defeated = _beatenFloor;
+        _burst = 1;
+        _burstSeconds = last ? .7 : .26;
+        _hitFlash = 1;
+      }
+      // After the last blast the boss stays gone (a burst that has run
+      // its course draws nothing) until the next floor.
+      if (!still && _blastsDone == _blasts.length) {
+        _burst = math.max(_burst, 1e-4);
+      }
       if (_holdLeft == 0) {
+        _burst = 0;
         _burstSeconds = .36;
         _floorLife = 1;
         _bossAppears();
@@ -195,6 +234,7 @@ class _BattleScreenState extends State<BattleScreen>
           ? 1
           : (_counter - dt * 2.5).clamp(0, 1);
       if ((before != _engine.floor || _engine.state == BattleState.cleared) &&
+          !_holding &&
           !MediaQuery.disableAnimationsOf(context)) {
         _defeated = before;
         _burst = 1;
@@ -273,7 +313,7 @@ class _BattleScreenState extends State<BattleScreen>
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'FLOOR ${e.floor} / $maxFloor',
+                                  'FLOOR ${_holding ? _beatenFloor : e.floor} / $maxFloor',
                                   style: const TextStyle(
                                     fontSize: Fs.title,
                                     fontWeight: FontWeight.bold,
@@ -356,8 +396,10 @@ class _BattleScreenState extends State<BattleScreen>
                         Meter(
                           key: const Key('battle-hp'),
                           label: '敵HP',
-                          valueText: '${e.enemyHp} / ${e.enemyMaxHp}',
-                          value: e.enemyMaxHp == 0
+                          valueText: _holding
+                              ? '0 / $_beatenMaxHp'
+                              : '${e.enemyHp} / ${e.enemyMaxHp}',
+                          value: _holding || e.enemyMaxHp == 0
                               ? 0
                               : e.enemyHp / e.enemyMaxHp,
                           color: p.design == DesignTheme.mono ? p.ink : p.enemy,
@@ -374,8 +416,10 @@ class _BattleScreenState extends State<BattleScreen>
                                 burst: _burst,
                                 shields: e.shields,
                                 strike: _strike,
-                                floor: e.floor,
-                                rank: e.rank,
+                                floor: _holding ? _beatenFloor : e.floor,
+                                rank: _holding
+                                    ? rankForFloor(_beatenFloor)
+                                    : e.rank,
                                 time: _last.inMicroseconds / 1e6,
                                 hit: _hitFlash,
                                 damage: _damage,

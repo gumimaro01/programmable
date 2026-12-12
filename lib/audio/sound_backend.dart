@@ -23,6 +23,18 @@ class SoLoudSoundBackend implements SoundBackend {
   Bgm? _target;
   SoundHandle? _handle;
   Bgm? _handleTrack;
+  double _bgm = 1, _se = 1;
+
+  double get _musicLevel => musicVolume * _bgm;
+
+  @override
+  void volumes({required double bgm, required double se}) {
+    _bgm = bgm;
+    _se = se;
+    final h = _handle;
+    if (h == null || !_soloud.isInitialized) return;
+    if (_soloud.getIsValidVoiceHandle(h)) _soloud.setVolume(h, _musicLevel);
+  }
 
   @override
   Future<void> start() async {
@@ -44,7 +56,8 @@ class SoLoudSoundBackend implements SoundBackend {
     final src = _effects[s];
     if (src == null || !_soloud.isInitialized) return;
     try {
-      _soloud.play(src, volume: effectVolume);
+      if (_se <= 0) return;
+      _soloud.play(src, volume: effectVolume * _se);
     } catch (e) {
       debugPrint('Sound effect $s failed: $e');
     }
@@ -72,7 +85,7 @@ class SoLoudSoundBackend implements SoundBackend {
     if (_target != track || _handleTrack == track) return;
     _fadeOutCurrent();
     final h = _soloud.play(src, volume: 0, looping: true);
-    _soloud.fadeVolume(h, musicVolume, fadeIn);
+    _soloud.fadeVolume(h, _musicLevel, fadeIn);
     _handle = h;
     _handleTrack = track;
   }

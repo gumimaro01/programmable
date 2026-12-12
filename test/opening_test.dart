@@ -20,6 +20,9 @@ class _FakeBackend implements SoundBackend {
 
   @override
   void suspend(bool paused) {}
+
+  @override
+  void volumes({required double bgm, required double se}) {}
 }
 
 void main() {

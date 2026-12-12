@@ -83,6 +83,13 @@ class SettingsScreen extends StatelessWidget {
                       game.setBgmOn(v);
                     },
                   ),
+                  _VolumeSlider(
+                    key: const Key('bgmVolume'),
+                    label: 'BGM 音量',
+                    value: game.bgmVolume,
+                    enabled: game.bgmOn,
+                    onChanged: game.setBgmVolume,
+                  ),
                   SwitchListTile(
                     key: const Key('seSwitch'),
                     secondary: const Icon(Icons.graphic_eq),
@@ -95,6 +102,18 @@ class SettingsScreen extends StatelessWidget {
                       Sound.instance.seOn = v;
                       Sound.fx(Sfx.toggle);
                     },
+                  ),
+                  _VolumeSlider(
+                    key: const Key('seVolume'),
+                    label: '効果音 音量',
+                    value: game.seVolume,
+                    enabled: game.seOn,
+                    onChanged: (v) {
+                      game.setSeVolume(v);
+                      Sound.instance.setVolumes(bgm: game.bgmVolume, se: v);
+                    },
+                    // A sample at the new level when the thumb is let go.
+                    onChangeEnd: (_) => Sound.fx(Sfx.drop),
                   ),
                   const Divider(),
                   _SectionTitle('デザイン'),
@@ -501,6 +520,62 @@ class _DebugGold extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A 0-100% loudness slider under a sound switch.
+class _VolumeSlider extends StatelessWidget {
+  const _VolumeSlider({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+    this.onChangeEnd,
+  });
+  final String label;
+  final double value;
+  final bool enabled;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final percent = (value * 100).round();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Row(
+        children: [
+          Icon(
+            value == 0 ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+            size: 20,
+            color: enabled ? p.muted : p.muted.withValues(alpha: .4),
+          ),
+          Expanded(
+            child: Slider(
+              value: value,
+              divisions: 20,
+              label: '$percent%',
+              semanticFormatterCallback: (v) => '$label ${(v * 100).round()}%',
+              onChanged: enabled ? onChanged : null,
+              onChangeEnd: enabled ? onChangeEnd : null,
+            ),
+          ),
+          SizedBox(
+            width: 44,
+            child: Text(
+              '$percent%',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: Fs.caption,
+                color: enabled ? p.muted : p.muted.withValues(alpha: .4),
+              ),
+            ),
           ),
         ],
       ),

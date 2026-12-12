@@ -11,7 +11,8 @@ export 'sounds.dart'
         defeatHold,
         alertFor,
         alertSeconds,
-        battleMusic;
+        battleMusic,
+        blastsFor;
 
 /// Plays the sounds: the part that talks to the audio engine. The game
 /// uses [SoLoudSoundBackend] (sound_backend.dart); tests run without one.
@@ -27,6 +28,9 @@ abstract class SoundBackend {
 
   /// Pauses / resumes everything (app sent to the background and back).
   void suspend(bool paused);
+
+  /// Music and effect loudness, 0..1 (設定 → 音量).
+  void volumes({required double bgm, required double se});
 }
 
 /// The game's sound: effects, the music for the screen on top, and the
@@ -61,6 +65,18 @@ class Sound {
   }
 
   bool seOn = true;
+
+  double _bgmVolume = 1, _seVolume = 1;
+  double get bgmVolume => _bgmVolume;
+  double get seVolume => _seVolume;
+
+  /// Sets the music and effect loudness (0..1).
+  void setVolumes({required double bgm, required double se}) {
+    if (bgm == _bgmVolume && se == _seVolume) return;
+    _bgmVolume = bgm;
+    _seVolume = se;
+    if (_unlocked) backend?.volumes(bgm: bgm, se: se);
+  }
 
   /// The last effects played, newest last (for tests and debugging).
   final List<Sfx> played = [];
@@ -111,6 +127,7 @@ class Sound {
     _unlocked = true;
     try {
       await backend?.start();
+      backend?.volumes(bgm: _bgmVolume, se: _seVolume);
     } catch (e) {
       // No sound is better than no game.
       debugPrint('Sound could not start: $e');
@@ -202,9 +219,12 @@ class SoundBridge extends StatefulWidget {
     super.key,
     required this.bgmOn,
     required this.seOn,
+    this.bgmVolume = 1,
+    this.seVolume = 1,
     required this.child,
   });
   final bool bgmOn, seOn;
+  final double bgmVolume, seVolume;
   final Widget child;
 
   @override
@@ -233,7 +253,8 @@ class _SoundBridgeState extends State<SoundBridge> {
   void _sync() {
     Sound.instance
       ..bgmOn = widget.bgmOn
-      ..seOn = widget.seOn;
+      ..seOn = widget.seOn
+      ..setVolumes(bgm: widget.bgmVolume, se: widget.seVolume);
   }
 
   @override

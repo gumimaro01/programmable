@@ -77,10 +77,25 @@ enum Sfx {
   defeat,
 }
 
-/// The reveal sound for a pull whose best chip is [r].
+/// When each explosion of a destroyed mid-boss / big boss goes off, in
+/// seconds: "バン、バン、バン、バン" and a last, biggest one. The battle
+/// screen flashes a burst at the same moments.
+const List<double> midBossBlasts = [0, 0.26, 0.52, 0.86];
+const List<double> bossBlasts = [0, 0.24, 0.48, 0.72, 0.96, 1.36];
+
+/// The explosion times for an enemy of [rank] (empty for normal enemies).
+List<double> blastsFor(EnemyRank rank) => switch (rank) {
+  EnemyRank.normal => const [],
+  EnemyRank.midBoss => midBossBlasts,
+  EnemyRank.boss => bossBlasts,
+};
+
 /// Seconds of [Sfx.midBossDown] / [Sfx.bossDown].
-const double midBossDownSeconds = 1.7;
-const double bossDownSeconds = 2.4;
+const double midBossDownSeconds = 2.3;
+const double bossDownSeconds = 3.2;
+
+/// A quiet beat after the blasts before the next enemy comes in.
+const double afterBlastSeconds = 0.4;
 
 /// Seconds of [Sfx.midBossAlert] / [Sfx.bossAlert].
 const double midBossAlertSeconds = 1.9;
@@ -93,15 +108,17 @@ Sfx downFor(EnemyRank rank) => switch (rank) {
   EnemyRank.boss => Sfx.bossDown,
 };
 
-/// How long the battle waits after destroying an enemy of [rank], so its
-/// sound ends before the next floor starts. Zero for normal enemies.
-Duration defeatHold(EnemyRank rank) => switch (rank) {
-  EnemyRank.normal => Duration.zero,
-  EnemyRank.midBoss => Duration(
-    milliseconds: (midBossDownSeconds * 1000).round(),
-  ),
-  EnemyRank.boss => Duration(milliseconds: (bossDownSeconds * 1000).round()),
-};
+/// How long the battle waits after destroying an enemy of [rank]: its
+/// blasts and their sound end, then a short pause, then the next floor.
+/// Zero for normal enemies.
+Duration defeatHold(EnemyRank rank) {
+  final seconds = switch (rank) {
+    EnemyRank.normal => 0.0,
+    EnemyRank.midBoss => midBossDownSeconds + afterBlastSeconds,
+    EnemyRank.boss => bossDownSeconds + afterBlastSeconds,
+  };
+  return Duration(milliseconds: (seconds * 1000).round());
+}
 
 /// The alarm for an enemy of [rank] coming in, or null for normal enemies.
 Sfx? alertFor(EnemyRank rank) => switch (rank) {
@@ -124,6 +141,7 @@ Bgm battleMusic(EnemyRank rank) => switch (rank) {
   EnemyRank.boss => Bgm.overlord,
 };
 
+/// The reveal sound for a pull whose best chip is [r].
 Sfx revealFor(Rarity r) => switch (r) {
   Rarity.c || Rarity.uc => Sfx.revealC,
   Rarity.r => Sfx.revealR,
@@ -139,7 +157,8 @@ enum Bgm {
   lobby,
 
   /// Building: カスタマイズ, プログラム, チップ一覧. Neon machine room:
-  /// pumping synth bass, square arpeggios, electric buzz and data chirps.
+  /// pumping synth bass, square arpeggios, "ぴよっ" chirps and "シュッ"
+  /// swooshes.
   workshop,
 
   /// Gacha (データマイニング): dark drone, phrygian glints, noise swells.
@@ -325,80 +344,69 @@ void _alarm(
   }
 }
 
-/// Destroyed boss: a long, layered explosion. [big] is the main boss.
-void _bossBlast(Track t, {required bool big}) {
-  final len = big ? bossDownSeconds : midBossDownSeconds;
-  // A glitchy stutter, then the core collapses.
-  final r = math.Random(big ? 61 : 59);
-  for (var i = 0; i < (big ? 8 : 5); i++) {
-    t.note(
-      i * 0.045,
-      600 + r.nextDouble() * 1800,
-      hold: 0.025,
-      amp: 0.14,
-      wave: Wave.square,
-      cutoff: 4500,
-      env: const Env(attack: 0.001, decay: 1, sustain: 1, release: 0.006),
-    );
-  }
-  final hitAt = big ? 0.36 : 0.22;
-  t.kick(hitAt, amp: 0.8, from: 120, to: 28);
-  t.kick(hitAt + 0.08, amp: 0.5, from: 90, to: 25);
+/// One explosion: a thump, a burst of noise and a falling growl. [size]
+/// 0..1 scales how big it is.
+void _bang(Track t, double at, double size, {int seed = 70}) {
+  t.kick(at, amp: 0.45 + 0.4 * size, from: 140 - 30 * size, to: 30);
   t.noise(
-    hitAt,
-    hold: 0.08,
-    amp: 0.55,
-    cutoff: 5000,
-    cutoffEnd: 90,
-    env: Env(attack: 0.001, decay: len * 0.3, release: len * 0.35),
-    seed: 63,
+    at,
+    hold: 0.02 + 0.06 * size,
+    amp: 0.35 + 0.25 * size,
+    cutoff: 6000,
+    cutoffEnd: 120 + 200 * (1 - size),
+    env: Env(
+      attack: 0.001,
+      decay: 0.08 + 0.35 * size,
+      release: 0.1 + 0.4 * size,
+    ),
+    seed: seed,
   );
   t.note(
-    hitAt,
-    big ? 70 : 90,
-    toHz: 30,
-    hold: len * 0.5,
-    amp: 0.35,
+    at,
+    110 - 30 * size,
+    toHz: 35,
+    hold: 0.08 + 0.25 * size,
+    amp: 0.15 + 0.15 * size,
     wave: Wave.saw,
     detune: 14,
-    cutoff: 700,
-    cutoffEnd: 80,
-    env: Env(attack: 0.005, decay: len * 0.4, sustain: 0.2, release: 0.3),
+    cutoff: 900,
+    cutoffEnd: 90,
+    env: Env(attack: 0.002, decay: 0.1 + 0.3 * size, release: 0.1 + 0.2 * size),
+    seed: seed,
   );
-  // Falling debris: bright blips running down.
+}
+
+/// Destroyed boss: a chain of explosions ([blastsFor]), the last one the
+/// biggest, then debris and a power-down. [big] is the main boss.
+void _bossBlast(Track t, {required bool big}) {
+  final times = big ? bossBlasts : midBossBlasts;
+  for (final (i, at) in times.indexed) {
+    final last = i == times.length - 1;
+    _bang(t, at, last ? 1.0 : 0.35 + 0.1 * (i % 2), seed: 70 + i);
+  }
+  final end = times.last;
+  // Falling debris after the last blast.
   for (var i = 0; i < (big ? 12 : 8); i++) {
     t.note(
-      hitAt + 0.05 + i * 0.05,
+      end + 0.08 + i * 0.05,
       2400 - i * (big ? 150.0 : 220.0),
       hold: 0.012,
-      amp: 0.07 * (1 - i / 14),
+      amp: 0.06 * (1 - i / 14),
       wave: Wave.square,
       cutoff: 5000,
       env: _blip,
     );
   }
-  // Power-down: a sinking tone, and for the big boss a second rumble.
+  // Power-down: a sinking tone.
   t.note(
-    hitAt + 0.15,
+    end + 0.1,
     big ? 880 : 660,
     toHz: 55,
-    hold: len * 0.55,
-    amp: 0.12,
+    hold: big ? 1.1 : 0.8,
+    amp: 0.1,
     wave: Wave.triangle,
-    env: Env(attack: 0.02, decay: 1, sustain: 0.8, release: 0.25),
+    env: const Env(attack: 0.02, decay: 1, sustain: 0.8, release: 0.25),
   );
-  if (big) {
-    t.kick(1.0, amp: 0.45, from: 80, to: 25);
-    t.noise(
-      1.0,
-      hold: 0.1,
-      amp: 0.25,
-      cutoff: 1500,
-      cutoffEnd: 60,
-      env: const Env(attack: 0.001, decay: 0.5, release: 0.5),
-      seed: 67,
-    );
-  }
   t.reverb(mix: 0.3, size: 1);
 }
 
@@ -1300,24 +1308,40 @@ Float32List _lobby() {
   return t.data;
 }
 
-/// A short electric "data chirp": a square that sweeps fast, like a modem
-/// or a machine talking to itself.
-void _chirp(Track t, double at, double from, double to, {double amp = 0.04}) {
+/// "ぴよっ": a short electric chirp, a square that sweeps fast, like a
+/// machine talking to itself.
+void _chirp(Track t, double at, double from, double to, {double amp = 0.1}) {
   t.note(
     at,
     from,
     toHz: to,
-    hold: 0.03,
+    hold: 0.05,
     amp: amp,
     wave: Wave.square,
-    cutoff: 5000,
-    env: const Env(attack: 0.001, decay: 0.03, release: 0.01),
+    cutoff: 6000,
+    env: const Env(attack: 0.001, decay: 0.05, sustain: 0.3, release: 0.02),
+  );
+}
+
+/// "シュッ": a quick noise swoosh opening up, like a neon tube or an air
+/// valve.
+void _swoosh(Track t, double at, double len, {double amp = 0.14}) {
+  t.noise(
+    at,
+    hold: len,
+    amp: amp,
+    cutoff: 900,
+    cutoffEnd: 9000,
+    highPass: true,
+    env: Env(attack: len * 0.7, decay: 1, sustain: 1, release: 0.04),
+    seed: 97,
   );
 }
 
 /// Building screens: 108 BPM, D minor. A neon machine room: a synth bass
-/// that pumps against the kick, a square arpeggio through a dotted echo,
-/// a hum of electric buzz and short data chirps. No bells.
+/// that pumps against the kick, a square arpeggio through a dotted echo, a
+/// low mains hum, and clearly heard "ぴよっ" chirps and "シュッ" swooshes
+/// cutting in. No bells.
 Float32List _workshop() {
   const bpm = 108.0;
   const beat = 60 / bpm;
@@ -1347,7 +1371,6 @@ Float32List _workshop() {
       seed: n,
     );
   }
-  final r = math.Random(108);
   for (var bar = 0; bar < bars; bar++) {
     final c = bar ~/ 2;
     final at = bar * 4 * beat;
@@ -1405,26 +1428,13 @@ Float32List _workshop() {
         seed: s,
       );
     }
-    // Electric buzz: a band of noise sweeping open over the last beat of
-    // every other bar, like a neon tube flickering on.
-    if (bar % 2 == 1) {
-      t.noise(
-        at + 3 * beat,
-        hold: beat * 0.8,
-        amp: 0.05,
-        cutoff: 600,
-        cutoffEnd: 7000,
-        env: Env(attack: beat * 0.7, decay: 1, sustain: 1, release: 0.05),
-        seed: bar,
-      );
-    }
-    // Data chirps on a few random sixteenths.
-    for (var k = 0; k < 3; k++) {
-      final pos = (r.nextInt(16)) * beat / 4;
-      final up = r.nextBool();
-      final f = 900 + r.nextDouble() * 1600;
-      _chirp(t, at + pos, up ? f : f * 2, up ? f * 2 : f, amp: 0.03);
-    }
+    // "ぴよっ": a rising chirp pair on the "and" of 3 in every bar, a
+    // falling one at the end of odd bars. Fixed places so they always come.
+    _chirp(t, at + 2.5 * beat, 1300, 2600);
+    _chirp(t, at + 2.75 * beat, 1700, 3400, amp: 0.08);
+    if (bar % 2 == 1) _chirp(t, at + 3.75 * beat, 3000, 1400, amp: 0.08);
+    // "シュッ": a swoosh into every other bar.
+    if (bar % 2 == 1) _swoosh(t, at + 3.25 * beat, beat * 0.7);
     // A pulse-wave stab on the "and" of 2, the machine's heartbeat.
     for (final n in chords[c].take(3)) {
       t.note(

@@ -70,6 +70,13 @@ void main() {
     Future<void> openSettings(WidgetTester tester) async {
       await tester.tap(find.byTooltip('設定'));
       await tester.pumpAndSettle();
+      // The data section is at the bottom of the settings list.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('transfer-start')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
     }
 
     testWidgets(

@@ -138,6 +138,10 @@ void main() {
       );
       final toggle = find.byKey(const Key('devAdsRemoved'));
       await tester.scrollUntilVisible(toggle, 200);
+      // Bring it fully on screen: the list is long enough that it can stop
+      // with the switch at the very bottom edge.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
       await tester.tap(toggle);
       await tester.pump();
       expect(state.adsRemoved, isFalse);
