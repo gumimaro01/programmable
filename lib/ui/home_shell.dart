@@ -87,40 +87,44 @@ class _HomeShellState extends State<HomeShell>
           ),
         ),
       ),
-      // The ad bar sits under the bottom tab bar (spec on Notion, 5.5). Its
-      // space is always kept, so the screen does not jump when the ad loads,
-      // fails or is removed, and it is painted in the theme's colour.
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // The ad bar below keeps the bottom inset, so the tab bar does not
-          // add its own.
-          MediaQuery.removePadding(
-            context: context,
-            removeBottom: true,
-            child: NavigationBar(
-              selectedIndex: _tab.index,
-              height: 64,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: _switch,
-              destinations: [
-                for (final t in MainTab.values)
-                  NavigationDestination(
-                    icon: Icon(t.icon, color: p.muted),
-                    selectedIcon: Icon(
-                      t.icon,
-                      color: p.design == DesignTheme.mono ? p.ink : p.accent,
-                    ),
-                    label: t.label,
-                  ),
-              ],
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab.index,
+        height: 64,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: _switch,
+        destinations: [
+          for (final t in MainTab.values)
+            NavigationDestination(
+              icon: Icon(t.icon, color: p.muted),
+              selectedIcon: Icon(
+                t.icon,
+                color: p.design == DesignTheme.mono ? p.ink : p.accent,
+              ),
+              label: t.label,
             ),
-          ),
-          AdSlot(showAd: !GameScope.of(context).adsRemoved),
         ],
       ),
     );
   }
+}
+
+/// Keep a single native banner mounted while routes and dialogs change.
+class BannerFrame extends StatelessWidget {
+  const BannerFrame({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Expanded(
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: child,
+        ),
+      ),
+      Material(child: AdSlot(showAd: !GameScope.of(context).adsRemoved)),
+    ],
+  );
 }
 
 /// Height kept under the tab bar for the banner ad, whether or not one is

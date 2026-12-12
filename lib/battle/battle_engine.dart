@@ -427,7 +427,7 @@ class BattleEngine {
   /// Advances the battle by [dt] seconds and returns what happened, in order.
   /// Events are resolved exactly, so a big [dt] gives the same result as many
   /// small ones.
-  List<BattleEvent> tick(double dt) {
+  List<BattleEvent> tick(double dt, {void Function(BlockType)? onActivation}) {
     final events = <BattleEvent>[];
     var left = dt;
     while (left > 1e-12 && state == BattleState.running) {
@@ -449,7 +449,9 @@ class BattleEngine {
       }
 
       for (final r in runners) {
+        final chip = r.current;
         final result = r.advance(math.min(step, r.remaining));
+        if (result != null) onActivation?.call(chip);
         if (result is BattleEvent) events.add(result);
         if (result is TimeBonus) _extendTime(result, events);
         if (result is ShieldCharge) _chargeShield(result, events);

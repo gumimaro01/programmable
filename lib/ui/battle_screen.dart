@@ -6,7 +6,8 @@ import '../battle/battle_engine.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
 import '../game/game_state.dart';
-import 'enemy_painter.dart';
+import 'duel.dart';
+import '../battle/blocks.dart';
 import 'result_screen.dart';
 import 'widgets.dart';
 
@@ -17,7 +18,7 @@ typedef RunEnd = RunReward Function(
   int? floorsCleared,
 });
 
-/// 07 バトル screen from the wireframe, text and simple shapes only.
+/// Live battle effects are driven by the engine’s chip and damage events.
 class BattleScreen extends StatefulWidget {
   const BattleScreen({
     super.key,
@@ -48,6 +49,9 @@ class _BattleScreenState extends State<BattleScreen>
   Duration _last = Duration.zero;
   String _lastAction = '';
   double _hitFlash = 0;
+  double _floorLife = 0, _pulse = 0, _counter = 0;
+  int _damage = 0;
+  BlockType? _chip;
   bool _finished = false;
 
   /// Debug fast-forward (x1 / x4).
@@ -68,14 +72,34 @@ class _BattleScreenState extends State<BattleScreen>
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
     // Cap a single frame so a paused app does not skip whole floors.
-    final events = _engine.tick((dt.clamp(0, 0.1)) * _speed);
+    final before = _engine.floor;
+    final skillsBefore = _engine.skillsUsed;
+    _pulse = (_pulse - dt * 2.6).clamp(0, 1);
+    final events = _engine.tick(
+      (dt.clamp(0, 0.1)) * _speed,
+      onActivation: (chip) {
+        _chip = chip;
+        _pulse = 1;
+      },
+    );
     setState(() {
-      _hitFlash = (_hitFlash - dt * 4).clamp(0, 1);
-      for (final e in events) {
-        if (e.damage > 0) {
-          _lastAction = e.message;
-          _hitFlash = 1;
-        }
+      _counter = _engine.skillsUsed > skillsBefore
+          ? 1
+          : (_counter - dt * 2.5).clamp(0, 1);
+      _floorLife = before != _engine.floor
+          ? 1
+          : (_floorLife - dt / .52).clamp(0, 1);
+      _hitFlash = (_hitFlash - dt * 3.3).clamp(0, 1);
+      final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
+      if (damage > 0) {
+        _damage = damage;
+        _lastAction = events
+            .lastWhere((e) => e.damage > 0)
+            .message
+            .replaceAll('→', '›');
+        _hitFlash = 1;
+      } else if (events.isNotEmpty) {
+        _lastAction = events.last.message;
       }
     });
     if (_engine.state != BattleState.running) _finish();
@@ -118,147 +142,158 @@ class _BattleScreenState extends State<BattleScreen>
     final e = _engine;
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          'FLOOR ${e.floor} / $maxFloor',
-                          style: const TextStyle(
-                            fontSize: Fs.title,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const Spacer(),
-                        if (e.rank != EnemyRank.normal)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: p.enemy,
-                              borderRadius: p.br,
-                              boxShadow: p.glowOf(p.enemy),
-                            ),
-                            child: Text(
-                              e.rank.label,
-                              style: TextStyle(
-                                color: AppPalette.onColor(p.enemy),
-                                fontSize: Fs.caption,
+                        Row(
+                          children: [
+                            Text(
+                              'FLOOR ${e.floor} / $maxFloor',
+                              style: const TextStyle(
+                                fontSize: Fs.title,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Center(
-                      child: Text(
-                        _formatTimer(e.timeLeft),
-                        style: TextStyle(
-                          fontSize: Fs.display,
-                          fontWeight: FontWeight.bold,
-                          color: p.accent,
-                          shadows: [
-                            for (final s in p.glowOf(p.accent, blur: 16))
-                              Shadow(color: s.color, blurRadius: s.blurRadius),
+                            const Spacer(),
+                            if (e.rank != EnemyRank.normal)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: p.enemy,
+                                  borderRadius: p.br,
+                                  boxShadow: p.glowOf(p.enemy),
+                                ),
+                                child: Text(
+                                  e.rank.label,
+                                  style: TextStyle(
+                                    color: AppPalette.onColor(p.enemy),
+                                    fontSize: Fs.caption,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
-                      ),
-                    ),
-                    Meter(
-                      label: '残り時間',
-                      valueText:
-                          '${e.timeLeft.toStringAsFixed(1)} / ${floorTimeLimit.toStringAsFixed(1)}s',
-                      value: e.timeLeft / floorTimeLimit,
-                    ),
-                    // The enemy HP sits right under the time so both are read
-                    // in one glance.
-                    const SizedBox(height: 4),
-                    Meter(
-                      key: const Key('battle-hp'),
-                      label: '敵HP',
-                      valueText: '${e.enemyHp} / ${e.enemyMaxHp}',
-                      value: e.enemyMaxHp == 0 ? 0 : e.enemyHp / e.enemyMaxHp,
-                      color: p.design == DesignTheme.mono ? p.ink : p.enemy,
-                    ),
-                    const SizedBox(height: 6),
-                    _DisruptionBar(engine: e),
-                    const SizedBox(height: 6),
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: p.stage,
-                          borderRadius: p.br,
-                          border: p.dark ? Border.all(color: p.line) : null,
+                        const SizedBox(height: 4),
+                        Center(
+                          child: Text(
+                            _formatTimer(e.timeLeft),
+                            style: TextStyle(
+                              fontSize: MediaQuery.sizeOf(context).height < 720
+                                  ? 26
+                                  : Fs.display,
+                              fontWeight: FontWeight.bold,
+                              color: p.accent,
+                              shadows: [
+                                for (final s in p.glowOf(p.accent, blur: 16))
+                                  Shadow(
+                                    color: s.color,
+                                    blurRadius: s.blurRadius,
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: CustomPaint(
-                          painter: EnemyPainter(
+                        Meter(
+                          label: '残り時間',
+                          valueText:
+                              '${e.timeLeft.toStringAsFixed(1)} / ${floorTimeLimit.toStringAsFixed(1)}s',
+                          value: e.timeLeft / floorTimeLimit,
+                        ),
+                        // The enemy HP sits right under the time so both are read
+                        // in one glance.
+                        const SizedBox(height: 4),
+                        Meter(
+                          key: const Key('battle-hp'),
+                          label: '敵HP',
+                          valueText: '${e.enemyHp} / ${e.enemyMaxHp}',
+                          value: e.enemyMaxHp == 0
+                              ? 0
+                              : e.enemyHp / e.enemyMaxHp,
+                          color: p.design == DesignTheme.mono ? p.ink : p.enemy,
+                        ),
+                        const SizedBox(height: 6),
+                        _DisruptionBar(engine: e),
+                        const SizedBox(height: 6),
+                        Expanded(
+                          child: Duel(
                             floor: e.floor,
                             rank: e.rank,
-                            hitFlash: _hitFlash,
-                            palette: p,
+                            time: _last.inMicroseconds / 1e6,
+                            hit: _hitFlash,
+                            damage: _damage,
+                            chip: _chip,
+                            pulse: _pulse,
+                            counter: _counter,
                           ),
-                          child: const SizedBox.expand(),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 18,
+                          child: Text(
+                            _lastAction,
+                            style: TextStyle(
+                              fontSize: Fs.caption,
+                              color: p.muted,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        _BlockStrip(runners: e.runners),
+                      ],
+                    ),
+                  ),
+                ),
+                // 速度 and 帰還 stay fixed at the bottom, where the tab bar is
+                // on the other screens.
+                Container(
+                  key: const Key('battle-controls'),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  decoration: BoxDecoration(
+                    color: p.navBar,
+                    border: Border(top: BorderSide(color: p.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: secondaryButton(),
+                          onPressed: () =>
+                              setState(() => _speed = _speed == 1 ? 4 : 1),
+                          child: Text('速度 x${_speed.toStringAsFixed(0)}'),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 18,
-                      child: Text(
-                        _lastAction,
-                        style: TextStyle(fontSize: Fs.caption, color: p.muted),
-                        overflow: TextOverflow.ellipsis,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          style: primaryButton(),
+                          onPressed: () {
+                            e.retreat();
+                            _finish();
+                          },
+                          child: const Text('帰還'),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    _BlockStrip(runners: e.runners),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-            // 速度 and 帰還 stay fixed at the bottom, where the tab bar is
-            // on the other screens.
-            Container(
-              key: const Key('battle-controls'),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              decoration: BoxDecoration(
-                color: p.navBar,
-                border: Border(top: BorderSide(color: p.line)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: secondaryButton(),
-                      onPressed: () =>
-                          setState(() => _speed = _speed == 1 ? 4 : 1),
-                      child: Text('速度 x${_speed.toStringAsFixed(0)}'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton(
-                      style: primaryButton(),
-                      onPressed: () {
-                        e.retreat();
-                        _finish();
-                      },
-                      child: const Text('帰還'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            if (_floorLife > 0)
+              FloorFlash(e.floor, _floorLife, key: const Key('floor-flash')),
           ],
         ),
       ),

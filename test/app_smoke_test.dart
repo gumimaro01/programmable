@@ -29,6 +29,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('FLOOR 1 / 1000'), findsNothing);
+    expect(find.text('2F'), findsOneWidget);
+    expect(find.byKey(const Key('hit-value')), findsOneWidget);
+    expect(find.byKey(const Key('adBanner')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 560));
+    expect(find.byKey(const Key('floor-flash')), findsNothing);
     await tester.tap(find.text('帰還'));
     await tester.pumpAndSettle();
     expect(find.text('RUN COMPLETE'), findsOneWidget);
@@ -49,6 +54,7 @@ void main() {
     await tester.pumpWidget(ProgrammableApp());
     await tester.tap(find.text('デバッグ実行'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('バトル開始'), 150);
     expect(find.text('バトル開始'), findsOneWidget);
     expect(find.byType(FilledButton), findsWidgets);
   });

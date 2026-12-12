@@ -18,6 +18,38 @@ Future<void> openTab(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets(
+    'one persistent banner under shop routes, including gacha results',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = GameState(gold: 30000, bestFloor: 100);
+      await tester.pumpWidget(ProgrammableApp(state: state));
+      final banner = find.byKey(const Key('adBanner'));
+      final element = tester.element(banner);
+      await openTab(tester, 'ショップ');
+      for (final title in ['パーツショップ', 'レアガチャ', 'ノーマルガチャ']) {
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+        expect(tester.element(banner), same(element));
+        if (title == 'ノーマルガチャ') {
+          await tester.tap(find.text('1回 2,000G'));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('hacking-results')), findsOneWidget);
+          expect(tester.element(banner), same(element));
+          await tester.tap(find.byKey(const Key('hacking-close')));
+          await tester.pumpAndSettle();
+          state.setAdsRemoved(true);
+          await tester.pumpAndSettle();
+          expect(banner, findsNothing);
+        }
+        await tester.tap(find.byTooltip('戻る'));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   setUp(() {});
 
   testWidgets('tab bar switches between the five screens', (tester) async {

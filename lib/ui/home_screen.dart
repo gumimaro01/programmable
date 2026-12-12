@@ -5,6 +5,7 @@ import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'ad_reward.dart';
 import 'battle_screen.dart';
+import 'cyber_space.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
 import 'widgets.dart';
@@ -17,7 +18,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final game = GameScope.of(context);
-    final hw = game.hardware;
+
     final runFiles = game.runFiles;
     final startFloor = game.startFloor;
     return Column(
@@ -38,24 +39,65 @@ class HomeScreen extends StatelessWidget {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             children: [
-              const Center(
-                child: Text(
-                  'PROGRAMMABLE',
-                  style: TextStyle(
-                    fontSize: Fs.heading,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              Center(
-                child: Text(
-                  '最高到達 ${game.bestFloor}F / ${maxFloor}F',
-                  style: TextStyle(fontSize: Fs.body, color: p.muted),
-                ),
+              DiveGate(
+                floor: startFloor,
+                best: game.bestFloor,
+                height: MediaQuery.sizeOf(context).height < 700
+                    ? 100
+                    : (MediaQuery.sizeOf(context).height * .33).clamp(
+                        130.0,
+                        330.0,
+                      ),
               ),
               const SizedBox(height: 12),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: MediaQuery.sizeOf(context).height < 700 ? 5 : 13,
+                ),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: p.br,
+                  border: Border.all(color: p.line),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.terminal, color: p.accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '実行プログラム',
+                            style: TextStyle(color: p.muted, fontSize: 11),
+                          ),
+                          Text(
+                            game.selectedProgram?.name ?? '未セット',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 17,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (game.selectedProgram != null)
+                      Text(
+                        '${gb(game.ramUsedGb())}GB',
+                        style: TextStyle(
+                          color: p.accent,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               OutlinedButton(
                 key: const Key('dailyBonus'),
                 style: secondaryButton(),
@@ -73,51 +115,6 @@ class HomeScreen extends StatelessWidget {
                   style: const TextStyle(fontSize: Fs.body),
                 ),
               ),
-              const SizedBox(height: 16),
-              Meter(
-                label: '踏破率',
-                valueText:
-                    '${(game.bestFloor / maxFloor * 100).toStringAsFixed(1)}%',
-                value: game.bestFloor / maxFloor,
-              ),
-              const SizedBox(height: 16),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'カスタマイズ構成',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Meter(
-                      label: '消費電力',
-                      valueText: '${game.powerUsed}W / ${game.powerLimit}W',
-                      value: game.powerUsed / game.powerLimit,
-                    ),
-                    const SizedBox(height: 8),
-                    _row('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
-                    _row('RAM', '${gb(hw.totalRamGb)}GB'),
-                    _row('SSD容量', '${hw.ssdBlocks}チップ'),
-                    _row('GPU', '未搭載'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      '実行するファイル',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    _row('プログラム', game.selectedProgram?.name ?? '（空き）'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
               Center(
                 child: TextButton(
                   onPressed: () => _confirmReset(context, game),
@@ -145,7 +142,8 @@ class HomeScreen extends StatelessWidget {
                 ),
               _StartFloorPicker(game: game),
               const SizedBox(height: 8),
-              FilledButton(
+              FilledButton.icon(
+                icon: const Icon(Icons.keyboard_double_arrow_down),
                 style: primaryButton(),
                 onPressed: runFiles.isEmpty
                     ? null
@@ -159,7 +157,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                child: Text('ダイブ開始（${startFloor}Fから）'),
+                label: Text('ダイブ開始（${startFloor}Fから）'),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
@@ -199,25 +197,6 @@ class HomeScreen extends StatelessWidget {
     );
     if (ok == true) game.reset();
   }
-
-  static Widget _row(String label, String value) => Builder(
-    builder: (context) {
-      final p = context.pal;
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: [
-            Text(label, style: const TextStyle(fontSize: Fs.body)),
-            const Spacer(),
-            Text(
-              value,
-              style: TextStyle(fontSize: Fs.body, color: p.muted),
-            ),
-          ],
-        ),
-      );
-    },
-  );
 }
 
 /// Row of start floors: 1F, then every 10F the player has gone past.

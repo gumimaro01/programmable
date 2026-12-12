@@ -212,6 +212,8 @@ void main() {
     ) async {
       final state = GameState(gold: 0);
       await tester.pumpWidget(ProgrammableApp(state: state));
+      await tester.ensureVisible(find.byKey(const Key('dailyBonus')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('広告を見てデイリーボーナス 1,000G'));
       await tester.pumpAndSettle();
       expect(find.text('広告（仮）'), findsOneWidget);

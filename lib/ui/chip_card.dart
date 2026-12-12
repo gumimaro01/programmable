@@ -9,9 +9,57 @@ import 'theme.dart';
 /// looks the same on every theme.
 const Map<BlockCategory, Color> chipBodyColors = {
   BlockCategory.attack: Color(0xFFE5484D),
-  BlockCategory.special: Color(0xFF8E4EC6),
-  BlockCategory.mod: Color(0xFF2B8FD6),
+  BlockCategory.special: Color(0xFF00877B),
+  BlockCategory.mod: Color(0xFF53607B),
 };
+
+/// Category is always outlined. The solid badge and shell indicate rarity.
+class ChipBadge extends StatelessWidget {
+  const ChipBadge(
+    this.type, {
+    super.key,
+    this.rank = false,
+    this.large = false,
+  });
+  final BlockType type;
+  final bool rank, large;
+  @override
+  Widget build(BuildContext context) {
+    final hue = rank
+        ? Color.lerp(
+            context.pal.rarity(type.rarity),
+            Colors.white,
+            context.pal.dark ? .09 : .36,
+          )!
+        : switch (type.category) {
+            BlockCategory.attack => const Color(0xffff8076),
+            BlockCategory.special => const Color(0xff42edda),
+            BlockCategory.mod => const Color(0xffeef3ff),
+          };
+    const ink = Color(0xff091322);
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: large ? 6 : 3,
+        vertical: large ? 3 : 1,
+      ),
+      decoration: BoxDecoration(
+        color: rank ? hue : ink,
+        border: Border.all(color: hue),
+        borderRadius: BorderRadius.circular(rank ? 4 : 2),
+      ),
+      child: Text(
+        rank ? type.rarity.label : blockTag(type),
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: large ? 13 : 11,
+          height: 1.12,
+          fontWeight: FontWeight.w900,
+          color: rank ? ink : hue,
+        ),
+      ),
+    );
+  }
+}
 
 /// Explicit assignments keep each silhouette stable when the catalog changes.
 IconData chipGlyph(BlockType type) => switch (type) {
@@ -154,7 +202,7 @@ class ChipCard extends StatelessWidget {
     final p = context.pal;
     final rarity = rarityOf(type);
     final rare = p.rarity(rarity);
-    final body = chipBodyColors[type.category]!;
+    final body = Color.lerp(rare, const Color(0xff101a26), .68)!;
     final shiny = rarity.index >= Rarity.sr.index;
     const white = Colors.white;
     final card = GestureDetector(
@@ -174,7 +222,7 @@ class ChipCard extends StatelessWidget {
                   ],
                 ),
           border: Border.all(
-            color: selected ? p.ink : Color.lerp(body, Colors.black, 0.4)!,
+            color: selected ? Colors.white : rare,
             width: selected ? 2.5 : 1,
           ),
           boxShadow: [
@@ -200,7 +248,7 @@ class ChipCard extends StatelessWidget {
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.fromLTRB(3, 2, 3, 2),
+                padding: const EdgeInsets.fromLTRB(2, 2, 2, 2),
                 decoration: BoxDecoration(
                   color: _window,
                   borderRadius: BorderRadius.circular(4),
@@ -228,23 +276,20 @@ class ChipCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          blockTag(type),
-                          style: TextStyle(
-                            fontSize: 10,
-                            height: 1.1,
-                            fontWeight: FontWeight.bold,
-                            color: p.category(type.category),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: ChipBadge(type),
                           ),
                         ),
-                        const Spacer(),
-                        Text(
-                          rarity.label,
-                          style: TextStyle(
-                            fontSize: 10,
-                            height: 1.1,
-                            fontWeight: FontWeight.w900,
-                            color: rare,
+                        const SizedBox(width: 2),
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: ChipBadge(type, rank: true),
+                            ),
                           ),
                         ),
                       ],
@@ -258,7 +303,7 @@ class ChipCard extends StatelessWidget {
                               size: d,
                               raised: raised,
                               ring: rare,
-                              fill: body,
+                              fill: chipBodyColors[type.category]!,
                               glyph: chipGlyph(type),
                             );
                           },
