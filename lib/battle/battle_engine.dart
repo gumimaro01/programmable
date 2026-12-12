@@ -329,6 +329,7 @@ class BattleEngine {
     required this.hardware,
     required List<ProgramFile> files,
     this.startFloor = 1,
+    this.singleFloor = false,
   }) : runners = [
          if (files.length == 1) ProgramRunner(files.single, hardware.cpuSpeed),
        ] {
@@ -353,6 +354,7 @@ class BattleEngine {
 
   /// Floor the run starts on.
   final int startFloor;
+  final bool singleFloor;
   final List<ProgramRunner> runners;
 
   int floor = 1;
@@ -367,7 +369,7 @@ class BattleEngine {
   EnemyRank get rank => rankForFloor(floor);
 
   /// Highest floor fully cleared.
-  int get floorsCleared => state == BattleState.cleared ? maxFloor : floor - 1;
+  int get floorsCleared => state == BattleState.cleared ? floor : floor - 1;
 
   /// ウイルス damage ticking on the current enemy.
   final List<_Dot> _dots = [];
@@ -658,7 +660,7 @@ class BattleEngine {
     enemyHp = math.max(0, enemyHp - damage);
     if (enemyHp > 0) return;
     events.add(BattleEvent('${floor}F 撃破'));
-    if (floor >= maxFloor) {
+    if (singleFloor || floor >= maxFloor) {
       state = BattleState.cleared;
       return;
     }

@@ -28,18 +28,19 @@ void main() {
         final copy = GameState()..restore(game.toJson(forTransfer: true));
         expect(copy.ownedCount(got), 1);
         expect(copy.fragments(r), 0);
-        expect(copy.discoveredCount, got.secret ? 1 : 2);
+        expect(copy.discoveredCount, 2);
       }
     },
   );
-  test('ZR is synthesis only and never counted in the archive', () {
+  test('ZR is synthesis only and counts once per discovered type', () {
     final secret = BlockType.values.where((b) => b.secret).toList();
     expect(
       secret.map((b) => b.category),
       unorderedEquals(BlockCategory.values),
     );
     final game = GameState(inventory: [...secret, ...secret], files: []);
-    expect(game.discoveredCount, 0);
+    expect(game.discoveredCount, 3);
+    expect(game.archiveEntries, containsAll(secret));
     expect(game.synthesize(Rarity.zr), isNull);
     for (final t in secret) {
       expect(BlockType.archive, isNot(contains(t)));
