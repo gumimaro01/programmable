@@ -2,7 +2,16 @@ import 'package:flutter/widgets.dart';
 
 import 'sounds.dart';
 
-export 'sounds.dart' show Sfx, Bgm, revealFor;
+export 'sounds.dart'
+    show
+        Sfx,
+        Bgm,
+        revealFor,
+        downFor,
+        defeatHold,
+        alertFor,
+        alertSeconds,
+        battleMusic;
 
 /// Plays the sounds: the part that talks to the audio engine. The game
 /// uses [SoLoudSoundBackend] (sound_backend.dart); tests run without one.

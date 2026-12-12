@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../battle/balance.dart';
 import '../battle/blocks.dart';
 import 'synth.dart';
 
@@ -23,12 +24,14 @@ enum Sfx {
   /// Something could not be done (not enough gold, RAM over, ...).
   error,
 
-  /// Picking up a chip or part, putting it in, letting it go nowhere.
+  /// Picking up a chip or part ("カチ"), snapping it into a slot
+  /// ("カチャッ"), putting it back where it came from.
   dragStart,
   drop,
   cancel,
 
-  /// Fitting / removing hardware, or a program into the device.
+  /// Fitting / removing hardware, or a program into the device: a latch
+  /// clicking shut ("カチャッ") / springing open ("チャカッ").
   equip,
   unequip,
 
@@ -58,6 +61,15 @@ enum Sfx {
   heavyHit,
   chipRun,
   enemyDown,
+
+  /// A mid-boss / big boss destroyed. Longer than [enemyDown]; the battle
+  /// waits for it before the next floor ([defeatHold]).
+  midBossDown,
+  bossDown,
+
+  /// The alarm when a mid-boss ("WARNING") / big boss ("EMERGENCY")
+  /// appears. As long as the red alert on screen ([alertSeconds]).
+  midBossAlert,
   bossAlert,
   disrupt,
   timeWarn,
@@ -66,6 +78,52 @@ enum Sfx {
 }
 
 /// The reveal sound for a pull whose best chip is [r].
+/// Seconds of [Sfx.midBossDown] / [Sfx.bossDown].
+const double midBossDownSeconds = 1.7;
+const double bossDownSeconds = 2.4;
+
+/// Seconds of [Sfx.midBossAlert] / [Sfx.bossAlert].
+const double midBossAlertSeconds = 1.9;
+const double bossAlertSeconds = 2.8;
+
+/// The sound for destroying an enemy of [rank].
+Sfx downFor(EnemyRank rank) => switch (rank) {
+  EnemyRank.normal => Sfx.enemyDown,
+  EnemyRank.midBoss => Sfx.midBossDown,
+  EnemyRank.boss => Sfx.bossDown,
+};
+
+/// How long the battle waits after destroying an enemy of [rank], so its
+/// sound ends before the next floor starts. Zero for normal enemies.
+Duration defeatHold(EnemyRank rank) => switch (rank) {
+  EnemyRank.normal => Duration.zero,
+  EnemyRank.midBoss => Duration(
+    milliseconds: (midBossDownSeconds * 1000).round(),
+  ),
+  EnemyRank.boss => Duration(milliseconds: (bossDownSeconds * 1000).round()),
+};
+
+/// The alarm for an enemy of [rank] coming in, or null for normal enemies.
+Sfx? alertFor(EnemyRank rank) => switch (rank) {
+  EnemyRank.normal => null,
+  EnemyRank.midBoss => Sfx.midBossAlert,
+  EnemyRank.boss => Sfx.bossAlert,
+};
+
+/// Seconds the red alert runs on screen when an enemy of [rank] appears.
+double alertSeconds(EnemyRank rank) => switch (rank) {
+  EnemyRank.normal => 0,
+  EnemyRank.midBoss => midBossAlertSeconds,
+  EnemyRank.boss => bossAlertSeconds,
+};
+
+/// The battle music for an enemy of [rank].
+Bgm battleMusic(EnemyRank rank) => switch (rank) {
+  EnemyRank.normal => Bgm.breach,
+  EnemyRank.midBoss => Bgm.guardian,
+  EnemyRank.boss => Bgm.overlord,
+};
+
 Sfx revealFor(Rarity r) => switch (r) {
   Rarity.c || Rarity.uc => Sfx.revealC,
   Rarity.r => Sfx.revealR,
@@ -75,12 +133,13 @@ Sfx revealFor(Rarity r) => switch (r) {
   Rarity.xr || Rarity.zr => Sfx.revealXR,
 };
 
-/// Background music loops, all in a calm "cyber space" electronic style.
+/// Background music loops, all in a "cyber space" electronic style.
 enum Bgm {
   /// ホーム and the shop: slow pads, a soft arpeggio with echoes.
   lobby,
 
-  /// Building: カスタマイズ, プログラム, チップ一覧. Pulsing bass, typing clicks.
+  /// Building: カスタマイズ, プログラム, チップ一覧. Neon machine room:
+  /// pumping synth bass, square arpeggios, electric buzz and data chirps.
   workshop,
 
   /// Gacha (データマイニング): dark drone, phrygian glints, noise swells.
@@ -88,6 +147,12 @@ enum Bgm {
 
   /// Battle: four-on-the-floor, rolling bass, arpeggio and a lead.
   breach,
+
+  /// Mid-boss floors: faster, a tense half-step ostinato and snares.
+  guardian,
+
+  /// Big boss floors: heavy detuned bass, siren-like lead, tom rolls.
+  overlord,
 }
 
 // ---------------------------------------------------------------------------
@@ -184,6 +249,157 @@ void _whoosh(
     cutoffEnd: to,
     env: Env(attack: len * 0.8, decay: 1, sustain: 1, release: len * 0.25),
   );
+}
+
+/// One hard plastic-and-metal click: a sharp noise tick with a few
+/// inharmonic rings, like a latch or a card edge hitting a slot. [hz] sets
+/// how bright it is; [body] adds a dull thump of the part seating.
+void _click(
+  Track t,
+  double at, {
+  double hz = 3200,
+  double amp = 0.5,
+  double ring = 0.012,
+  double body = 0,
+  int seed = 41,
+}) {
+  t.noise(
+    at,
+    hold: 0.001,
+    amp: amp,
+    cutoff: hz * 0.8,
+    highPass: true,
+    env: const Env(attack: 0.0003, decay: 0.004, release: 0.004),
+    seed: seed,
+  );
+  t.noise(
+    at,
+    hold: 0.002,
+    amp: amp * 0.45,
+    cutoff: hz * 1.6,
+    env: Env(attack: 0.0003, decay: ring * 0.6, release: 0.006),
+    seed: seed + 1,
+  );
+  for (final (i, k) in [1.0, 1.47, 2.09, 2.83].indexed) {
+    t.note(
+      at,
+      hz * k,
+      hold: 0.001,
+      amp: amp * 0.22 / (i + 1),
+      env: Env(attack: 0.0003, decay: ring / (1 + i * 0.4), release: 0.01),
+    );
+  }
+  if (body > 0) {
+    t.note(
+      at,
+      340,
+      toHz: 150,
+      hold: 0.004,
+      amp: body,
+      env: const Env(attack: 0.0005, decay: 0.025, release: 0.02),
+    );
+  }
+}
+
+/// Alarm tone: two detuned squares, low-passed so it rings rather than
+/// buzzes. Glides from [hz] to [toHz] over [hold].
+void _alarm(
+  Track t,
+  double at,
+  double hz,
+  double hold, {
+  double? toHz,
+  double amp = 0.22,
+}) {
+  for (final (k, a) in [(1.0, 1.0), (1.007, 0.7)]) {
+    t.note(
+      at,
+      hz * k,
+      toHz: toHz == null ? null : toHz * k,
+      hold: hold,
+      amp: amp * a,
+      wave: Wave.square,
+      cutoff: 2600,
+      env: const Env(attack: 0.008, decay: 1, sustain: 1, release: 0.05),
+    );
+  }
+}
+
+/// Destroyed boss: a long, layered explosion. [big] is the main boss.
+void _bossBlast(Track t, {required bool big}) {
+  final len = big ? bossDownSeconds : midBossDownSeconds;
+  // A glitchy stutter, then the core collapses.
+  final r = math.Random(big ? 61 : 59);
+  for (var i = 0; i < (big ? 8 : 5); i++) {
+    t.note(
+      i * 0.045,
+      600 + r.nextDouble() * 1800,
+      hold: 0.025,
+      amp: 0.14,
+      wave: Wave.square,
+      cutoff: 4500,
+      env: const Env(attack: 0.001, decay: 1, sustain: 1, release: 0.006),
+    );
+  }
+  final hitAt = big ? 0.36 : 0.22;
+  t.kick(hitAt, amp: 0.8, from: 120, to: 28);
+  t.kick(hitAt + 0.08, amp: 0.5, from: 90, to: 25);
+  t.noise(
+    hitAt,
+    hold: 0.08,
+    amp: 0.55,
+    cutoff: 5000,
+    cutoffEnd: 90,
+    env: Env(attack: 0.001, decay: len * 0.3, release: len * 0.35),
+    seed: 63,
+  );
+  t.note(
+    hitAt,
+    big ? 70 : 90,
+    toHz: 30,
+    hold: len * 0.5,
+    amp: 0.35,
+    wave: Wave.saw,
+    detune: 14,
+    cutoff: 700,
+    cutoffEnd: 80,
+    env: Env(attack: 0.005, decay: len * 0.4, sustain: 0.2, release: 0.3),
+  );
+  // Falling debris: bright blips running down.
+  for (var i = 0; i < (big ? 12 : 8); i++) {
+    t.note(
+      hitAt + 0.05 + i * 0.05,
+      2400 - i * (big ? 150.0 : 220.0),
+      hold: 0.012,
+      amp: 0.07 * (1 - i / 14),
+      wave: Wave.square,
+      cutoff: 5000,
+      env: _blip,
+    );
+  }
+  // Power-down: a sinking tone, and for the big boss a second rumble.
+  t.note(
+    hitAt + 0.15,
+    big ? 880 : 660,
+    toHz: 55,
+    hold: len * 0.55,
+    amp: 0.12,
+    wave: Wave.triangle,
+    env: Env(attack: 0.02, decay: 1, sustain: 0.8, release: 0.25),
+  );
+  if (big) {
+    t.kick(1.0, amp: 0.45, from: 80, to: 25);
+    t.noise(
+      1.0,
+      hold: 0.1,
+      amp: 0.25,
+      cutoff: 1500,
+      cutoffEnd: 60,
+      env: const Env(attack: 0.001, decay: 0.5, release: 0.5),
+      seed: 67,
+    );
+  }
+  t.reverb(mix: 0.3, size: 1);
 }
 
 typedef _Def = (double seconds, double peak, void Function(Track));
@@ -293,93 +509,60 @@ final Map<Sfx, _Def> _sfx = {
       }
     },
   ),
+  // Picking a chip up: a light "カチ" off the tray and a short slide.
   Sfx.dragStart: (
     0.1,
     0.3,
     (t) {
-      t.note(
-        0,
-        520,
-        toHz: 980,
-        hold: 0.04,
-        amp: 0.4,
-        wave: Wave.triangle,
-        env: _blip,
-      );
-    },
-  ),
-  Sfx.drop: (
-    0.16,
-    0.45,
-    (t) {
-      t.kick(0, amp: 0.5, from: 320, to: 110);
+      _click(t, 0, hz: 4200, amp: 0.4, ring: 0.006);
       t.noise(
-        0,
-        amp: 0.25,
+        0.006,
+        hold: 0.025,
+        amp: 0.05,
         cutoff: 5000,
-        env: const Env(attack: 0.001, decay: 0.012),
+        highPass: true,
+        env: const Env(attack: 0.004, decay: 0.03, release: 0.02),
+        seed: 43,
       );
-      t.note(0.01, 1760, hold: 0.01, amp: 0.15, env: _blip);
     },
   ),
-  Sfx.cancel: (
+  // Snapping a chip into a slot: "カ" the edge meets the slot, "チャッ" it
+  // seats with a small thump.
+  Sfx.drop: (
     0.14,
-    0.26,
+    0.45,
     (t) {
-      t.note(
-        0,
-        760,
-        toHz: 380,
-        hold: 0.06,
-        amp: 0.4,
-        wave: Wave.triangle,
-        env: _blip,
-      );
+      _click(t, 0, hz: 3600, amp: 0.4, ring: 0.006);
+      _click(t, 0.032, hz: 2500, amp: 0.55, ring: 0.016, body: 0.35);
     },
   ),
+  // Let go nowhere: the chip drops back into the tray, a soft "コトッ".
+  Sfx.cancel: (
+    0.12,
+    0.24,
+    (t) {
+      _click(t, 0, hz: 1800, amp: 0.4, ring: 0.008, body: 0.3, seed: 47);
+    },
+  ),
+  // Fitting a part into the device: a firmer "カチャッ" with a latch
+  // closing behind it.
   Sfx.equip: (
-    0.45,
+    0.2,
     0.5,
     (t) {
-      t.noise(
-        0,
-        amp: 0.35,
-        cutoff: 6000,
-        env: const Env(attack: 0.001, decay: 0.01),
-      );
-      t.kick(0, amp: 0.35, from: 260, to: 120);
-      t.note(
-        0.03,
-        660,
-        hold: 0.03,
-        amp: 0.2,
-        wave: Wave.square,
-        cutoff: 3000,
-        env: _blip,
-      );
-      t.bell(0.06, 1320, amp: 0.25, decay: 0.12, ratio: 2);
-      t.bell(0.1, 1976, amp: 0.18, decay: 0.15, ratio: 2);
+      _click(t, 0, hz: 3300, amp: 0.45, ring: 0.007);
+      _click(t, 0.04, hz: 2300, amp: 0.6, ring: 0.02, body: 0.45, seed: 51);
+      _click(t, 0.075, hz: 4100, amp: 0.2, ring: 0.006, seed: 53);
     },
   ),
+  // Taking a part out: the latch springs open ("チャ") and the chip lifts
+  // out with a lighter "カッ".
   Sfx.unequip: (
-    0.3,
+    0.16,
     0.42,
     (t) {
-      t.noise(
-        0,
-        amp: 0.3,
-        cutoff: 5000,
-        env: const Env(attack: 0.001, decay: 0.01),
-      );
-      t.note(
-        0.02,
-        990,
-        toHz: 520,
-        hold: 0.08,
-        amp: 0.3,
-        wave: Wave.triangle,
-        env: _pluck,
-      );
+      _click(t, 0, hz: 2600, amp: 0.5, ring: 0.014, body: 0.2, seed: 55);
+      _click(t, 0.045, hz: 4400, amp: 0.35, ring: 0.006, seed: 57);
     },
   ),
   Sfx.buy: (
@@ -803,29 +986,38 @@ final Map<Sfx, _Def> _sfx = {
       }
     },
   ),
-  Sfx.bossAlert: (
-    1.0,
-    0.36,
+  Sfx.midBossDown: (midBossDownSeconds, 0.7, (t) => _bossBlast(t, big: false)),
+  Sfx.bossDown: (bossDownSeconds, 0.75, (t) => _bossBlast(t, big: true)),
+  // "WARNING": a two-tone alarm, high-low, three times.
+  Sfx.midBossAlert: (
+    midBossAlertSeconds,
+    0.4,
     (t) {
-      for (var i = 0; i < 2; i++) {
-        final at = i * 0.45;
+      for (var i = 0; i < 3; i++) {
+        final at = i * 0.58;
+        _alarm(t, at, 932, 0.24);
+        _alarm(t, at + 0.27, 698, 0.24);
+      }
+    },
+  ),
+  // "EMERGENCY": a whooping klaxon that rises and falls, with a low
+  // pulse under it.
+  Sfx.bossAlert: (
+    bossAlertSeconds,
+    0.42,
+    (t) {
+      for (var i = 0; i < 3; i++) {
+        final at = i * 0.88;
+        _alarm(t, at, 440, 0.5, toHz: 1040);
+        _alarm(t, at + 0.5, 1040, 0.3, toHz: 620);
         t.note(
           at,
-          587,
-          hold: 0.18,
-          amp: 0.25,
-          wave: Wave.square,
-          cutoff: 2200,
-          env: const Env(attack: 0.01, decay: 1, sustain: 1, release: 0.04),
-        );
-        t.note(
-          at + 0.2,
-          440,
-          hold: 0.18,
-          amp: 0.25,
-          wave: Wave.square,
-          cutoff: 2200,
-          env: const Env(attack: 0.01, decay: 1, sustain: 1, release: 0.04),
+          55,
+          hold: 0.6,
+          amp: 0.3,
+          wave: Wave.saw,
+          cutoff: 300,
+          env: const Env(attack: 0.01, decay: 0.4, sustain: 0.5, release: 0.2),
         );
       }
     },
@@ -975,6 +1167,8 @@ Float32List bgmSamples(Bgm b) => _level(switch (b) {
   Bgm.workshop => _workshop(),
   Bgm.deepScan => _deepScan(),
   Bgm.breach => _breach(),
+  Bgm.guardian => _guardian(),
+  Bgm.overlord => _overlord(),
 });
 
 /// Brings every loop to the same loudness ([rmsDb]), so switching screens
@@ -1106,77 +1300,147 @@ Float32List _lobby() {
   return t.data;
 }
 
-/// Building screens: 100 BPM, D minor, a pulsing filtered bass and typing
-/// clicks under a sparse bell motif.
+/// A short electric "data chirp": a square that sweeps fast, like a modem
+/// or a machine talking to itself.
+void _chirp(Track t, double at, double from, double to, {double amp = 0.04}) {
+  t.note(
+    at,
+    from,
+    toHz: to,
+    hold: 0.03,
+    amp: amp,
+    wave: Wave.square,
+    cutoff: 5000,
+    env: const Env(attack: 0.001, decay: 0.03, release: 0.01),
+  );
+}
+
+/// Building screens: 108 BPM, D minor. A neon machine room: a synth bass
+/// that pumps against the kick, a square arpeggio through a dotted echo,
+/// a hum of electric buzz and short data chirps. No bells.
 Float32List _workshop() {
-  const bpm = 100.0;
+  const bpm = 108.0;
   const beat = 60 / bpm;
   const bars = 8;
   final t = Track(bars * 4 * beat, loop: true);
+  final len = t.seconds;
+  // Dm - Bb - Gm - A, two bars each.
   const chords = [
-    [50, 53, 57, 60, 64],
-    [46, 53, 57, 58, 62],
-    [43, 55, 58, 62, 65],
-    [45, 52, 57, 61, 64],
+    [62, 65, 69, 72],
+    [58, 62, 65, 69],
+    [55, 58, 62, 65],
+    [57, 61, 64, 67],
   ];
-  const roots = [38, 34, 43, 45];
-  const motif = [
-    [74, 72, 69],
-    [74, 77, 74],
-    [70, 69, 67],
-    [69, 73, 76],
-  ];
-  final r = math.Random(100);
-  for (var c = 0; c < 4; c++) {
-    final at = c * 8 * beat;
-    _pad(t, at, 8 * beat - 0.3, chords[c].sublist(1), amp: 0.032, cutoff: 1100);
-    for (var e = 0; e < 16; e++) {
-      final octave = e % 4 == 3 ? 12 : 0;
-      t.note(
-        at + e * beat / 2,
-        midiHz(roots[c] + octave),
-        hold: 0.12,
-        amp: 0.16,
-        wave: Wave.saw,
-        cutoff: 900,
-        cutoffEnd: 250,
-        env: const Env(attack: 0.003, decay: 0.15, sustain: 0.2, release: 0.05),
-        seed: e,
+  const roots = [38, 34, 43, 33];
+  // Mains hum: a low saw a fifth apart, tuned to the loop like the gacha
+  // drone so it runs through the seam.
+  for (final n in [26, 33]) {
+    final hz = (midiHz(n) * len).round() / len;
+    t.note(
+      0,
+      hz,
+      hold: len,
+      amp: 0.03,
+      wave: Wave.saw,
+      cutoff: 420,
+      env: const Env(attack: 0.01, decay: 1, sustain: 1, release: 0.01),
+      seed: n,
+    );
+  }
+  final r = math.Random(108);
+  for (var bar = 0; bar < bars; bar++) {
+    final c = bar ~/ 2;
+    final at = bar * 4 * beat;
+    if (bar % 2 == 0) {
+      _pad(t, at, 8 * beat - 0.3, chords[c], amp: 0.022, cutoff: 1500);
+    }
+    for (var b = 0; b < 4; b++) {
+      t.kick(at + b * beat, amp: 0.3, from: 130, to: 42);
+      _hat(t, at + (b + 0.5) * beat, amp: 0.04, decay: 0.025);
+    }
+    // Clap-like noise on 2 and 4.
+    for (final b in [1, 3]) {
+      t.noise(
+        at + b * beat,
+        hold: 0.01,
+        amp: 0.07,
+        cutoff: 4000,
+        cutoffEnd: 1800,
+        env: const Env(attack: 0.001, decay: 0.05, release: 0.04),
+        seed: bar * 4 + b,
       );
     }
-    for (var b = 0; b < 8; b += 2) {
-      t.kick(at + b * beat, amp: 0.22, from: 120, to: 45);
-    }
-    // Typing clicks: a fixed rhythm with a few random extras.
-    for (var s = 0; s < 32; s++) {
-      final on = s % 4 == 2 || r.nextDouble() < 0.18;
-      if (!on) continue;
+    // Pumping bass: offbeat sixteenths swell up after each kick.
+    for (var s = 0; s < 16; s++) {
+      final inBeat = s % 4;
+      if (inBeat == 0) continue;
       t.note(
         at + s * beat / 4,
-        1800 + r.nextDouble() * 900,
-        hold: 0.004,
-        amp: 0.05,
-        wave: Wave.square,
-        cutoff: 6000,
-        env: const Env(attack: 0.0005, decay: 0.01, release: 0.005),
+        midiHz(roots[c] + (s == 14 ? 12 : 0)),
+        hold: 0.08,
+        amp: 0.06 + 0.05 * inBeat,
+        wave: Wave.saw,
+        detune: 6,
+        cutoff: 500 + 350.0 * inBeat,
+        cutoffEnd: 200,
+        env: const Env(attack: 0.003, decay: 0.09, sustain: 0.2, release: 0.03),
+        seed: s,
       );
     }
-    for (var e = 0; e < 8; e++) {
-      _hat(t, at + (e + 0.5) * beat, amp: 0.03, decay: 0.03);
+    // Neon arpeggio: thin squares in sixteenths, brighter in the second
+    // half of the loop.
+    const pattern = [0, 2, 1, 3, 2, 0, 3, 1];
+    final bright = bar >= 4;
+    for (var s = 0; s < 16; s++) {
+      if (!bright && s % 4 == 3) continue;
+      t.note(
+        at + s * beat / 4,
+        midiHz(chords[c][pattern[s % 8]] + 12),
+        hold: 0.035,
+        amp: bright ? 0.045 : 0.035,
+        wave: Wave.square,
+        cutoff: bright ? 3400 : 2400,
+        cutoffEnd: 900,
+        env: _pluck,
+        seed: s,
+      );
     }
-    for (final (i, n) in motif[c].indexed) {
-      t.bell(
-        at + (1 + i * 1.5) * beat + 4 * beat * (c % 2),
+    // Electric buzz: a band of noise sweeping open over the last beat of
+    // every other bar, like a neon tube flickering on.
+    if (bar % 2 == 1) {
+      t.noise(
+        at + 3 * beat,
+        hold: beat * 0.8,
+        amp: 0.05,
+        cutoff: 600,
+        cutoffEnd: 7000,
+        env: Env(attack: beat * 0.7, decay: 1, sustain: 1, release: 0.05),
+        seed: bar,
+      );
+    }
+    // Data chirps on a few random sixteenths.
+    for (var k = 0; k < 3; k++) {
+      final pos = (r.nextInt(16)) * beat / 4;
+      final up = r.nextBool();
+      final f = 900 + r.nextDouble() * 1600;
+      _chirp(t, at + pos, up ? f : f * 2, up ? f * 2 : f, amp: 0.03);
+    }
+    // A pulse-wave stab on the "and" of 2, the machine's heartbeat.
+    for (final n in chords[c].take(3)) {
+      t.note(
+        at + 1.5 * beat,
         midiHz(n),
-        amp: 0.07,
-        decay: 0.45,
-        ratio: 3.5,
-        index: 1.6,
+        hold: 0.06,
+        amp: 0.03,
+        wave: Wave.square,
+        cutoff: 1800,
+        env: const Env(attack: 0.002, decay: 0.08, sustain: 0.2, release: 0.05),
+        seed: n,
       );
     }
   }
-  t.echo(beat * 0.5, feedback: 0.35, mix: 0.25, tone: 3200);
-  t.reverb(mix: 0.2);
+  t.echo(beat * 0.75, feedback: 0.4, mix: 0.25, tone: 2800);
+  t.reverb(mix: 0.15);
   t.master(peak: 0.6);
   return t.data;
 }
@@ -1363,6 +1627,250 @@ Float32List _breach() {
   }
   t.echo(beat * 0.75, feedback: 0.3, mix: 0.22, tone: 3000);
   t.reverb(mix: 0.15);
+  t.master(peak: 0.64);
+  return t.data;
+}
+
+/// Mid-boss: 140 BPM, E minor. Driving sixteenth bass, a half-step
+/// ostinato (E - F) for tension, snares and a stabbing lead in the second
+/// half.
+Float32List _guardian() {
+  const bpm = 140.0;
+  const beat = 60 / bpm;
+  const bars = 16;
+  final t = Track(bars * 4 * beat, loop: true);
+  // Em - C - Am - B, two bars each.
+  const chords = [
+    [64, 67, 71],
+    [60, 64, 67],
+    [57, 60, 64],
+    [59, 63, 66],
+  ];
+  const roots = [40, 36, 33, 35];
+  const ostinato = [76, 77, 76, 71, 76, 77, 79, 77];
+  for (var bar = 0; bar < bars; bar++) {
+    final c = (bar ~/ 2) % 4;
+    final at = bar * 4 * beat;
+    final second = bar >= 8;
+    if (bar % 2 == 0) {
+      _pad(t, at, 8 * beat - 0.2, chords[c], amp: 0.03, cutoff: 1600);
+    }
+    for (var b = 0; b < 4; b++) {
+      t.kick(at + b * beat, amp: 0.5, from: 160, to: 42);
+      _hat(t, at + (b + 0.5) * beat, amp: 0.05, decay: 0.025);
+      _hat(t, at + (b + 0.25) * beat, amp: 0.02, decay: 0.012, seed: b);
+      _hat(t, at + (b + 0.75) * beat, amp: 0.02, decay: 0.012, seed: b + 5);
+    }
+    for (final b in [1, 3]) {
+      t.noise(
+        at + b * beat,
+        hold: 0.02,
+        amp: 0.16,
+        cutoff: 4500,
+        cutoffEnd: 1400,
+        env: const Env(attack: 0.001, decay: 0.09, release: 0.05),
+        seed: bar * 4 + b,
+      );
+    }
+    // Snare roll into every fourth bar.
+    if (bar % 4 == 3) {
+      for (var s = 12; s < 16; s++) {
+        t.noise(
+          at + s * beat / 4,
+          hold: 0.01,
+          amp: 0.05 + 0.02 * (s - 12),
+          cutoff: 4000,
+          cutoffEnd: 1500,
+          env: const Env(attack: 0.001, decay: 0.05, release: 0.03),
+          seed: 90 + s,
+        );
+      }
+    }
+    // Driving bass: every sixteenth, octave jumps on the offbeats.
+    for (var s = 0; s < 16; s++) {
+      if (s % 4 == 0) continue;
+      t.note(
+        at + s * beat / 4,
+        midiHz(roots[c] + (s % 2 == 1 ? 0 : 12)),
+        hold: 0.06,
+        amp: 0.17,
+        wave: Wave.saw,
+        detune: 8,
+        cutoff: 1300,
+        cutoffEnd: 260,
+        env: const Env(
+          attack: 0.002,
+          decay: 0.07,
+          sustain: 0.15,
+          release: 0.03,
+        ),
+        seed: s,
+      );
+    }
+    // The half-step ostinato, in eighths.
+    for (var e = 0; e < 8; e++) {
+      t.note(
+        at + e * beat / 2,
+        midiHz(ostinato[e] - (c == 3 ? 1 : 0)),
+        hold: 0.08,
+        amp: second ? 0.055 : 0.045,
+        wave: Wave.square,
+        cutoff: 2800,
+        cutoffEnd: 1000,
+        env: _pluck,
+        seed: e,
+      );
+    }
+    if (second && bar % 2 == 0) {
+      // Stabbing lead: three chord tones, an octave up, on the offbeats.
+      for (final (i, pos) in [0.5, 1.5, 2.75].indexed) {
+        t.note(
+          at + pos * beat,
+          midiHz(chords[c][i] + 12),
+          hold: 0.12,
+          amp: 0.07,
+          wave: Wave.saw,
+          detune: 10,
+          cutoff: 3200,
+          vibrato: 0.003,
+          env: const Env(
+            attack: 0.004,
+            decay: 0.15,
+            sustain: 0.4,
+            release: 0.08,
+          ),
+          seed: i,
+        );
+      }
+    }
+  }
+  t.echo(beat * 0.75, feedback: 0.3, mix: 0.2, tone: 3200);
+  t.reverb(mix: 0.15);
+  t.master(peak: 0.64);
+  return t.data;
+}
+
+/// Big boss: 150 BPM, F# phrygian. A heavy detuned bass with octaves, a
+/// lead that slides like a siren, tom rolls and a dark chord stab.
+Float32List _overlord() {
+  const bpm = 150.0;
+  const beat = 60 / bpm;
+  const bars = 16;
+  final t = Track(bars * 4 * beat, loop: true);
+  // F#m - G - F#m - E, two bars each (the G is the phrygian half-step).
+  const chords = [
+    [54, 57, 61, 66],
+    [55, 59, 62, 67],
+    [54, 57, 61, 66],
+    [52, 56, 59, 64],
+  ];
+  const roots = [30, 31, 30, 28];
+  // Bass rhythm in sixteenths (1 = hit), the same every bar.
+  const bassHits = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1];
+  for (var bar = 0; bar < bars; bar++) {
+    final c = (bar ~/ 2) % 4;
+    final at = bar * 4 * beat;
+    final second = bar >= 8;
+    if (bar % 2 == 0) {
+      // Dark chord stab plus a quiet pad under it.
+      _pad(t, at, 8 * beat - 0.2, chords[c], amp: 0.028, cutoff: 1100);
+      _chord(
+        t,
+        at,
+        chords[c],
+        hold: 0.15,
+        amp: 0.05,
+        cutoff: 2600,
+        release: 0.2,
+      );
+    }
+    for (var b = 0; b < 4; b++) {
+      t.kick(at + b * beat, amp: 0.55, from: 140, to: 36);
+      if (second) t.kick(at + (b + 0.75) * beat, amp: 0.25, from: 120, to: 36);
+      _hat(t, at + (b + 0.5) * beat, amp: 0.05, decay: 0.03);
+    }
+    for (final b in [1, 3]) {
+      t.noise(
+        at + b * beat,
+        hold: 0.025,
+        amp: 0.17,
+        cutoff: 4000,
+        cutoffEnd: 1200,
+        env: const Env(attack: 0.001, decay: 0.1, release: 0.06),
+        seed: bar * 4 + b,
+      );
+    }
+    for (var s = 0; s < 16; s++) {
+      if (bassHits[s] == 0) continue;
+      final up = s == 6 || s == 13;
+      t.note(
+        at + s * beat / 4,
+        midiHz(roots[c] + (up ? 12 : 0)),
+        hold: 0.07,
+        amp: 0.2,
+        wave: Wave.saw,
+        detune: 14,
+        cutoff: 900,
+        cutoffEnd: 180,
+        env: const Env(attack: 0.002, decay: 0.08, sustain: 0.2, release: 0.03),
+        seed: s,
+      );
+    }
+    // Tom roll down at the end of every fourth bar.
+    if (bar % 4 == 3) {
+      for (var i = 0; i < 6; i++) {
+        t.note(
+          at + (2.5 + i * 0.25) * beat,
+          220 - i * 22.0,
+          toHz: 90 - i * 6.0,
+          hold: 0.03,
+          amp: 0.3,
+          env: const Env(attack: 0.001, decay: 0.12, release: 0.08),
+        );
+      }
+    }
+    // Siren lead: a long note that slides up a fourth and back, two bars
+    // per phrase, only in the second half.
+    if (second && bar % 2 == 0) {
+      final top = chords[c].last + 12;
+      for (final (pos, from, to, hold) in [
+        (0.0, top - 5, top, 1.6),
+        (2.0, top, top - 2, 1.6),
+        (4.0, top - 2, top + 3, 1.2),
+        (6.0, top + 3, top - 5, 1.6),
+      ]) {
+        t.note(
+          at + pos * beat,
+          midiHz(from),
+          toHz: midiHz(to),
+          hold: hold * beat,
+          amp: 0.06,
+          wave: Wave.saw,
+          detune: 8,
+          cutoff: 3000,
+          vibrato: 0.006,
+          env: const Env(attack: 0.02, decay: 0.3, sustain: 0.7, release: 0.1),
+          seed: pos.round(),
+        );
+      }
+    } else if (!second) {
+      // First half: a tense pulse on the fifth, sixteenths.
+      for (var s = 0; s < 16; s += 2) {
+        t.note(
+          at + s * beat / 4,
+          midiHz(chords[c][2] + 12),
+          hold: 0.03,
+          amp: s % 4 == 0 ? 0.04 : 0.028,
+          wave: Wave.square,
+          cutoff: 2600,
+          env: _pluck,
+          seed: s,
+        );
+      }
+    }
+  }
+  t.echo(beat * 0.5, feedback: 0.3, mix: 0.2, tone: 2800);
+  t.reverb(mix: 0.18);
   t.master(peak: 0.64);
   return t.data;
 }
