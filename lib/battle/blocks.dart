@@ -29,7 +29,7 @@ enum BlockCategory {
 }
 
 /// Rarity (レア度) used by the code list and data mining screens.
-/// Seven tiers, lowest first: C, UC, R, SR, SSR, LR, XR.
+/// Seven public tiers followed by a synthesis-only tier.
 enum Rarity {
   c('C'),
   uc('UC'),
@@ -37,7 +37,13 @@ enum Rarity {
   sr('SR'),
   ssr('SSR'),
   lr('LR'),
-  xr('XR');
+  xr('XR'),
+  zr('ZR');
+
+  static final publicTiers = values
+      .where((r) => r != zr)
+      .toList(growable: false);
+  Rarity? get next => this == zr ? null : values[index + 1];
 
   const Rarity(this.label);
   final String label;
@@ -1096,7 +1102,37 @@ enum BlockType {
     powerBonus: 0.6,
     speedBonus: 0.6,
     desc: '次の攻撃の威力+60%、処理速度+60%',
+  ),
+  eclipse(
+    label: '黒蝕連星',
+    category: BlockCategory.attack,
+    rarity: Rarity.zr,
+    costGb: 5,
+    power: 150,
+    hits: 4,
+    desc: '威力150の4連撃。撃破後の残りは次の敵へ',
+  ),
+  singularity(
+    label: '特異点崩壊',
+    category: BlockCategory.special,
+    rarity: Rarity.zr,
+    costGb: 6,
+    power: 120,
+    effect: BlockEffect.finale,
+    desc: '威力120×このファイルのチップ数',
+  ),
+  infinityCore(
+    label: '無限機関',
+    category: BlockCategory.mod,
+    rarity: Rarity.zr,
+    costGb: 4,
+    powerBonus: 5,
+    speedBonus: 2,
+    desc: '次の攻撃の威力+500%、処理速度+200%',
   );
+
+  bool get secret => rarity == Rarity.zr;
+  static final archive = values.where((t) => !t.secret).toList(growable: false);
 
   const BlockType({
     required this.label,

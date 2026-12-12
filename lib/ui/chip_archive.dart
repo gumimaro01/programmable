@@ -187,11 +187,11 @@ class ChipArchive extends StatelessWidget {
           children: [
             ScreenHeader(
               title: 'チップ図鑑',
-              trailing: '${game.discoveredCount} / ${BlockType.values.length}',
+              trailing: '${game.discoveredCount} / ${BlockType.archive.length}',
               leading: BackButton(onPressed: () => Navigator.pop(context)),
             ),
             LinearProgressIndicator(
-              value: game.discoveredCount / BlockType.values.length,
+              value: game.discoveredCount / BlockType.archive.length,
               minHeight: 3,
             ),
             Padding(
@@ -204,7 +204,7 @@ class ChipArchive extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                for (final r in Rarity.values)
+                for (final r in Rarity.publicTiers)
                   Column(
                     children: [
                       Text(
@@ -228,9 +228,9 @@ class ChipArchive extends StatelessWidget {
                   crossAxisSpacing: 6,
                   childAspectRatio: .59,
                 ),
-                itemCount: BlockType.values.length,
+                itemCount: BlockType.archive.length,
                 itemBuilder: (ctx, i) {
-                  final type = BlockType.values[i];
+                  final type = BlockType.archive[i];
                   final id = number(type);
                   if (!game.discovered(type)) {
                     return Container(

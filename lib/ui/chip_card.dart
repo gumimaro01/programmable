@@ -63,6 +63,9 @@ class ChipBadge extends StatelessWidget {
 
 /// Explicit assignments keep each silhouette stable when the catalog changes.
 IconData chipGlyph(BlockType type) => switch (type) {
+  BlockType.eclipse => Icons.brightness_4,
+  BlockType.singularity => Icons.cyclone,
+  BlockType.infinityCore => Icons.token,
   BlockType.normalAttack => Icons.flash_on,
   BlockType.jab => Icons.sports_mma,
   BlockType.rapidShot => Icons.fast_forward,
@@ -303,7 +306,10 @@ class ChipCard extends StatelessWidget {
                               size: d,
                               raised: raised,
                               ring: rare,
-                              fill: chipBodyColors[type.category]!,
+                              fill: type.secret
+                                  ? const Color(0xffc4fff9)
+                                  : chipBodyColors[type.category]!,
+                              ink: type.secret ? Colors.black : Colors.white,
                               glyph: chipGlyph(type),
                             );
                           },
@@ -466,12 +472,14 @@ class _Emblem extends StatelessWidget {
     required this.raised,
     required this.fill,
     required this.glyph,
+    required this.ink,
   });
   final double size;
   final Color ring;
   final bool raised;
   final Color fill;
   final IconData glyph;
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
@@ -521,7 +529,7 @@ class _Emblem extends StatelessWidget {
           child: Icon(
             glyph,
             size: size * .56,
-            color: Colors.white,
+            color: ink,
             shadows: const [
               Shadow(
                 offset: Offset(0, 1),
@@ -544,7 +552,7 @@ class _Emblem extends StatelessWidget {
           colors: [Color.lerp(fill, Colors.white, 0.35)!, fill],
         ),
       ),
-      child: Icon(glyph, size: size * 0.55, color: Colors.white),
+      child: Icon(glyph, size: size * 0.55, color: ink),
     );
   }
 }

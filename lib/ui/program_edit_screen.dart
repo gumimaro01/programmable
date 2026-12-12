@@ -498,10 +498,14 @@ class _InsertedChip extends StatelessWidget {
             width: 20,
             height: 20,
             decoration: BoxDecoration(
-              color: Colors.black54,
+              color: chip.secret ? Colors.white : Colors.black54,
               borderRadius: BorderRadius.circular(3),
             ),
-            child: Icon(chipGlyph(chip), color: Colors.white, size: 16),
+            child: Icon(
+              chipGlyph(chip),
+              color: chip.secret ? Colors.black : Colors.white,
+              size: 16,
+            ),
           ),
           Column(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -648,11 +652,17 @@ class _Cartridge extends StatelessWidget {
               height: 29,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: chipBodyColors[type.category],
+                color: type.secret
+                    ? Colors.white
+                    : chipBodyColors[type.category],
                 borderRadius: BorderRadius.circular(5),
                 border: Border.all(color: Colors.white38),
               ),
-              child: Icon(chipGlyph(type), size: 19, color: Colors.white),
+              child: Icon(
+                chipGlyph(type),
+                size: 19,
+                color: type.secret ? Colors.black : Colors.white,
+              ),
             ),
           const SizedBox(width: 5),
           Expanded(

@@ -548,7 +548,14 @@ class BlockCard extends StatelessWidget {
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Icon(chipGlyph(type), size: 26, color: fg),
+                      child: ColoredBox(
+                        color: type.secret ? Colors.white : Colors.transparent,
+                        child: Icon(
+                          chipGlyph(type),
+                          size: 26,
+                          color: type.secret ? Colors.black : fg,
+                        ),
+                      ),
                     ),
                   ),
                 ),

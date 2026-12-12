@@ -30,12 +30,12 @@ void main() {
     expect(labels.length, BlockType.values.length);
   });
 
-  test('every rarity has blocks, so data mining uses all rates', () {
-    expect(GameState.effectiveRates.keys.toSet(), Rarity.values.toSet());
+  test('data mining uses only public tiers', () {
+    expect(GameState.effectiveRates.keys.toSet(), Rarity.publicTiers.toSet());
   });
 
   test('the lineup has 101 blocks', () {
-    expect(BlockType.values.length, 101);
+    expect(BlockType.archive.length, 101);
   });
 
   test('every block costs at most 6GB', () {

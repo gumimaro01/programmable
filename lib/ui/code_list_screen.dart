@@ -1,3 +1,5 @@
+import 'synthesis.dart';
+
 import 'package:flutter/material.dart';
 
 import '../battle/blocks.dart';
@@ -91,12 +93,30 @@ class _CodeListScreenState extends State<CodeListScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: BlockQueryBar(
-              query: _query,
-              onChanged: (q) => setState(() => _query = q),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: BlockQueryBar(
+                    query: _query,
+                    onChanged: (q) => setState(() => _query = q),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: const Icon(Icons.auto_awesome, size: 16),
+                label: const Text('合成'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SynthesisScreen()),
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(
