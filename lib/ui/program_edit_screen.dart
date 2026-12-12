@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'guide.dart';
 
+import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../battle/dps.dart';
 import '../game/catalog.dart';
@@ -84,6 +85,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
 
   void _place(GameState game, CardKind c, {int? at}) {
     final err = game.addBlock(widget.file, c.type, level: c.level, at: at);
+    Sound.fx(err == null ? Sfx.drop : Sfx.error);
     if (err != null) _toast(err);
   }
 
@@ -95,6 +97,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
       case _PlacedDrag(:final index):
         // Onto another block: takes its place. Onto an empty row: goes last.
         game.moveBlock(file, index, i < len ? i : len - 1);
+        Sound.fx(Sfx.drop);
       case final CardKind c:
         _place(game, c, at: i < len ? i : null);
     }
@@ -352,9 +355,11 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         dragAnchorStrategy: pointerDragAnchorStrategy,
                         delay: const Duration(milliseconds: 150),
                         // Let go outside the rows: the block comes off.
+                        onDragStarted: () => Sound.fx(Sfx.dragStart),
                         onDraggableCanceled: (_, _) {
                           if (i < file.blockIds.length) {
                             game.removeBlockAt(file, i);
+                            Sound.fx(Sfx.unequip);
                           }
                         },
                         feedback: _FloatingChip(type: b.type, level: b.level),
@@ -402,7 +407,10 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         size: 18,
                         color: Colors.white70,
                       ),
-                      onPressed: () => game.removeBlockAt(file, i),
+                      onPressed: () {
+                        game.removeBlockAt(file, i);
+                        Sound.fx(Sfx.unequip);
+                      },
                     ),
                   ],
                 );
@@ -875,6 +883,8 @@ class _OwnedPanel extends StatelessWidget {
       affinity: Axis.vertical,
       maxSimultaneousDrags: free > 0 ? 1 : 0,
       dragAnchorStrategy: pointerDragAnchorStrategy,
+      onDragStarted: () => Sound.fx(Sfx.dragStart),
+      onDraggableCanceled: (_, _) => Sound.fx(Sfx.cancel),
       feedback: _FloatingChip(type: c.type, level: c.level),
       childWhenDragging: Opacity(opacity: 0.4, child: chip()),
       child: chip(

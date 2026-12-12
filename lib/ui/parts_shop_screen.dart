@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
+
 import '../game/game_state.dart';
 import '../game/parts.dart';
 import 'part_icons.dart';
@@ -34,6 +36,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
     );
 
   void _toast(BuildContext context, String? error, String ok) {
+    Sound.fx(error == null ? Sfx.buy : Sfx.error);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(error ?? ok)));

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
+
 import 'guide.dart';
 
 import '../battle/blocks.dart';
@@ -115,6 +117,7 @@ Future<void> analyzeDialog(
   );
   if (ok != true || !context.mounted) return;
   final success = game.analyzeChips(type, count);
+  Sound.fx(success ? Sfx.fuse : Sfx.error);
   if (!success) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -173,7 +176,9 @@ class ChipArchive extends StatelessWidget {
       ),
     );
     if (copy != true || !context.mounted) return;
-    if (game.duplicateChip(type)) {
+    final copied = game.duplicateChip(type);
+    Sound.fx(copied ? Sfx.reward : Sfx.error);
+    if (copied) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text('${type.label}を1枚複製しました')));

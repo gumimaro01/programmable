@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'audio/sound.dart';
+import 'audio/sound_backend.dart';
 import 'game/game_state.dart';
 import 'game/save_store.dart';
 import 'services/admob_ad_service.dart';
@@ -19,6 +21,9 @@ Future<void> main() async {
   final services = AppServices.fromEnvironment();
   final ads = services.ads;
   if (ads is AdMobAdService) unawaited(ads.start());
+  // Sounds are made on the device (audio/sounds.dart) and start on the
+  // first touch.
+  Sound.instance.backend = SoLoudSoundBackend();
   runApp(ProgrammableApp(state: state, services: services));
   // Ad removal follows the store (refunds, purchases on another device
   // with the same store account). Unknown keeps the saved value.
@@ -52,6 +57,7 @@ class ProgrammableApp extends StatelessWidget {
               title: 'PROGRAMMABLE',
               debugShowCheckedModeBanner: false,
               theme: palette.toTheme(),
+              navigatorObservers: [SoundNavigatorObserver()],
               // While a transfer upload waits, the whole app is locked on
               // the ID screen (spec on Notion, 5.7).
               builder: (context, child) =>
@@ -59,7 +65,11 @@ class ProgrammableApp extends StatelessWidget {
                     value: palette.dark
                         ? SystemUiOverlayStyle.light
                         : SystemUiOverlayStyle.dark,
-                    child: BannerFrame(child: TransferGate(child: child!)),
+                    child: SoundBridge(
+                      bgmOn: game.bgmOn,
+                      seOn: game.seOn,
+                      child: BannerFrame(child: TransferGate(child: child!)),
+                    ),
                   ),
               home: game.needsTutorial
                   ? Practice(onFinish: game.finishTutorial)

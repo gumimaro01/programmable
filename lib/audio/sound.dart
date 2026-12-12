@@ -1,0 +1,242 @@
+import 'package:flutter/widgets.dart';
+
+import 'sounds.dart';
+
+export 'sounds.dart' show Sfx, Bgm, revealFor;
+
+/// Plays the sounds: the part that talks to the audio engine. The game
+/// uses [SoLoudSoundBackend] (sound_backend.dart); tests run without one.
+abstract class SoundBackend {
+  /// Starts the engine and gets the sound effects ready.
+  Future<void> start();
+
+  /// Plays [s], after [delay] if given.
+  void play(Sfx s, {Duration delay = Duration.zero});
+
+  /// Cross-fades to [track], or fades out with null.
+  void music(Bgm? track);
+
+  /// Pauses / resumes everything (app sent to the background and back).
+  void suspend(bool paused);
+}
+
+/// The game's sound: effects, the music for the screen on top, and the
+/// BGM / 効果音 switches (設定 → サウンド).
+///
+/// Nothing plays until [unlock], called on the player's first touch
+/// (browsers and iPhone Safari allow no sound before one).
+class Sound {
+  Sound({this.backend, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  /// The sound used by every screen. Silent until main() gives it a backend.
+  static Sound instance = Sound();
+
+  /// Shorthand for `Sound.instance.play(s)`.
+  static void fx(Sfx s) => instance.play(s);
+
+  SoundBackend? backend;
+  final DateTime Function() _clock;
+
+  bool _unlocked = false;
+  bool _paused = false;
+  bool _bgmOn = true;
+
+  bool get unlocked => _unlocked;
+
+  bool get bgmOn => _bgmOn;
+  set bgmOn(bool v) {
+    if (_bgmOn == v) return;
+    _bgmOn = v;
+    _updateMusic();
+  }
+
+  bool seOn = true;
+
+  /// The last effects played, newest last (for tests and debugging).
+  final List<Sfx> played = [];
+
+  /// Music now asked for (after the switches), or null for silence.
+  Bgm? playing;
+
+  final Map<Sfx, DateTime> _last = {};
+  DateTime? _lastAny;
+
+  /// The shortest gap between two plays of one effect. Battle hits and the
+  /// gacha typing can fire every frame; this keeps them from buzzing.
+  static const Map<Sfx, Duration> minGap = {
+    Sfx.typeTick: Duration(milliseconds: 55),
+    Sfx.hit: Duration(milliseconds: 80),
+    Sfx.heavyHit: Duration(milliseconds: 110),
+    Sfx.chipRun: Duration(milliseconds: 120),
+    Sfx.timeWarn: Duration(milliseconds: 500),
+  };
+
+  /// Small interface blips. They are dropped when another effect has just
+  /// played, so opening the gacha screen right after its button does not
+  /// stack a click on top of the charge-up.
+  static const Set<Sfx> minor = {Sfx.tap, Sfx.open, Sfx.back, Sfx.tab};
+
+  /// Plays [s] now, or after [delay] (to let an earlier sound finish).
+  void play(Sfx s, {Duration delay = Duration.zero}) {
+    if (!seOn || _paused) return;
+    final now = _clock();
+    final gap = minGap[s] ?? const Duration(milliseconds: 40);
+    final last = _last[s];
+    if (last != null && now.difference(last) < gap) return;
+    if (minor.contains(s) &&
+        _lastAny != null &&
+        now.difference(_lastAny!) < const Duration(milliseconds: 150)) {
+      return;
+    }
+    _last[s] = now;
+    _lastAny = now;
+    played.add(s);
+    if (played.length > 64) played.removeAt(0);
+    if (_unlocked) backend?.play(s, delay: delay);
+  }
+
+  /// Starts the engine and the music after the player's first touch.
+  Future<void> unlock() async {
+    if (_unlocked) return;
+    _unlocked = true;
+    try {
+      await backend?.start();
+    } catch (e) {
+      // No sound is better than no game.
+      debugPrint('Sound could not start: $e');
+      backend = null;
+    }
+    _sentMusic = null;
+    _updateMusic();
+  }
+
+  /// App to the background (true) and back (false).
+  void suspend(bool paused) {
+    if (_paused == paused) return;
+    _paused = paused;
+    if (_unlocked) backend?.suspend(paused);
+  }
+
+  // ---- music zones ----------------------------------------------------------
+
+  final List<(Object, Bgm?)> _zones = [];
+  Bgm? _sentMusic;
+
+  /// The music the newest [BgmZone] on screen asks for.
+  Bgm? get wanted => _zones.isEmpty ? null : _zones.last.$2;
+
+  void enterZone(Object owner, Bgm? track) {
+    _zones.add((owner, track));
+    _updateMusic();
+  }
+
+  void updateZone(Object owner, Bgm? track) {
+    final i = _zones.indexWhere((z) => identical(z.$1, owner));
+    if (i < 0) return;
+    _zones[i] = (owner, track);
+    _updateMusic();
+  }
+
+  void leaveZone(Object owner) {
+    _zones.removeWhere((z) => identical(z.$1, owner));
+    _updateMusic();
+  }
+
+  void _updateMusic() {
+    playing = _bgmOn ? wanted : null;
+    if (!_unlocked || playing == _sentMusic) return;
+    _sentMusic = playing;
+    backend?.music(playing);
+  }
+}
+
+/// For a screen's [State]: plays [music] while this screen is the newest
+/// one asking for music, and the music of the screen under it again when it
+/// closes. Call [musicChanged] when [music] changes.
+mixin MusicZone<T extends StatefulWidget> on State<T> {
+  /// The loop for this screen, or null for silence.
+  Bgm? get music;
+
+  @override
+  void initState() {
+    super.initState();
+    Sound.instance.enterZone(this, music);
+  }
+
+  void musicChanged() => Sound.instance.updateZone(this, music);
+
+  @override
+  void dispose() {
+    Sound.instance.leaveZone(this);
+    super.dispose();
+  }
+}
+
+/// Opening and closing screens, dialogs and sheets go "pi" / "po".
+class SoundNavigatorObserver extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null) Sound.fx(Sfx.open);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    Sound.fx(Sfx.back);
+  }
+}
+
+/// Sits above the whole app: starts the sound on the first touch, keeps the
+/// switches in step with the settings and pauses with the app.
+class SoundBridge extends StatefulWidget {
+  const SoundBridge({
+    super.key,
+    required this.bgmOn,
+    required this.seOn,
+    required this.child,
+  });
+  final bool bgmOn, seOn;
+  final Widget child;
+
+  @override
+  State<SoundBridge> createState() => _SoundBridgeState();
+}
+
+class _SoundBridgeState extends State<SoundBridge> {
+  late final AppLifecycleListener _life = AppLifecycleListener(
+    onHide: () => Sound.instance.suspend(true),
+    onShow: () => Sound.instance.suspend(false),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _life;
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(SoundBridge old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    Sound.instance
+      ..bgmOn = widget.bgmOn
+      ..seOn = widget.seOn;
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (_) => Sound.instance.unlock(),
+    child: widget.child,
+  );
+}

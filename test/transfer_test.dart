@@ -172,6 +172,8 @@ void main() {
         ),
       );
       await openSettings(tester);
+      await tester.ensureVisible(find.text('ID を入力して引き継ぐ'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('ID を入力して引き継ぐ'));
       await tester.pumpAndSettle();
 

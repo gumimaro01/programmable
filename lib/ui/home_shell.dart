@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
 import 'guide.dart';
 
 import 'code_list_screen.dart';
@@ -14,15 +15,18 @@ import 'widgets.dart';
 
 /// The five main tabs (bottom tab bar in the wireframe).
 enum MainTab {
-  home('ホーム', Icons.home_outlined),
-  customize('カスタマイズ', Icons.memory),
-  program('プログラム', Icons.description_outlined),
-  code('チップ一覧', Icons.sd_card_outlined),
-  shop('ショップ', Icons.storefront_outlined);
+  home('ホーム', Icons.home_outlined, Bgm.lobby),
+  customize('カスタマイズ', Icons.memory, Bgm.workshop),
+  program('プログラム', Icons.description_outlined, Bgm.workshop),
+  code('チップ一覧', Icons.sd_card_outlined, Bgm.workshop),
+  shop('ショップ', Icons.storefront_outlined, Bgm.lobby);
 
-  const MainTab(this.label, this.icon);
+  const MainTab(this.label, this.icon, this.music);
   final String label;
   final IconData icon;
+
+  /// Background music while this tab is open.
+  final Bgm music;
 }
 
 class HomeShell extends StatefulWidget {
@@ -34,7 +38,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, MusicZone {
   late final _opacity = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 130),
@@ -44,6 +48,7 @@ class _HomeShellState extends State<HomeShell>
 
   Future<void> _switch(int index) async {
     _destination = MainTab.values[index];
+    if (_destination != _tab) Sound.fx(Sfx.tab);
     PracticeScope.done(context, 'tab-${_destination.name}');
     if (PracticeScope.active(context) ||
         MediaQuery.disableAnimationsOf(context)) {
@@ -68,6 +73,15 @@ class _HomeShellState extends State<HomeShell>
   }
 
   late MainTab _tab = widget.initialTab;
+
+  @override
+  Bgm get music => _tab.music;
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    musicChanged();
+  }
 
   @override
   Widget build(BuildContext context) {

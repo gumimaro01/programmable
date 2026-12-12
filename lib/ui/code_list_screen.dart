@@ -2,6 +2,8 @@ import 'synthesis.dart';
 
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
+
 import 'guide.dart';
 
 import '../battle/blocks.dart';
@@ -210,6 +212,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   // The fused copy is now a +1 card, so follow it there.
                   onFuse: () {
                     final err = game.fuseCard(selected.type, selected.level);
+                    Sound.fx(err == null ? Sfx.fuse : Sfx.error);
                     if (err != null) {
                       final inUse = game
                           .copiesAt(selected.type, selected.level)

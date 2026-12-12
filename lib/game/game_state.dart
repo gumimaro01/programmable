@@ -294,6 +294,11 @@ class GameState extends ChangeNotifier {
   /// Accent colour of the design (設定 → アクセント色).
   AccentChoice accent = AccentChoice.standard;
 
+  /// Music and sound effects (設定 → サウンド). Saved and carried over by a
+  /// transfer.
+  bool bgmOn = true;
+  bool seOn = true;
+
   int _adSingleDay = -1;
   int _adSingleUsed = 0;
   int _adTenWeek = -1;
@@ -740,7 +745,12 @@ class GameState extends ChangeNotifier {
         'lockedUntil': transferLockedUntil?.toUtc().toIso8601String(),
       },
     },
-    'settings': {'design': design.name, 'accent': accent.name},
+    'settings': {
+      'design': design.name,
+      'accent': accent.name,
+      'bgm': bgmOn,
+      'se': seOn,
+    },
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
     'needsTutorial': needsTutorial,
@@ -834,6 +844,9 @@ class GameState extends ChangeNotifier {
     accent =
         AccentChoice.values.asNameMap()[settings['accent']] ??
         AccentChoice.standard;
+    // Older saves have no sound settings: both on.
+    bgmOn = settings['bgm'] as bool? ?? true;
+    seOn = settings['se'] as bool? ?? true;
     bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
     needsTutorial = json["needsTutorial"] == true;
     // Older saves have no start floor; locked values fall back to 1F.
@@ -965,6 +978,18 @@ class GameState extends ChangeNotifier {
   void setAccent(AccentChoice value) {
     if (accent == value) return;
     accent = value;
+    notifyListeners();
+  }
+
+  void setBgmOn(bool value) {
+    if (bgmOn == value) return;
+    bgmOn = value;
+    notifyListeners();
+  }
+
+  void setSeOn(bool value) {
+    if (seOn == value) return;
+    seOn = value;
     notifyListeners();
   }
 

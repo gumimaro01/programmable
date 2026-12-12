@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import '../services/ad_service.dart';
@@ -10,7 +11,7 @@ import 'guide.dart';
 import 'transfer_screens.dart';
 import 'widgets.dart';
 
-/// 設定 (spec on Notion, 6.1). Sound and the other settings come later.
+/// 設定 (spec on Notion, 6.1): sound, design, data.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -70,6 +71,32 @@ class SettingsScreen extends StatelessWidget {
             Expanded(
               child: ListView(
                 children: [
+                  _SectionTitle('サウンド'),
+                  SwitchListTile(
+                    key: const Key('bgmSwitch'),
+                    secondary: const Icon(Icons.music_note_outlined),
+                    title: const Text('BGM'),
+                    subtitle: const Text('画面ごとの電子音楽'),
+                    value: game.bgmOn,
+                    onChanged: (v) {
+                      Sound.fx(Sfx.toggle);
+                      game.setBgmOn(v);
+                    },
+                  ),
+                  SwitchListTile(
+                    key: const Key('seSwitch'),
+                    secondary: const Icon(Icons.graphic_eq),
+                    title: const Text('効果音'),
+                    subtitle: const Text('ボタン、ガチャ、バトルなどの音'),
+                    value: game.seOn,
+                    onChanged: (v) {
+                      // Heard when turning on, so the player knows it works.
+                      game.setSeOn(v);
+                      Sound.instance.seOn = v;
+                      Sound.fx(Sfx.toggle);
+                    },
+                  ),
+                  const Divider(),
                   _SectionTitle('デザイン'),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -82,7 +109,10 @@ class SettingsScreen extends StatelessWidget {
                               design: d,
                               accent: game.accent,
                               selected: game.design == d,
-                              onTap: () => game.setDesign(d),
+                              onTap: () {
+                                Sound.fx(Sfx.toggle);
+                                game.setDesign(d);
+                              },
                             ),
                           ),
                       ],
@@ -107,7 +137,10 @@ class SettingsScreen extends StatelessWidget {
                             accent: a,
                             design: game.design,
                             selected: game.accent == a,
-                            onTap: () => game.setAccent(a),
+                            onTap: () {
+                              Sound.fx(Sfx.toggle);
+                              game.setAccent(a);
+                            },
                           ),
                       ],
                     ),

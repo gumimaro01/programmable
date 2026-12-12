@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import 'chip_card.dart';
@@ -145,9 +146,33 @@ class _HackingScreenState extends State<HackingScreen>
     super.initState();
     _typing
       ..addListener(_follow)
+      ..addListener(_click)
       ..addStatusListener((s) {
-        if (s == AnimationStatus.completed) _reveal.forward();
+        if (s == AnimationStatus.completed) {
+          Sound.fx(revealFor(_best));
+          _reveal.forward();
+        }
       });
+  }
+
+  int _linesHeard = 0;
+
+  /// A key click for each new line, and an alarm when the code turns the
+  /// rarity colour on an SR or better.
+  void _click() {
+    final n = _typed(_typing.value).length;
+    if (n <= _linesHeard) return;
+    final skipped = _typing.isCompleted;
+    if (!skipped) {
+      if (_linesHeard <= _colorFrom &&
+          n > _colorFrom &&
+          _best.index >= Rarity.sr.index) {
+        Sound.fx(Sfx.signal);
+      } else {
+        Sound.fx(Sfx.typeTick);
+      }
+    }
+    _linesHeard = n;
   }
 
   @override

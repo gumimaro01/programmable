@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
@@ -41,7 +42,10 @@ String miningButtonLabel(
   };
 }
 
-class _MiningScreenState extends State<MiningScreen> {
+class _MiningScreenState extends State<MiningScreen> with MusicZone {
+  @override
+  Bgm get music => Bgm.deepScan;
+
   final _log = <String>[];
   ShopArt get art => _kind == GachaKind.normal ? ShopArt.normal : ShopArt.rare;
   bool _busy = false;
@@ -62,6 +66,7 @@ class _MiningScreenState extends State<MiningScreen> {
     final got = error == null
         ? game.mine(count, kind: _kind, currency: currency)
         : null;
+    Sound.fx(got == null ? Sfx.error : Sfx.gachaStart);
     setState(() {
       if (got == null) {
         _log
