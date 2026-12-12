@@ -10,6 +10,7 @@ import 'game/save_store.dart';
 import 'services/admob_ad_service.dart';
 import 'services/services.dart';
 import 'ui/home_shell.dart';
+import 'ui/opening_screen.dart';
 import 'ui/practice.dart';
 import 'ui/theme.dart';
 import 'ui/transfer_screens.dart';
@@ -24,7 +25,7 @@ Future<void> main() async {
   // Sounds are made on the device (audio/sounds.dart) and start on the
   // first touch.
   Sound.instance.backend = SoLoudSoundBackend();
-  runApp(ProgrammableApp(state: state, services: services));
+  runApp(ProgrammableApp(state: state, services: services, opening: true));
   // Ad removal follows the store (refunds, purchases on another device
   // with the same store account). Unknown keeps the saved value.
   final removed = await services.purchases.removeAdsActive();
@@ -32,9 +33,17 @@ Future<void> main() async {
 }
 
 class ProgrammableApp extends StatelessWidget {
-  ProgrammableApp({super.key, GameState? state, AppServices? services})
-    : state = state ?? GameState(),
-      services = services ?? AppServices();
+  ProgrammableApp({
+    super.key,
+    GameState? state,
+    AppServices? services,
+    this.opening = false,
+  }) : state = state ?? GameState(),
+       services = services ?? AppServices();
+
+  /// Starts on the opening screen ("TAP TO START"). On in the app; tests
+  /// usually go straight to ホーム.
+  final bool opening;
 
   final GameState state;
 
@@ -71,13 +80,18 @@ class ProgrammableApp extends StatelessWidget {
                       child: BannerFrame(child: TransferGate(child: child!)),
                     ),
                   ),
-              home: game.needsTutorial
-                  ? Practice(onFinish: game.finishTutorial)
-                  : const HomeShell(),
+              home: _maybeOpening(
+                game.needsTutorial
+                    ? Practice(onFinish: game.finishTutorial)
+                    : const HomeShell(),
+              ),
             );
           },
         ),
       ),
     );
   }
+
+  Widget _maybeOpening(Widget first) =>
+      opening ? OpeningGate(child: first) : first;
 }
