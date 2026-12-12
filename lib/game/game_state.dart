@@ -347,13 +347,44 @@ class GameState extends ChangeNotifier {
   final _discovered = <BlockType>{};
   final _fragments = <Rarity, int>{};
   static const copyCost = 5;
-  int get discoveredCount => _discovered.length;
+  int get discoveredCount => _discovered.where((t) => !t.secret).length;
+  static const synthesisCost = 5;
+  Iterable<OwnedBlock> get availableXR => inventory.where(
+    (b) =>
+        b.type.rarity == Rarity.xr && b.level == 0 && fileUsing(b.id) == null,
+  );
+
+  /// Spend either one tier of fragments or five explicitly selected XR copies.
+  /// Validate against live inventory before changing any saved state.
+  BlockType? synthesize(Rarity source, {List<int> chipIds = const []}) {
+    final next = source.next;
+    if (next == null) return null;
+    if (chipIds.isEmpty) {
+      if (fragments(source) < synthesisCost) return null;
+      _fragments[source] = fragments(source) - synthesisCost;
+    } else {
+      final ids = chipIds.toSet();
+      if (source != Rarity.xr ||
+          chipIds.length != synthesisCost ||
+          ids.length != synthesisCost ||
+          !availableXR.map((b) => b.id).toSet().containsAll(ids)) {
+        return null;
+      }
+      inventory.removeWhere((b) => ids.contains(b.id));
+    }
+    final result = _rollBlock({next: 1});
+    _addOwned(result);
+    notifyListeners();
+    return result;
+  }
+
   bool discovered(BlockType t) => _discovered.contains(t);
   int fragments(Rarity rarity) => _fragments[rarity] ?? 0;
 
   // Never spend an equipped chip, an upgrade, or the last copy of a type.
-  int analyzable(BlockType t) =>
-      math.min(freeCountAt(t, 0), math.max(0, ownedCount(t) - 1));
+  int analyzable(BlockType t) => t.secret
+      ? 0
+      : math.min(freeCountAt(t, 0), math.max(0, ownedCount(t) - 1));
   bool analyzeChips(BlockType t, int count) {
     if (count < 1 || count > analyzable(t)) return false;
     final spare = copiesAt(
@@ -367,7 +398,9 @@ class GameState extends ChangeNotifier {
   }
 
   bool duplicateChip(BlockType t) {
-    if (!discovered(t) || fragments(t.rarity) < copyCost) return false;
+    if (t.secret || !discovered(t) || fragments(t.rarity) < copyCost) {
+      return false;
+    }
     _fragments[t.rarity] = fragments(t.rarity) - copyCost;
     _addOwned(t);
     notifyListeners();

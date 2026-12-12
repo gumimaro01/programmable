@@ -15,6 +15,8 @@ class Duel extends StatelessWidget {
     required this.floor,
     required this.shields,
     required this.strike,
+    this.defeated = 0,
+    this.burst = 0,
     required this.rank,
     required this.time,
     required this.hit,
@@ -23,6 +25,8 @@ class Duel extends StatelessWidget {
     required this.pulse,
     required this.counter,
   });
+  final int defeated;
+  final double burst;
   final int floor, damage, shields, strike;
   final EnemyRank rank;
   final BlockType? chip;
@@ -49,6 +53,8 @@ class Duel extends StatelessWidget {
               chip,
               shields,
               strike,
+              defeated,
+              still ? 0 : burst,
             ),
           ),
           const Positioned(
@@ -106,8 +112,12 @@ class _Arena extends CustomPainter {
     this.chip,
     this.shields,
     this.strike,
+    this.defeated,
+    this.burst,
   );
   final AppPalette palette;
+  final int defeated;
+  final double burst;
   final int floor, shields, strike;
   final EnemyRank rank;
   final double time, hit, pulse, counter;
@@ -172,7 +182,9 @@ class _Arena extends CustomPainter {
     }
 
     halo(a, aqua, time);
-    halo(b, const Color(0xffff4777), -time);
+    if (burst == 0 || defeated != floor) {
+      halo(b, const Color(0xffff4777), -time);
+    }
     c.save();
     c.translate(a.dx - hit * r * .15, a.dy);
     c.scale(r / 40);
@@ -220,16 +232,67 @@ class _Arena extends CustomPainter {
     c.drawCircle(Offset.zero, 5, Paint()..color = Colors.white);
     c.restore();
     final side = r * 2.85;
-    c.save();
-    c.translate(b.dx - side / 2, b.dy - side / 2);
-    EnemyPainter(
-      time: time,
-      floor: floor,
-      rank: rank,
-      hitFlash: hit,
-      palette: palette,
-    ).paint(c, Size.square(side));
-    c.restore();
+    void enemy(int node, EnemyRank kind, double scale, double flash) {
+      if (scale <= 0) return;
+      c.save();
+      c.translate(b.dx, b.dy);
+      c.scale(scale);
+      c.translate(-side / 2, -side / 2);
+      EnemyPainter(
+        time: time,
+        floor: node,
+        rank: kind,
+        hitFlash: flash,
+        palette: palette,
+      ).paint(c, Size.square(side));
+      c.restore();
+    }
+
+    if (burst == 0) {
+      enemy(floor, rank, 1, hit);
+    } else {
+      final progress = 1 - burst;
+      final oldRank = rankForFloor(defeated);
+      enemy(defeated, oldRank, (1 - progress * 3).clamp(0, 1), 1);
+      if (defeated != floor) {
+        enemy(
+          floor,
+          rank,
+          Curves.easeOut.transform(((progress - .35) / .65).clamp(0, 1)),
+          0,
+        );
+      }
+      final tint = switch (oldRank) {
+        EnemyRank.normal => const Color(0xffff638b),
+        EnemyRank.midBoss => const Color(0xff7deaff),
+        EnemyRank.boss => const Color(0xffffd576),
+      };
+      final radius = r * (.25 + 1.55 * (1 - burst * burst));
+      c.drawCircle(
+        b,
+        radius,
+        pen
+          ..color = tint.withValues(alpha: burst)
+          ..strokeWidth = 1 + 3 * burst,
+      );
+      final spark = Paint();
+      for (int i = 0; i < 18 + oldRank.index * 8; i++) {
+        final delta = Offset.fromDirection(
+          i * 2.4 + defeated,
+          radius * (.55 + (i * 17 % 13) * .052),
+        );
+        final point = b + delta;
+        c.drawRect(
+          Rect.fromCenter(
+            center: point,
+            width: (3 + i % 6) * burst,
+            height: 4 * burst,
+          ),
+          spark
+            ..color = (i.isEven ? Colors.white : tint).withValues(alpha: burst),
+        );
+      }
+    }
     if (shields > 0) {
       final radius = r * 1.44;
       final area = Rect.fromCircle(center: a, radius: radius);
@@ -409,6 +472,8 @@ class _Arena extends CustomPainter {
 
   @override
   bool shouldRepaint(_Arena old) =>
+      old.burst != burst ||
+      old.defeated != defeated ||
       old.time != time ||
       old.floor != floor ||
       old.shields != shields ||

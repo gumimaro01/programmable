@@ -53,6 +53,8 @@ class _BattleScreenState extends State<BattleScreen>
   int _damage = 0;
   BlockType? _chip;
   bool _finished = false;
+  double _burst = 0;
+  int _defeated = 0;
 
   /// Debug fast-forward (x1 / x4).
   double _speed = 1;
@@ -71,6 +73,15 @@ class _BattleScreenState extends State<BattleScreen>
   void _onTick(Duration now) {
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
+    _burst = (_burst - dt / .36).clamp(0, 1);
+    if (_engine.state == BattleState.cleared) {
+      if (_burst == 0) {
+        _finish();
+      } else {
+        setState(() {});
+      }
+      return;
+    }
     // Cap a single frame so a paused app does not skip whole floors.
     final before = _engine.floor;
     final skillsBefore = _engine.skillsUsed;
@@ -85,6 +96,11 @@ class _BattleScreenState extends State<BattleScreen>
       _counter = _engine.skillsUsed > skillsBefore
           ? 1
           : (_counter - dt * 2.5).clamp(0, 1);
+      if ((before != _engine.floor || _engine.state == BattleState.cleared) &&
+          !MediaQuery.disableAnimationsOf(context)) {
+        _defeated = before;
+        _burst = 1;
+      }
       _floorLife = before != _engine.floor
           ? 1
           : (_floorLife - dt / .52).clamp(0, 1);
@@ -97,7 +113,10 @@ class _BattleScreenState extends State<BattleScreen>
         _hitFlash = 1;
       }
     });
-    if (_engine.state != BattleState.running) _finish();
+    if (_engine.state != BattleState.running &&
+        !(_engine.state == BattleState.cleared && _burst > 0)) {
+      _finish();
+    }
   }
 
   void _finish() {
@@ -232,6 +251,8 @@ class _BattleScreenState extends State<BattleScreen>
                             fit: StackFit.expand,
                             children: [
                               Duel(
+                                defeated: _defeated,
+                                burst: _burst,
                                 shields: e.shields,
                                 strike: _strike,
                                 floor: e.floor,

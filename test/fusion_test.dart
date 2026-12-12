@@ -21,8 +21,8 @@ GameState gameWith(List<BlockType> cards) =>
 
 void main() {
   group('rarity', () {
-    test('seven tiers from C to XR', () {
-      expect(Rarity.values.map((r) => r.label), [
+    test('seven public tiers from C to XR', () {
+      expect(Rarity.publicTiers.map((r) => r.label), [
         'C',
         'UC',
         'R',
@@ -33,12 +33,12 @@ void main() {
       ]);
     });
 
-    test('the 101 blocks are split across the tiers, fewer at the top', () {
+    test('the 104 blocks are split across the tiers, fewer at the top', () {
       int count(Rarity r) =>
           BlockType.values.where((b) => b.rarity == r).length;
       expect(
         [for (final r in Rarity.values) count(r)],
-        [20, 19, 18, 16, 13, 9, 6],
+        [20, 19, 18, 16, 13, 9, 6, 3],
       );
     });
 

@@ -21,7 +21,7 @@ void main() {
   test('foil grows one tier per rarity starting at SR', () {
     expect(
       Rarity.values.map(sparkleTier),
-      orderedEquals([0, 0, 0, 1, 2, 3, 4]),
+      orderedEquals([0, 0, 0, 1, 2, 3, 4, 5]),
     );
   });
   testWidgets('ten-pull uses the collection art and reveals each chip', (
@@ -31,7 +31,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final chips = [
-      for (final r in Rarity.values)
+      for (final r in Rarity.publicTiers)
         BlockType.values.firstWhere((b) => b.rarity == r),
       BlockType.tweak,
       BlockType.virus,
