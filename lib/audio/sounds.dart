@@ -157,7 +157,8 @@ enum Bgm {
   lobby,
 
   /// Building: カスタマイズ, プログラム, チップ一覧. Neon machine room:
-  /// pumping synth bass, square arpeggios and a low hum.
+  /// pumping synth bass, square arpeggios, "ぴよっ" chirps and "シュッ"
+  /// swooshes.
   workshop,
 
   /// Gacha (データマイニング): dark drone, phrygian glints, noise swells.
@@ -1307,9 +1308,40 @@ Float32List _lobby() {
   return t.data;
 }
 
+/// "ぴよっ": a short electric chirp, a square that sweeps fast, like a
+/// machine talking to itself.
+void _chirp(Track t, double at, double from, double to, {double amp = 0.1}) {
+  t.note(
+    at,
+    from,
+    toHz: to,
+    hold: 0.05,
+    amp: amp,
+    wave: Wave.square,
+    cutoff: 6000,
+    env: const Env(attack: 0.001, decay: 0.05, sustain: 0.3, release: 0.02),
+  );
+}
+
+/// "シュッ": a quick noise swoosh opening up, like a neon tube or an air
+/// valve.
+void _swoosh(Track t, double at, double len, {double amp = 0.14}) {
+  t.noise(
+    at,
+    hold: len,
+    amp: amp,
+    cutoff: 900,
+    cutoffEnd: 9000,
+    highPass: true,
+    env: Env(attack: len * 0.7, decay: 1, sustain: 1, release: 0.04),
+    seed: 97,
+  );
+}
+
 /// Building screens: 108 BPM, D minor. A neon machine room: a synth bass
-/// that pumps against the kick, a square arpeggio through a dotted echo and
-/// a low mains hum. No bells, and no chirps or swooshes cutting in.
+/// that pumps against the kick, a square arpeggio through a dotted echo, a
+/// low mains hum, and clearly heard "ぴよっ" chirps and "シュッ" swooshes
+/// cutting in. No bells.
 Float32List _workshop() {
   const bpm = 108.0;
   const beat = 60 / bpm;
@@ -1396,6 +1428,13 @@ Float32List _workshop() {
         seed: s,
       );
     }
+    // "ぴよっ": a rising chirp pair on the "and" of 3 in every bar, a
+    // falling one at the end of odd bars. Fixed places so they always come.
+    _chirp(t, at + 2.5 * beat, 1300, 2600);
+    _chirp(t, at + 2.75 * beat, 1700, 3400, amp: 0.08);
+    if (bar % 2 == 1) _chirp(t, at + 3.75 * beat, 3000, 1400, amp: 0.08);
+    // "シュッ": a swoosh into every other bar.
+    if (bar % 2 == 1) _swoosh(t, at + 3.25 * beat, beat * 0.7);
     // A pulse-wave stab on the "and" of 2, the machine's heartbeat.
     for (final n in chords[c].take(3)) {
       t.note(
