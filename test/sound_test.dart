@@ -14,6 +14,7 @@ import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/widgets.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
+import 'package:programmable/ui/opening_screen.dart';
 
 class _FakeBackend implements SoundBackend {
   final effects = <Sfx>[];
@@ -31,6 +32,12 @@ class _FakeBackend implements SoundBackend {
 
   @override
   void suspend(bool paused) {}
+
+  final volumeLog = <(double, double)>[];
+
+  @override
+  void volumes({required double bgm, required double se}) =>
+      volumeLog.add((bgm, se));
 }
 
 double _rms(Float32List d) =>
@@ -91,7 +98,15 @@ void main() {
         if (rank == EnemyRank.normal) {
           expect(hold, 0);
         } else {
-          expect(hold, closeTo(secs(downFor(rank)), 0.01), reason: '$rank');
+          // The blasts end, then a short pause before the next floor.
+          expect(
+            hold,
+            closeTo(secs(downFor(rank)) + afterBlastSeconds, 0.01),
+            reason: '$rank',
+          );
+          final blasts = blastsFor(rank);
+          expect(blasts.length, greaterThanOrEqualTo(4), reason: '$rank');
+          expect(blasts.last, lessThan(secs(downFor(rank))));
         }
       }
     });
@@ -322,21 +337,89 @@ void main() {
       // The alarm and its music stop at once; the next floor waits.
       expect(find.byKey(const Key('emergency-midBoss')), findsNothing);
       expect(sound.wanted, isNull);
-      final hpBefore = tester
-          .widget<Meter>(find.byKey(const Key('battle-hp')))
-          .valueText;
-      await tester.pump(const Duration(milliseconds: 800));
-      expect(
-        tester.widget<Meter>(find.byKey(const Key('battle-hp'))).valueText,
-        hpBefore,
-        reason: 'the 11F enemy takes no hits during the blast',
-      );
-      expect(find.byKey(const Key('floor-flash')), findsNothing);
-      for (var i = 0; i < 20; i++) {
+      // Until the blasts are over the screen stays on the beaten 10F boss:
+      // no 11F enemy, no hits on it.
+      String hp() =>
+          tester.widget<Meter>(find.byKey(const Key('battle-hp'))).valueText;
+      final hold = defeatHold(EnemyRank.midBoss).inMilliseconds;
+      for (var ms = 0; ms < hold - 150; ms += 50) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.textContaining('FLOOR 10 /'), findsOneWidget);
+        expect(hp(), startsWith('0 /'));
+        expect(find.byKey(const Key('floor-flash')), findsNothing);
+      }
+      for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
+      expect(find.textContaining(RegExp(r'FLOOR 1[1-9] /')), findsOneWidget);
       expect(sound.wanted, Bgm.breach, reason: '${sound.played}');
       expect(find.byKey(const Key('floor-flash')), findsOneWidget);
+    });
+  });
+
+  group('volume and opening', () {
+    test('volumes are saved, and old saves are at full volume', () {
+      final g = GameState()
+        ..setBgmVolume(0.3)
+        ..setSeVolume(0.55);
+      final copy = GameState()..restore(g.toJson());
+      expect(copy.bgmVolume, closeTo(0.3, 1e-9));
+      expect(copy.seVolume, closeTo(0.55, 1e-9));
+      final old = g.toJson();
+      (old['settings'] as Map)
+        ..remove('bgmVolume')
+        ..remove('seVolume');
+      final fromOld = GameState()..restore(old);
+      expect(fromOld.bgmVolume, 1);
+      expect(fromOld.seVolume, 1);
+    });
+
+    test('the engine gets the volumes once sound starts', () async {
+      final backend = _FakeBackend();
+      final sound = Sound(backend: backend)..setVolumes(bgm: 0.4, se: 0.8);
+      expect(backend.volumeLog, isEmpty);
+      await sound.unlock();
+      expect(backend.volumeLog.last, (0.4, 0.8));
+      sound.setVolumes(bgm: 0.2, se: 0.8);
+      expect(backend.volumeLog.last, (0.2, 0.8));
+    });
+
+    testWidgets('設定 has a volume slider for BGM and 効果音', (tester) async {
+      final sound = Sound();
+      Sound.instance = sound;
+      addTearDown(() => Sound.instance = Sound());
+      final state = GameState();
+      await tester.pumpWidget(ProgrammableApp(state: state));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('設定'));
+      await tester.pumpAndSettle();
+      final bgm = find.byKey(const Key('bgmVolume'));
+      final se = find.byKey(const Key('seVolume'));
+      expect(bgm, findsOneWidget);
+      expect(se, findsOneWidget);
+      // Drag the BGM thumb from the right end towards the left.
+      final slider = find.descendant(of: bgm, matching: find.byType(Slider));
+      await tester.drag(slider, const Offset(-120, 0));
+      await tester.pumpAndSettle();
+      expect(state.bgmVolume, lessThan(1));
+      expect(sound.bgmVolume, state.bgmVolume);
+    });
+
+    testWidgets('the app opens on the title, and a tap goes on', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProgrammableApp(state: GameState(), opening: true),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(OpeningScreen), findsOneWidget);
+      expect(find.byKey(const Key('tap-to-start')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('tap-to-start')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.byType(OpeningScreen), findsNothing);
+      expect(find.byKey(const Key('tab-home')), findsOneWidget);
     });
   });
 }
