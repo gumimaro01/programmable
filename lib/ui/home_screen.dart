@@ -52,49 +52,55 @@ class HomeScreen extends StatelessWidget {
                       ),
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: MediaQuery.sizeOf(context).height < 700 ? 5 : 13,
-                ),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: p.br,
-                  border: Border.all(color: p.line),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.terminal, color: p.accent),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '実行プログラム',
-                            style: TextStyle(color: p.muted, fontSize: 11),
-                          ),
-                          Text(
-                            game.selectedProgram?.name ?? '未セット',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 17,
+              InkWell(
+                key: const Key('home-program'),
+                onTap: () => _pick(context, game),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: MediaQuery.sizeOf(context).height < 700 ? 5 : 13,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: p.br,
+                    border: Border.all(color: p.line),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.terminal, color: p.accent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '実行プログラム',
+                              style: TextStyle(color: p.muted, fontSize: 11),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (game.selectedProgram != null)
-                      Text(
-                        '${gb(game.ramUsedGb())}GB',
-                        style: TextStyle(
-                          color: p.accent,
-                          fontWeight: FontWeight.bold,
+                            Text(
+                              game.selectedProgram?.name ?? '未セット',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 17,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                  ],
+                      if (game.selectedProgram != null)
+                        Text(
+                          '${gb(game.ramUsedGb())}GB',
+                          style: TextStyle(
+                            color: p.accent,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      const SizedBox(width: 8),
+                      Icon(Icons.unfold_more, color: p.accent),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -108,12 +114,19 @@ class HomeScreen extends StatelessWidget {
                         }
                       }
                     : null,
-                child: Text(
-                  game.dailyBonusAvailable
-                      ? '${adPrefix(game)}デイリーボーナス ${withCommas(dailyBonusGold)}G'
-                      : 'デイリーボーナス受け取り済み（0時に回復）',
-                  style: const TextStyle(fontSize: Fs.body),
-                ),
+                child: game.dailyBonusAvailable
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: PriceLabel(
+                          dailyBonusGold,
+                          prefix: '${adPrefix(game)}デイリーボーナス',
+                          reward: true,
+                        ),
+                      )
+                    : const Text(
+                        'デイリーボーナス受け取り済み（0時に回復）',
+                        style: TextStyle(fontSize: Fs.body),
+                      ),
               ),
               Center(
                 child: TextButton(
@@ -172,6 +185,57 @@ class HomeScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _pick(BuildContext context, GameState game) async {
+    final file = await showModalBottomSheet<SavedFile>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              title: const Text('実行プログラムを選択'),
+              trailing: Text('RAM ${gb(game.maxRamGb)}GB'),
+            ),
+            if (game.files.isEmpty)
+              const ListTile(title: Text('プログラム画面でファイルを作成してください')),
+            for (final f in game.files)
+              Builder(
+                builder: (_) {
+                  final errors = game
+                      .toProgram(f)
+                      .validate(
+                        ssdBlocks: game.hardware.ssdBlocks,
+                        ramGb: game.maxRamGb,
+                      );
+                  return ListTile(
+                    key: Key('run-${game.files.indexOf(f)}'),
+                    selected: f == game.selectedProgram,
+                    enabled: errors.isEmpty,
+                    leading: Icon(
+                      game.selectedProgram == f
+                          ? Icons.check_circle
+                          : Icons.terminal,
+                    ),
+                    title: Text(f.name),
+                    subtitle: errors.isEmpty ? null : Text(errors.join(' / ')),
+                    trailing: Text('${gb(game.costOf(f))}GB'),
+                    onTap: () => Navigator.pop(ctx, f),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+    if (file == null || !context.mounted) return;
+    final error = game.selectProgram(file);
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   static Future<void> _confirmReset(

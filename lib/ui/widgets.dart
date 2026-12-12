@@ -241,6 +241,36 @@ extension HeaderInk on AppPalette {
 }
 
 /// An amount with its currency icon in front, for the screen header.
+class PriceLabel extends StatelessWidget {
+  const PriceLabel(
+    this.amount, {
+    super.key,
+    this.metal = false,
+    this.prefix = '',
+    this.reward = false,
+  });
+  final int amount;
+  final bool metal, reward;
+  final String prefix;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$prefix ${metal ? 'メタル' : 'ゴールド'} ${withCommas(amount)}',
+    excludeSemantics: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (prefix.isNotEmpty) ...[Text(prefix), const SizedBox(width: 6)],
+        if (metal) const MetalIcon(size: 17) else const GoldIcon(size: 17),
+        const SizedBox(width: 4),
+        Text(
+          "${reward ? '+' : ''}${withCommas(amount)}",
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+      ],
+    ),
+  );
+}
+
 class CurrencyAmount extends StatelessWidget {
   const CurrencyAmount({super.key, required this.icon, required this.amount});
   final Widget icon;

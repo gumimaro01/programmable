@@ -4,6 +4,7 @@ import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import 'block_query.dart';
 import 'chip_card.dart';
+import 'chip_archive.dart';
 import 'widgets.dart';
 
 /// 04 チップ一覧: every owned chip, drawn as a cartridge, with count, rarity and detail. Each
@@ -78,7 +79,16 @@ class _CodeListScreenState extends State<CodeListScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'チップ一覧', trailing: '所持 ${game.inventory.length}個'),
+        ScreenHeader(
+          title: 'チップ一覧',
+          trailing: '所持 ${game.inventory.length}個',
+          action: TextButton.icon(
+            icon: const Icon(Icons.menu_book, size: 18),
+            label: const Text('図鑑'),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const ChipArchive())),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Align(
@@ -97,23 +107,42 @@ class _CodeListScreenState extends State<CodeListScreen> {
                     style: TextStyle(color: p.muted),
                   ),
                 )
-              : GridView.count(
-                  padding: const EdgeInsets.all(8),
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 5,
-                  crossAxisSpacing: 5,
-                  childAspectRatio: 0.68,
+              : ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   children: [
-                    for (final c in cards)
-                      ChipCard(
-                        raised: true,
-                        key: Key('chip-${c.type.name}-${c.level}'),
-                        type: c.type,
-                        count: game.ownedCountAt(c.type, c.level),
-                        level: c.level,
-                        selected: c == selected,
-                        onTap: () => setState(() => _selected = c),
-                      ),
+                    for (final category in BlockCategory.values)
+                      if (cards.any((c) => c.type.category == category)) ...[
+                        CategoryBar(
+                          category,
+                          count: cards
+                              .where((c) => c.type.category == category)
+                              .length,
+                        ),
+                        GridView.count(
+                          shrinkWrap: true,
+                          primary: false,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: EdgeInsets.zero,
+                          crossAxisCount: 4,
+                          mainAxisSpacing: 5,
+                          crossAxisSpacing: 5,
+                          childAspectRatio: 0.68,
+                          children: [
+                            for (final c in cards.where(
+                              (c) => c.type.category == category,
+                            ))
+                              ChipCard(
+                                raised: true,
+                                key: Key('chip-${c.type.name}-${c.level}'),
+                                type: c.type,
+                                count: game.ownedCountAt(c.type, c.level),
+                                level: c.level,
+                                selected: c == selected,
+                                onTap: () => setState(() => _selected = c),
+                              ),
+                          ],
+                        ),
+                      ],
                   ],
                 ),
         ),
@@ -184,20 +213,37 @@ class _Detail extends StatelessWidget {
       type: type,
       level: level,
       owned: game.ownedCountAt(type, level),
-      footer: FilledButton(
-        key: const Key('fuse-chip'),
-        style: primaryButton(),
-        onPressed: onFuse,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            maxed
-                ? '強化合成（最大 +$maxBlockLevel）'
-                : material == null
-                ? '強化合成　+${level + 1}へ'
-                : '強化合成　+${level + 1}へ（+${material.level}を1枚消費）',
+      footer: Row(
+        children: [
+          Expanded(
+            child: FilledButton(
+              key: const Key('fuse-chip'),
+              style: primaryButton(),
+              onPressed: onFuse,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  maxed
+                      ? '強化合成（最大 +$maxBlockLevel）'
+                      : material == null
+                      ? '強化合成　+${level + 1}へ'
+                      : '強化合成　+${level + 1}へ（+${material.level}を1枚消費）',
+                ),
+              ),
+            ),
           ),
-        ),
+          if (level == 0 && game.analyzable(type) > 0) ...[
+            const SizedBox(width: 6),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+              ),
+              onPressed: () => analyzeDialog(context, game, type),
+              child: const Text('解析'),
+            ),
+          ],
+        ],
       ),
     );
   }

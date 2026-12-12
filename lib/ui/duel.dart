@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../battle/balance.dart';
 import '../battle/blocks.dart';
-import 'chip_card.dart';
 import 'cyber_space.dart';
 import 'enemy_painter.dart';
 import 'theme.dart';
@@ -14,6 +13,8 @@ class Duel extends StatelessWidget {
   const Duel({
     super.key,
     required this.floor,
+    required this.shields,
+    required this.strike,
     required this.rank,
     required this.time,
     required this.hit,
@@ -22,14 +23,14 @@ class Duel extends StatelessWidget {
     required this.pulse,
     required this.counter,
   });
-  final int floor, damage;
+  final int floor, damage, shields, strike;
   final EnemyRank rank;
   final BlockType? chip;
   final double time, hit, pulse, counter;
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final color = chip == null ? aqua : chipBodyColors[chip!.category]!;
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Stack(
@@ -46,6 +47,8 @@ class Duel extends StatelessWidget {
               still ? 0 : pulse,
               still ? 0 : counter,
               chip,
+              shields,
+              strike,
             ),
           ),
           const Positioned(
@@ -85,16 +88,6 @@ class Duel extends StatelessWidget {
                 ),
               ),
             ),
-          if (chip != null && pulse > 0)
-            Align(
-              alignment: const Alignment(-.64, .7),
-              child: Icon(
-                chipGlyph(chip!),
-                size: 21,
-                color: Colors.white,
-                shadows: [Shadow(color: color, blurRadius: 8)],
-              ),
-            ),
         ],
       ),
     );
@@ -111,9 +104,11 @@ class _Arena extends CustomPainter {
     this.pulse,
     this.counter,
     this.chip,
+    this.shields,
+    this.strike,
   );
   final AppPalette palette;
-  final int floor;
+  final int floor, shields, strike;
   final EnemyRank rank;
   final double time, hit, pulse, counter;
   final BlockType? chip;
@@ -234,6 +229,40 @@ class _Arena extends CustomPainter {
       palette: palette,
     ).paint(c, Size.square(side));
     c.restore();
+    if (shields > 0) {
+      final radius = r * 1.44;
+      final area = Rect.fromCircle(center: a, radius: radius);
+      c.drawCircle(
+        a,
+        radius,
+        Paint()
+          ..shader = const RadialGradient(
+            colors: [Color(0x003daaff), Color(0x2248ccff), Color(0x9975f5ff)],
+            stops: [0, .8, 1],
+          ).createShader(area),
+      );
+      c.drawCircle(
+        a,
+        radius,
+        pen
+          ..color = const Color(0xffb7fcff)
+          ..strokeWidth = 1.6,
+      );
+      for (int layer = 0; layer < shields; layer++) {
+        final ring = area.inflate(r * .09 * (layer + 1));
+        for (int i = 0; i < 6; i++) {
+          c.drawArc(
+            ring,
+            i * math.pi / 3 + time * (layer.isEven ? 1 : -1),
+            .8,
+            false,
+            pen
+              ..color = aqua
+              ..strokeWidth = 2,
+          );
+        }
+      }
+    }
     if (pulse > 0) {
       final tint = chip?.isAction == true ? sky : aqua;
       c.drawCircle(
@@ -262,24 +291,107 @@ class _Arena extends CustomPainter {
     }
     if (hit <= 0) return;
     final start = a.translate(r * .8, 0), end = b.translate(-r * .64, 0);
-    final beam = chip?.category == BlockCategory.special ? aqua : sky;
-    final path = Path()..moveTo(start.dx, start.dy);
-    for (int i = 1; i <= 14; i++) {
-      final v = Offset.lerp(start, end, i / 14)!;
-      path.lineTo(
-        v.dx,
-        v.dy + (i == 14 ? 0 : math.sin(i * 24 + time * 58) * r * .13),
-      );
+    final style = attackStyle(chip, strike);
+    final t = 1 - hit;
+    final span = end - start;
+    void glow(Path path, Color color, double width) {
+      for (final k in [3.0, 1.0, .34]) {
+        c.drawPath(
+          path,
+          pen
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = (k < 1 ? Colors.white : color).withValues(
+              alpha: hit * (k > 1 ? .24 : 1),
+            )
+            ..strokeWidth = width * k,
+        );
+      }
     }
-    for (final width in [11.0, 5.0, 1.8]) {
-      c.drawPath(
-        path,
-        pen
-          ..color = (width < 2 ? Colors.white : beam).withValues(
-            alpha: hit * (width > 8 ? 0.29 : 1),
-          )
-          ..strokeWidth = width * hit,
-      );
+
+    switch (style) {
+      case AttackStyle.arc:
+        final path = Path()..moveTo(start.dx, start.dy);
+        for (int i = 1; i <= 16; i++) {
+          final v = Offset.lerp(start, end, i / 16)!;
+          path.lineTo(
+            v.dx,
+            v.dy + (i == 16 ? 0 : math.sin(i * 24 + time * 58) * r * .18),
+          );
+        }
+        glow(path, sky, 3);
+      case AttackStyle.volley:
+        for (int i = -1; i <= 1; i++) {
+          final origin = start.translate(0, i * r * .38);
+          final v = Offset.lerp(origin, end, (t * 1.6 + (i + 1) * .27) % 1)!;
+          glow(
+            Path()
+              ..moveTo(v.dx, v.dy)
+              ..relativeLineTo(span.dx * .24, -i * r * .08),
+            aqua,
+            3,
+          );
+        }
+      case AttackStyle.rift:
+        for (int i = -1; i <= 1; i++) {
+          final x = b.dx + i * r * .52;
+          glow(
+            Path()
+              ..moveTo(x - r * 1.3, b.dy + r * (1.3 - t))
+              ..quadraticBezierTo(x, b.dy, x + r * (.6 + t), b.dy - r * 1.25),
+            const Color(0xffff72cb),
+            4 * hit,
+          );
+        }
+      case AttackStyle.burst:
+        glow(
+          Path()
+            ..moveTo(start.dx, start.dy)
+            ..lineTo(end.dx, end.dy),
+          const Color(0xffffb751),
+          r * .24 * hit,
+        );
+        for (int i = 0; i < 2; i++) {
+          c.drawCircle(
+            b,
+            r * (.4 + t * 1.45 + i * .32),
+            pen
+              ..color = Colors.amberAccent.withValues(alpha: hit)
+              ..strokeWidth = 3 * hit,
+          );
+        }
+      case AttackStyle.glitch:
+        for (int i = 0; i < 30; i++) {
+          final v =
+              b +
+              Offset.fromDirection(
+                i * 2.4 + time,
+                r * (.32 + i % 5 * .24 + t * .42),
+              );
+          c.drawRect(
+            Rect.fromCenter(center: v, width: r * .3, height: 3),
+            Paint()
+              ..color = (i.isEven ? const Color(0xff9bff55) : aqua).withValues(
+                alpha: hit,
+              ),
+          );
+        }
+      case AttackStyle.orbit:
+        for (final sign in [-1, 1]) {
+          final mid = (start + end) / 2;
+          glow(
+            Path()
+              ..moveTo(start.dx, start.dy)
+              ..quadraticBezierTo(
+                mid.dx,
+                mid.dy + sign * r * (1 + t),
+                end.dx,
+                end.dy,
+              ),
+            const Color(0xffc290ff),
+            3,
+          );
+        }
     }
     for (int j = 0; j < 16; j++) {
       final v = Offset.fromDirection(math.pi * j / 8, r * (1 + j % 4 * .23));
@@ -298,6 +410,8 @@ class _Arena extends CustomPainter {
   bool shouldRepaint(_Arena old) =>
       old.time != time ||
       old.floor != floor ||
+      old.shields != shields ||
+      old.strike != strike ||
       old.hit != hit ||
       old.pulse != pulse ||
       old.counter != counter ||
@@ -320,14 +434,15 @@ class FloorFlash extends StatelessWidget {
         ? (t - .72) * .9
         : 0.0;
     return IgnorePointer(
-      child: Center(
+      child: Align(
+        alignment: const Alignment(0, .83),
         child: FractionalTranslation(
           translation: Offset(slide, 0),
           child: Opacity(
             opacity: still ? 1 : math.min(1, life * 4),
             child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              width: 134,
+              padding: const EdgeInsets.symmetric(vertical: 2),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -344,7 +459,7 @@ class FloorFlash extends StatelessWidget {
                 '${floor}F',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 50,
+                  fontSize: 27,
                   fontStyle: FontStyle.italic,
                   fontWeight: FontWeight.w900,
                   height: 1.2,
@@ -358,4 +473,33 @@ class FloorFlash extends StatelessWidget {
       ),
     );
   }
+}
+
+enum AttackStyle { arc, volley, rift, burst, glitch, orbit }
+
+AttackStyle attackStyle(BlockType? chip, int strike) {
+  if (chip?.effect == BlockEffect.virus) return AttackStyle.glitch;
+  if ((chip?.hits ?? 0) > 1) return AttackStyle.volley;
+  return switch (chip) {
+    BlockType.heavyAttack ||
+    BlockType.megaton ||
+    BlockType.meteor ||
+    BlockType.crusher ||
+    BlockType.gigaBreak => AttackStyle.burst,
+    BlockType.jab ||
+    BlockType.execute ||
+    BlockType.sweepAll ||
+    BlockType.finisher => AttackStyle.rift,
+    BlockType.rapidShot ||
+    BlockType.rush ||
+    BlockType.machineGun => AttackStyle.volley,
+    BlockType.blitz || BlockType.sniper => AttackStyle.arc,
+    _ when chip?.category == BlockCategory.special => AttackStyle.orbit,
+    _ => const [
+      AttackStyle.orbit,
+      AttackStyle.volley,
+      AttackStyle.arc,
+      AttackStyle.rift,
+    ][strike % 4],
+  };
 }

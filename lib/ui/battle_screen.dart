@@ -47,7 +47,7 @@ class _BattleScreenState extends State<BattleScreen>
   late final BattleEngine _engine;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
-  String _lastAction = '';
+  int _strike = 0;
   double _hitFlash = 0;
   double _floorLife = 0, _pulse = 0, _counter = 0;
   int _damage = 0;
@@ -78,7 +78,6 @@ class _BattleScreenState extends State<BattleScreen>
     final events = _engine.tick(
       (dt.clamp(0, 0.1)) * _speed,
       onActivation: (chip) {
-        _chip = chip;
         _pulse = 1;
       },
     );
@@ -93,13 +92,9 @@ class _BattleScreenState extends State<BattleScreen>
       final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
       if (damage > 0) {
         _damage = damage;
-        _lastAction = events
-            .lastWhere((e) => e.damage > 0)
-            .message
-            .replaceAll('→', '›');
+        _chip = events.where((e) => e.source != null).lastOrNull?.source;
+        _strike++;
         _hitFlash = 1;
-      } else if (events.isNotEmpty) {
-        _lastAction = events.last.message;
       }
     });
     if (_engine.state != BattleState.running) _finish();
@@ -156,14 +151,19 @@ class _BattleScreenState extends State<BattleScreen>
                       children: [
                         Row(
                           children: [
-                            Text(
-                              'FLOOR ${e.floor} / $maxFloor',
-                              style: const TextStyle(
-                                fontSize: Fs.title,
-                                fontWeight: FontWeight.bold,
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'FLOOR ${e.floor} / $maxFloor',
+                                  style: const TextStyle(
+                                    fontSize: Fs.title,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
                             ),
-                            const Spacer(),
                             if (e.rank != EnemyRank.normal)
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -228,30 +228,31 @@ class _BattleScreenState extends State<BattleScreen>
                         _DisruptionBar(engine: e),
                         const SizedBox(height: 6),
                         Expanded(
-                          child: Duel(
-                            floor: e.floor,
-                            rank: e.rank,
-                            time: _last.inMicroseconds / 1e6,
-                            hit: _hitFlash,
-                            damage: _damage,
-                            chip: _chip,
-                            pulse: _pulse,
-                            counter: _counter,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Duel(
+                                shields: e.shields,
+                                strike: _strike,
+                                floor: e.floor,
+                                rank: e.rank,
+                                time: _last.inMicroseconds / 1e6,
+                                hit: _hitFlash,
+                                damage: _damage,
+                                chip: _chip,
+                                pulse: _pulse,
+                                counter: _counter,
+                              ),
+                              if (_floorLife > 0)
+                                FloorFlash(
+                                  e.floor,
+                                  _floorLife,
+                                  key: const Key('floor-flash'),
+                                ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          height: 18,
-                          child: Text(
-                            _lastAction,
-                            style: TextStyle(
-                              fontSize: Fs.caption,
-                              color: p.muted,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
+                        _ReceivedEffects(engine: e),
                         _BlockStrip(runners: e.runners),
                       ],
                     ),
@@ -292,8 +293,6 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
               ],
             ),
-            if (_floorLife > 0)
-              FloorFlash(e.floor, _floorLife, key: const Key('floor-flash')),
           ],
         ),
       ),
@@ -415,9 +414,7 @@ class _DisruptionBar extends StatelessWidget {
     final parts = [
       if (e.nextSkill case final skill?)
         '次: ${skill.label} ${s(e.nextSkillIn!)}',
-      if (e.frozenLeft > 0) 'フリーズ中 ${s(e.frozenLeft)}',
-      if (e.clockDownLeft > 0) 'クロックダウン ${s(e.clockDownLeft)}',
-      if (e.corruptLeft > 0) 'データ破損 ${s(e.corruptLeft)}',
+
       'シールド ${e.shields}',
     ];
     return SizedBox(
@@ -428,6 +425,51 @@ class _DisruptionBar extends StatelessWidget {
         style: TextStyle(fontSize: Fs.caption, color: p.muted),
         overflow: TextOverflow.ellipsis,
       ),
+    );
+  }
+}
+
+class _ReceivedEffects extends StatelessWidget {
+  const _ReceivedEffects({required this.engine});
+  final BattleEngine engine;
+  @override
+  Widget build(BuildContext context) {
+    final e = engine;
+    final effects = [
+      if (e.frozenLeft > 0) 'フリーズ  停止 ${e.frozenLeft.toStringAsFixed(1)}秒',
+      if (e.clockDownLeft > 0)
+        'クロックダウン  速度−${((1 - clockDownSpeedFactor) * 100).round()}%  ${e.clockDownLeft.toStringAsFixed(1)}秒',
+      if (e.corruptLeft > 0)
+        'データ破損  威力−${((1 - corruptPowerFactor) * 100).round()}%  ${e.corruptLeft.toStringAsFixed(1)}秒',
+    ];
+    return SizedBox(
+      height: 30,
+      child: effects.isEmpty
+          ? null
+          : Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: context.pal.danger,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      effects.join('  /  '),
+                      key: const Key('received-effects'),
+                      style: TextStyle(
+                        color: context.pal.danger,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }

@@ -34,7 +34,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.element(banner), same(element));
         if (title == 'ノーマルガチャ') {
-          await tester.tap(find.text('1回 2,000G'));
+          await tester.tap(find.byKey(const Key('pull-gold-1')));
           await tester.pumpAndSettle();
           expect(find.byKey(const Key('hacking-results')), findsOneWidget);
           expect(tester.element(banner), same(element));
@@ -176,7 +176,7 @@ void main() {
     await tester.tap(find.text('ノーマルガチャ'));
     await tester.pumpAndSettle();
     expect(find.text('ノーマルガチャの排出率'), findsOneWidget);
-    await tester.tap(find.text('1回 2,000G'));
+    await tester.tap(find.byKey(const Key('pull-gold-1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('hacking-results')), findsOneWidget);
     await tester.tap(find.byKey(const Key('hacking-close')));
@@ -197,7 +197,7 @@ void main() {
     await tester.tap(find.text('レアガチャ（100F到達で解放）'));
     await tester.pumpAndSettle();
     expect(find.textContaining('100F到達で解放'), findsOneWidget);
-    await tester.tap(find.text('10連 メタル10'));
+    await tester.tap(find.byKey(const Key('pull-chip-10')));
     await tester.pumpAndSettle();
     expect(state.chips, 12);
 
@@ -205,8 +205,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('レアガチャ'), findsOneWidget);
     expect(find.text('レアガチャの排出率'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pull-chip-10')),
+        matching: find.byKey(const Key('metal-icon')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pull-gold-1')),
+        matching: find.byKey(const Key('gold-icon')),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('広告で'), findsNothing);
-    await tester.tap(find.text('10連 メタル10'));
+    await tester.tap(find.byKey(const Key('pull-chip-10')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('hacking-close')));
     await tester.pumpAndSettle();
@@ -226,7 +240,14 @@ void main() {
     await openTab(tester, 'ショップ');
     await tester.tap(find.text('パーツショップ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('G 1,500').first); // CPU 1.2x
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('buy-cpu_1_2')),
+        matching: find.byKey(const Key('gold-icon')),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('buy-cpu_1_2'))); // CPU 1.2x
     await tester.pumpAndSettle();
     expect(state.rig.spare(PartKind.cpu).length, 1);
     await tester.tap(find.byTooltip('戻る'));

@@ -58,6 +58,7 @@ class _MiningScreenState extends State<MiningScreen> {
       if (!ok) return;
       error = game.mineError(count, kind: _kind, currency: currency);
     }
+    final known = BlockType.values.where(game.discovered).toSet();
     final got = error == null
         ? game.mine(count, kind: _kind, currency: currency)
         : null;
@@ -76,16 +77,26 @@ class _MiningScreenState extends State<MiningScreen> {
     // The hacking animation, then back here with the log above.
     if (got != null && got.isNotEmpty && mounted) {
       setState(() => _busy = true);
-      await showHacking(context, got);
+      await showHacking(
+        context,
+        got,
+        discoveries: got.toSet().difference(known).length,
+      );
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Widget _pullButton(GameState game, int count, GachaCurrency currency) {
-    final label = Text(
-      miningButtonLabel(_kind, count, currency, game: game),
-      style: const TextStyle(fontSize: Fs.body),
-    );
+    final label = currency != GachaCurrency.ad
+        ? PriceLabel(
+            _kind.price(count, currency),
+            prefix: count >= 10 ? '10連' : '1回',
+            metal: currency == GachaCurrency.chip,
+          )
+        : Text(
+            miningButtonLabel(_kind, count, currency, game: game),
+            style: const TextStyle(fontSize: Fs.body),
+          );
     final enabled =
         !_busy &&
         game.isGachaUnlocked(_kind) &&
@@ -95,6 +106,7 @@ class _MiningScreenState extends State<MiningScreen> {
     final tint = art.tint;
     return Expanded(
       child: FilledButton(
+        key: Key('pull-${currency.name}-$count'),
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           minimumSize: const Size(0, 49),
