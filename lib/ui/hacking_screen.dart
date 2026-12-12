@@ -85,12 +85,17 @@ int hackColorFrom(Rarity best) {
 
 /// Opens the hacking animation for a gacha pull, then the blocks it got.
 /// Tapping skips the code; the close button returns to the gacha.
-Future<void> showHacking(BuildContext context, List<BlockType> pulled) {
+Future<void> showHacking(
+  BuildContext context,
+  List<BlockType> pulled, {
+  int discoveries = 0,
+}) {
   return Navigator.of(context).push(
     PageRouteBuilder<void>(
       opaque: true,
       transitionDuration: const Duration(milliseconds: 150),
-      pageBuilder: (_, _, _) => HackingScreen(pulled: pulled),
+      pageBuilder: (_, _, _) =>
+          HackingScreen(pulled: pulled, discoveries: discoveries),
       transitionsBuilder: (_, a, _, child) =>
           FadeTransition(opacity: a, child: child),
     ),
@@ -100,7 +105,13 @@ Future<void> showHacking(BuildContext context, List<BlockType> pulled) {
 /// Full-screen console that types the hacking code (longer for rarer
 /// pulls), flashes the best rarity's colour, then lists the blocks.
 class HackingScreen extends StatefulWidget {
-  const HackingScreen({super.key, required this.pulled, this.seed});
+  const HackingScreen({
+    super.key,
+    required this.pulled,
+    this.seed,
+    this.discoveries = 0,
+  });
+  final int discoveries;
   final List<BlockType> pulled;
   final int? seed;
 
@@ -275,9 +286,11 @@ class _HackingScreenState extends State<HackingScreen>
                     if (_done)
                       Row(
                         children: [
-                          const Text(
-                            '› ACCESS GRANTED',
-                            style: TextStyle(
+                          Text(
+                            widget.discoveries == 0
+                                ? '› ACCESS GRANTED'
+                                : '図鑑に新規登録  +${widget.discoveries}種',
+                            style: const TextStyle(
                               color: Colors.white60,
                               fontSize: 11,
                               letterSpacing: 1.2,

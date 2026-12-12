@@ -116,9 +116,15 @@ class _ResultScreenState extends State<ResultScreen> {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Spacer(),
-                      Text(
-                        '+${goldText(_doubled ? goldEarned * 2 : goldEarned)}'
-                        '${_doubled ? '（2倍）' : ''}',
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: PriceLabel(
+                            _doubled ? goldEarned * 2 : goldEarned,
+                            reward: true,
+                            prefix: _doubled ? '2倍' : '',
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -142,7 +148,7 @@ class _ResultScreenState extends State<ResultScreen> {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Spacer(),
-                      Text('+${chipText(chipsEarned!)}'),
+                      PriceLabel(chipsEarned!, metal: true, reward: true),
                     ],
                   ),
                 ),

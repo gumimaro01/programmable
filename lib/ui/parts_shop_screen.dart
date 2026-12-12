@@ -213,12 +213,9 @@ class _ShopRow extends StatelessWidget {
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                           onPressed: enabled ? onBuy : null,
-                          child: Text(
-                            goldText(price!),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
+                          child: PriceLabel(
+                            price!,
+                            key: Key('buy-${part?.id ?? "board"}'),
                           ),
                         ),
                       ),

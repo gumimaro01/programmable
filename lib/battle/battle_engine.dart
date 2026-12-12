@@ -7,7 +7,8 @@ import 'program.dart';
 
 /// Something that happened during a tick, for the UI log.
 class BattleEvent {
-  const BattleEvent(this.message, {this.damage = 0});
+  const BattleEvent(this.message, {this.damage = 0, this.source});
+  final BlockType? source;
   final String message;
   final int damage;
   @override
@@ -311,9 +312,9 @@ class ProgramRunner {
 
 /// Damage over time from a virus-type block on the current enemy.
 class _Dot {
-  _Dot(this.label, this.damage, this.ticksLeft, this.interval)
+  _Dot(this.type, this.damage, this.ticksLeft, this.interval)
     : nextIn = interval;
-  final String label;
+  final BlockType type;
   final int damage;
   final double interval;
   int ticksLeft;
@@ -466,7 +467,11 @@ class BattleEngine {
         d.nextIn = d.interval;
         if (d.ticksLeft <= 0) _dots.remove(d);
         events.add(
-          BattleEvent('${d.label} → ${d.damage} DMG', damage: d.damage),
+          BattleEvent(
+            '${d.type.label} → ${d.damage} DMG',
+            damage: d.damage,
+            source: d.type,
+          ),
         );
         _hit(d.damage, events);
         if (state != BattleState.running) return events;
@@ -520,7 +525,7 @@ class BattleEngine {
     if (b.effect == BlockEffect.virus) {
       final dmg = math.max(1, (run.basePower * run.powerFactor).round());
       for (var i = 0; i < run.hits; i++) {
-        _dots.add(_Dot(b.label, dmg, b.ticks, b.interval));
+        _dots.add(_Dot(b, dmg, b.ticks, b.interval));
       }
       final n = run.hits > 1 ? ' x${run.hits}' : '';
       final every = b.interval == 1 ? '毎秒' : '${_fmt(b.interval)}秒ごと';
@@ -536,6 +541,7 @@ class BattleEngine {
         BattleEvent(
           '$prefix${run.block.label}$bonus$n → $dmg DMG',
           damage: dmg,
+          source: b,
         ),
       );
       _hit(dmg, events, carry: b.effect == BlockEffect.pierce);

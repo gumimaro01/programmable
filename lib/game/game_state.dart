@@ -217,7 +217,8 @@ typedef RunReward = ({int gold, int chips});
 /// Version of the save format written by [GameState.toJson]. Bump it when
 /// the format changes and teach [GameState.restore] to read older versions.
 /// v2: energy replaced by chips, ad limits, ad removal and transfer state.
-const int saveVersion = 2;
+/// v3: persistent chip discoveries and per-rarity analysis fragments.
+const int saveVersion = 3;
 
 /// Player progress shared by every tab. Saved on the device by
 /// `GameAutosave` (see save_store.dart).
@@ -343,11 +344,42 @@ class GameState extends ChangeNotifier {
   SavedFile? _selectedProgram;
   SavedFile? get selectedProgram => _selectedProgram;
 
+  final _discovered = <BlockType>{};
+  final _fragments = <Rarity, int>{};
+  static const copyCost = 5;
+  int get discoveredCount => _discovered.length;
+  bool discovered(BlockType t) => _discovered.contains(t);
+  int fragments(Rarity rarity) => _fragments[rarity] ?? 0;
+
+  // Never spend an equipped chip, an upgrade, or the last copy of a type.
+  int analyzable(BlockType t) =>
+      math.min(freeCountAt(t, 0), math.max(0, ownedCount(t) - 1));
+  bool analyzeChips(BlockType t, int count) {
+    if (count < 1 || count > analyzable(t)) return false;
+    final spare = copiesAt(
+      t,
+      0,
+    ).where((b) => fileUsing(b.id) == null).take(count).toSet();
+    inventory.removeWhere(spare.contains);
+    _fragments[t.rarity] = fragments(t.rarity) + count;
+    notifyListeners();
+    return true;
+  }
+
+  bool duplicateChip(BlockType t) {
+    if (!discovered(t) || fragments(t.rarity) < copyCost) return false;
+    _fragments[t.rarity] = fragments(t.rarity) - copyCost;
+    _addOwned(t);
+    notifyListeners();
+    return true;
+  }
+
   int _nextId = 1;
 
   OwnedBlock _addOwned(BlockType t) {
     final b = OwnedBlock(_nextId++, t);
     inventory.add(b);
+    _discovered.add(t);
     return b;
   }
 
@@ -671,6 +703,8 @@ class GameState extends ChangeNotifier {
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
     'startFloor': startFloor,
+    'discovered': [for (final t in _discovered) t.name],
+    'fragments': {for (final e in _fragments.entries) e.key.name: e.value},
     'nextBlockId': _nextId,
     'blocks': [
       for (final b in inventory)
@@ -762,6 +796,18 @@ class GameState extends ChangeNotifier {
     // Older saves have no start floor; locked values fall back to 1F.
     _startFloor = (json['startFloor'] as int?) ?? 1;
     if (!startFloorOptions.contains(_startFloor)) _startFloor = 1;
+    _discovered
+      ..clear()
+      ..addAll(blocks.map((b) => b.type));
+    for (final name in (json['discovered'] as List? ?? const [])) {
+      if (types[name] case final t?) _discovered.add(t);
+    }
+    _fragments.clear();
+    final balances = json['fragments'] as Map?;
+    for (final rarity in Rarity.values) {
+      final v = balances?[rarity.name];
+      if (v is int && v > 0) _fragments[rarity] = v;
+    }
     inventory
       ..clear()
       ..addAll(blocks);

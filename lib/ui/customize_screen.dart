@@ -18,12 +18,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
   PartKind? _kind;
   OwnedPart? _replacing;
   String? _slot;
-  void _select(
-    BuildContext target,
-    String id, {
-    PartKind? kind,
-    OwnedPart? part,
-  }) {
+  void _select(String id, {PartKind? kind, OwnedPart? part}) {
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     if (_slot == id) {
       _close();
@@ -33,15 +28,6 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
       _slot = id;
       _kind = kind;
       _replacing = part;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (target.mounted) {
-        Scrollable.ensureVisible(
-          target,
-          alignment: .45,
-          duration: const Duration(milliseconds: 180),
-        );
-      }
     });
   }
 
@@ -71,15 +57,13 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
     final target = _replacing;
     final p = context.pal;
     final spares = kind == null ? <OwnedPart>[] : game.rig.spare(kind);
-    final title = program
-        ? 'プログラムを選択 ・ 合計 ${gb(game.maxRamGb)}GB'
-        : '所持パーツ・${kind!.label}';
+    final title = program ? 'プログラム' : '所持 ${kind!.label}';
     return Material(
       color: p.surface,
       elevation: 8,
       child: Container(
         key: const Key('equipment-tray'),
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+        padding: const EdgeInsets.fromLTRB(7, 0, 7, 6),
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: p.accent, width: 2)),
         ),
@@ -98,16 +82,6 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                     ),
                   ),
                 ),
-                if (target != null && game.rig.removeError(target) == null)
-                  TextButton(
-                    onPressed: () => _finish(game.removePart(target)),
-                    child: const Text('外す'),
-                  ),
-                if (program && game.selectedProgram != null)
-                  TextButton(
-                    onPressed: () => _finish(game.selectProgram(null)),
-                    child: const Text('解除'),
-                  ),
                 IconButton(
                   onPressed: _close,
                   tooltip: '閉じる',
@@ -115,13 +89,20 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                 ),
               ],
             ),
+            if (target != null && game.rig.removeError(target) == null)
+              TextButton(
+                onPressed: () => _finish(game.removePart(target)),
+                child: const Text('外す'),
+              ),
+            if (program && game.selectedProgram != null)
+              TextButton(
+                onPressed: () => _finish(game.selectProgram(null)),
+                child: const Text('解除'),
+              ),
+            if (program) Text('合計 ${gb(game.maxRamGb)}GB'),
             if (program)
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .21,
-                ),
+              Expanded(
                 child: ListView(
-                  shrinkWrap: true,
                   primary: false,
                   children: [
                     if (game.files.isEmpty)
@@ -129,9 +110,12 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                     for (final file in game.files)
                       ListTile(
                         dense: true,
-                        leading: const Icon(Icons.description_outlined),
+                        contentPadding: EdgeInsets.zero,
                         title: Text(file.name),
-                        trailing: Text('${gb(game.costOf(file))}GB'),
+                        trailing: Text(
+                          '${gb(game.costOf(file))}GB',
+                          style: const TextStyle(fontSize: 11),
+                        ),
                         subtitle: game.isOverRam(file)
                             ? Text("RAM超過", style: TextStyle(color: p.danger))
                             : game.selectedProgram == file
@@ -144,51 +128,49 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                 ),
               )
             else
-              DragTarget<OwnedPart>(
-                key: const Key('spare-drop'),
-                onWillAcceptWithDetails: (d) => game.rig.isFitted(d.data),
-                onAcceptWithDetails: (d) => _finish(game.removePart(d.data)),
-                builder: (context, candidates, _) => Container(
-                  constraints: BoxConstraints(
-                    minHeight: 45,
-                    maxHeight: MediaQuery.sizeOf(context).height * .18,
-                  ),
-                  color: candidates.isEmpty
-                      ? null
-                      : p.accent.withValues(alpha: .16),
-                  child: spares.isEmpty
-                      ? Align(
-                          heightFactor: 1,
-                          child: Text(
-                            candidates.isNotEmpty
-                                ? 'ここで離すと取り外し'
-                                : '予備がありません。ショップで購入できます。',
-                            style: TextStyle(fontSize: 12, color: p.muted),
-                          ),
-                        )
-                      : ListView(
-                          shrinkWrap: true,
-                          primary: false,
-                          children: [
-                            for (final sp in spares)
-                              _dragPart(
-                                sp,
-                                _SpareTile(
-                                  key: Key('spare-${sp.id}'),
-                                  part: sp,
-                                  error: game.rig.fitError(
-                                    sp,
-                                    replacing: target,
-                                  ),
-                                  hint:
-                                      '${sp.spec.powerText} ・ アイコンをドラッグ、またはタップで${target == null ? '装着' : '交換'}',
-                                  onTap: () => _finish(
-                                    game.fitPart(sp, replacing: target),
+              Expanded(
+                child: DragTarget<OwnedPart>(
+                  key: const Key('spare-drop'),
+                  onWillAcceptWithDetails: (d) => game.rig.isFitted(d.data),
+                  onAcceptWithDetails: (d) => _finish(game.removePart(d.data)),
+                  builder: (context, candidates, _) => Container(
+                    color: candidates.isEmpty
+                        ? null
+                        : p.accent.withValues(alpha: .16),
+                    child: spares.isEmpty
+                        ? Align(
+                            heightFactor: 1,
+                            child: Text(
+                              candidates.isNotEmpty
+                                  ? 'ここで離すと取り外し'
+                                  : '予備がありません。ショップで購入できます。',
+                              style: TextStyle(fontSize: 12, color: p.muted),
+                            ),
+                          )
+                        : ListView(
+                            shrinkWrap: true,
+                            primary: false,
+                            children: [
+                              for (final sp in spares)
+                                _dragPart(
+                                  sp,
+                                  _SpareTile(
+                                    key: Key('spare-${sp.id}'),
+                                    part: sp,
+                                    error: game.rig.fitError(
+                                      sp,
+                                      replacing: target,
+                                    ),
+                                    hint:
+                                        '${sp.spec.powerText} ・ アイコンをドラッグ、またはタップで${target == null ? '装着' : '交換'}',
+                                    onTap: () => _finish(
+                                      game.fitPart(sp, replacing: target),
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
+                            ],
+                          ),
+                  ),
                 ),
               ),
           ],
@@ -232,7 +214,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               padding: const EdgeInsets.only(top: 6),
               child: InkWell(
                 key: const Key('program-slot-0'),
-                onTap: () => _select(ctx, 'program'),
+                onTap: () => _select('program'),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -310,125 +292,140 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
       children: [
         ScreenHeader(title: 'カスタマイズ', gold: game.gold),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Meter(
-                      label: 'SPEC 消費電力',
-                      valueText: '${game.powerUsed}W / ${game.powerLimit}W',
-                      value: game.powerUsed / game.powerLimit,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+              ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _spec('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
-                        _spec('RAM', '${gb(hw.totalRamGb)}GB'),
-                        _spec('SSD容量', '${hw.ssdBlocks}チップ'),
-                        _spec('GPU', '—'),
+                        Meter(
+                          label: 'SPEC 消費電力',
+                          valueText: '${game.powerUsed}W / ${game.powerLimit}W',
+                          value: game.powerUsed / game.powerLimit,
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _spec('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
+                            _spec('RAM', '${gb(hw.totalRamGb)}GB'),
+                            _spec('SSD容量', '${hw.ssdBlocks}チップ'),
+                            _spec('GPU', '—'),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              DeviceCase(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+                  ),
+                  const SizedBox(height: 12),
+                  DeviceCase(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Icon(
-                            Icons.memory,
-                            color: Color(0xff6beac7),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'HARD Lv${rig.board.level}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Expanded(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'SYSTEM BOARD',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 10,
-                                    letterSpacing: 1.2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      CustomPaint(
-                        key: const Key('system-board'),
-                        painter: const CircuitBoard(),
-                        child: Padding(
-                          padding: const EdgeInsets.all(9),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          Row(
                             children: [
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    _bank(context, game, PartKind.cpu),
-                                    const SizedBox(height: 9),
-                                    _bank(context, game, PartKind.ssd),
-                                  ],
+                              const Icon(
+                                Icons.memory,
+                                color: Color(0xff6beac7),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'HARD Lv${rig.board.level}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(width: 18),
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    _bank(context, game, PartKind.ram),
-                                    if (rig.board.ramSlots == 2)
-                                      const _CoolingFins(),
-                                  ],
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'SYSTEM BOARD',
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 10,
+                                        letterSpacing: 1.2,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                        ),
+                          const SizedBox(height: 8),
+                          CustomPaint(
+                            key: const Key('system-board'),
+                            painter: const CircuitBoard(),
+                            child: Padding(
+                              padding: const EdgeInsets.all(9),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      children: [
+                                        _bank(context, game, PartKind.cpu),
+                                        const SizedBox(height: 9),
+                                        _bank(context, game, PartKind.ssd),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 18),
+                                  Expanded(
+                                    child: Column(
+                                      children: [
+                                        _bank(context, game, PartKind.ram),
+                                        if (rig.board.ramSlots == 2)
+                                          const _CoolingFins(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _programSlot(game),
+                          const SizedBox(height: 8),
+                          Container(
+                            key: const Key('power-bay'),
+                            padding: const EdgeInsets.fromLTRB(10, 5, 10, 8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xff10151e),
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(color: Colors.white24),
+                            ),
+                            child: _bank(context, game, PartKind.psu),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      _programSlot(game),
-                      const SizedBox(height: 8),
-                      Container(
-                        key: const Key('power-bay'),
-                        padding: const EdgeInsets.fromLTRB(10, 5, 10, 8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xff10151e),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: _bank(context, game, PartKind.psu),
-                      ),
-                    ],
+                    ),
+                  ),
+                ],
+              ),
+              if (_slot != null)
+                Align(
+                  alignment: _kind == PartKind.ram
+                      ? Alignment.centerLeft
+                      : Alignment.centerRight,
+                  child: FractionallySizedBox(
+                    widthFactor: .48,
+                    heightFactor: 1,
+                    child: _tray(game),
                   ),
                 ),
-              ),
             ],
           ),
         ),
-        if (_slot != null) _tray(game),
       ],
     );
   }
@@ -459,7 +456,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                 kind: kind,
                 part: part,
                 selected: _slot == id,
-                onTap: () => _select(ctx, id, kind: kind, part: part),
+                onTap: () => _select(id, kind: kind, part: part),
                 onDrop: (d) => _finish(
                   rig.isFitted(d) && part != null
                       ? game.swapFitted(d, part)
@@ -494,7 +491,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
   );
 }
 
-// The selected socket is already in view. Keep the board stationary while
+// Keep the board stationary while
 // crossing the independent tray and board scroll views.
 Widget _dragPart(OwnedPart part, Widget child, {bool immediate = false}) =>
     Builder(
@@ -771,7 +768,7 @@ class _SpareTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: p.br,
         child: Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: error == null ? p.surface : p.track,
             border: Border.all(
@@ -780,7 +777,7 @@ class _SpareTile extends StatelessWidget {
             ),
             borderRadius: p.br,
           ),
-          child: Row(
+          child: Column(
             children: [
               Container(
                 width: 48,
@@ -805,23 +802,28 @@ class _SpareTile extends StatelessWidget {
                   immediate: true,
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      part.spec.label,
-                      style: const TextStyle(
-                        fontSize: Fs.body,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      '${part.spec.model}  ·  ${error ?? hint ?? part.spec.powerText}',
-                      style: TextStyle(fontSize: Fs.caption, color: p.muted),
-                    ),
-                  ],
+              const SizedBox(height: 4),
+              Text(
+                part.spec.model,
+                style: TextStyle(
+                  color: p.accent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+              Text(
+                part.spec.label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                error ?? hint ?? part.spec.powerText,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: error == null ? p.muted : p.danger,
                 ),
               ),
             ],
@@ -868,7 +870,7 @@ class _CoolingFins extends StatelessWidget {
             height: 40,
             padding: const EdgeInsets.all(3),
             color: const Color(0xff071722),
-            child: Row(
+            child: Column(
               children: [
                 for (int i = 0; i < 9; i++)
                   Container(

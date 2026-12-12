@@ -214,7 +214,7 @@ void main() {
       await tester.pumpWidget(ProgrammableApp(state: state));
       await tester.ensureVisible(find.byKey(const Key('dailyBonus')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('広告を見てデイリーボーナス 1,000G'));
+      await tester.tap(find.byKey(const Key('dailyBonus')));
       await tester.pumpAndSettle();
       expect(find.text('広告（仮）'), findsOneWidget);
       await tester.tap(find.text('最後まで見た'));
