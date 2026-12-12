@@ -251,8 +251,7 @@ class GameState extends ChangeNotifier {
         addBlock(main, t);
       }
     }
-    ramAssignment = List.filled(this.hardware.ramCount, null, growable: true);
-    if (this.files.isNotEmpty) ramAssignment[0] = this.files.first;
+    if (this.files.isNotEmpty) _selectedProgram = this.files.first;
   }
 
   /// PLACEHOLDER starter set.
@@ -341,8 +340,8 @@ class GameState extends ChangeNotifier {
   final List<OwnedBlock> inventory = [];
   final List<SavedFile> files = [];
 
-  /// Which file each RAM stick runs (index = RAM slot).
-  late List<SavedFile?> ramAssignment;
+  SavedFile? _selectedProgram;
+  SavedFile? get selectedProgram => _selectedProgram;
 
   int _nextId = 1;
 
@@ -546,9 +545,7 @@ class GameState extends ChangeNotifier {
 
   void deleteFile(SavedFile f) {
     files.remove(f);
-    for (var i = 0; i < ramAssignment.length; i++) {
-      if (ramAssignment[i] == f) ramAssignment[i] = null;
-    }
+    if (_selectedProgram == f) _selectedProgram = null;
     notifyListeners();
   }
 
@@ -606,75 +603,38 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A file that no longer fits the RAM comes off its RAM slot.
+  /// A file that no longer fits the RAM is deselected.
   void _unassignIfOverRam(SavedFile f) {
     if (!isOverRam(f)) return;
-    for (var i = 0; i < ramAssignment.length; i++) {
-      if (ramAssignment[i] == f) ramAssignment[i] = null;
-    }
+    if (_selectedProgram == f) _selectedProgram = null;
   }
 
   // ---- RAM / run --------------------------------------------------------------
 
-  /// RAM slot index running [f], or null.
-  int? ramSlotOf(SavedFile f) {
-    final i = ramAssignment.indexOf(f);
-    return i < 0 ? null : i;
-  }
+  double ramUsedGb() =>
+      _selectedProgram == null ? 0 : costOf(_selectedProgram!);
 
-  /// RAM used by the running files, other than the one on [exceptSlot].
-  double ramUsedGb({int? exceptSlot}) {
-    var used = 0.0;
-    for (var i = 0; i < ramAssignment.length; i++) {
-      final f = ramAssignment[i];
-      if (f != null && i != exceptSlot) used += costOf(f);
-    }
-    return used;
-  }
-
-  /// Puts [f] (or nothing) on RAM [slot]. A file runs on one RAM at a time.
-  /// RAM is pooled: returns an error message if [f] plus the other running
-  /// files would go over all RAM sticks' combined capacity.
-  String? assignRam(int slot, SavedFile? f) {
+  String? selectProgram(SavedFile? f) {
     if (f != null) {
+      if (!files.contains(f)) return 'ファイルが見つかりません';
       final errors = toProgram(f)
           .validate(ssdBlocks: hardware.ssdBlocks, ramGb: maxRamGb);
       if (errors.isNotEmpty) return errors.join(' / ');
-      final others = [
-        for (var i = 0; i < ramAssignment.length; i++)
-          if (i != slot && ramAssignment[i] != null && ramAssignment[i] != f)
-            ramAssignment[i]!,
-      ];
-      final used = others.fold(0.0, (a, o) => a + costOf(o)) + costOf(f);
-      if (used > maxRamGb + 1e-9) {
-        return 'RAMが足りません（合計 ${gb(used)}/${gb(maxRamGb)}GB）';
-      }
-      for (var i = 0; i < ramAssignment.length; i++) {
-        if (ramAssignment[i] == f) ramAssignment[i] = null;
-      }
     }
-    ramAssignment[slot] = f;
+    _selectedProgram = f;
     notifyListeners();
     return null;
   }
 
-  /// Files to hand the battle engine, in RAM order. Empty RAM slots are
-  /// skipped, and so is a file that no longer fits the RAM left over by the
-  /// files before it (all sticks' capacity is pooled).
   List<ProgramFile> get runFiles {
-    final out = <ProgramFile>[];
-    var used = 0.0;
-    for (final f in ramAssignment) {
-      if (f == null) continue;
-      final p = toProgram(f);
-      if (p
-          .validate(ssdBlocks: hardware.ssdBlocks, ramGb: maxRamGb - used)
-          .isEmpty) {
-        out.add(p);
-        used += p.totalCostGb;
-      }
-    }
-    return out;
+    final f = _selectedProgram;
+    if (f == null) return [];
+    final program = toProgram(f);
+    return program
+            .validate(ssdBlocks: hardware.ssdBlocks, ramGb: maxRamGb)
+            .isEmpty
+        ? [program]
+        : [];
   }
 
   /// Hardware for the battle engine. RAM is pooled, so this is the fitted
@@ -726,15 +686,15 @@ class GameState extends ChangeNotifier {
           'blocks': [...f.blockIds],
         },
     ],
-    'ram': [for (final f in ramAssignment) f == null ? null : files.indexOf(f)],
+    'ram': [if (_selectedProgram != null) files.indexOf(_selectedProgram!)],
     'rig': rig.toJson(),
   };
 
   /// Replaces this state with saved [json] and notifies listeners.
   ///
   /// Throws [FormatException] if [json] is from a newer, unknown version.
-  /// Unknown block types are dropped (and taken out of files), and RAM
-  /// slots are matched to the fitted RAM sticks.
+  /// Unknown block types are dropped (and taken out of files), and the first
+  /// runnable assignment from legacy multi-RAM saves becomes the device program.
   void restore(Map<String, Object?> json) {
     final version = json['version'];
     if (version is! int || version < 1 || version > saveVersion) {
@@ -812,12 +772,13 @@ class GameState extends ChangeNotifier {
     _nextId = math.max((json['nextBlockId'] as int?) ?? 0, maxId + 1);
 
     final ram = (json['ram'] as List? ?? const []).cast<int?>();
-    ramAssignment = [
-      for (var i = 0; i < hardware.ramCount; i++)
-        i < ram.length && ram[i] != null && ram[i]! < files.length
-            ? files[ram[i]!]
-            : null,
-    ];
+    _selectedProgram = null;
+    for (final index in ram) {
+      if (index == null || index < 0 || index >= files.length) continue;
+      _selectedProgram = files[index];
+      if (runFiles.isNotEmpty) break;
+      _selectedProgram = null;
+    }
     notifyListeners();
   }
 
@@ -1111,36 +1072,26 @@ class GameState extends ChangeNotifier {
   String? fitPart(OwnedPart p, {OwnedPart? replacing}) {
     final error = rig.fit(p, replacing: replacing);
     if (error != null) return error;
-    // A swapped RAM keeps its slot (and file); a new RAM gets an empty slot.
-    if (p.spec.kind == PartKind.ram && replacing == null) {
-      ramAssignment.add(null);
-    }
+    _checkCapacity();
     notifyListeners();
     return null;
   }
 
-  /// Swaps the places of two fitted parts of the same kind. Each RAM keeps
-  /// the file it runs.
+  void _checkCapacity() {
+    if (_selectedProgram != null && runFiles.isEmpty) _selectedProgram = null;
+  }
+
   String? swapFitted(OwnedPart a, OwnedPart b) {
-    final i = rig.ramIndexOf(a);
-    final j = rig.ramIndexOf(b);
     final error = rig.swapFitted(a, b);
     if (error != null) return error;
-    if (i >= 0 && j >= 0) {
-      final f = ramAssignment[i];
-      ramAssignment[i] = ramAssignment[j];
-      ramAssignment[j] = f;
-    }
     notifyListeners();
     return null;
   }
 
-  /// Takes a part off the HARD. Removing a RAM also frees its file slot.
   String? removePart(OwnedPart p) {
-    final ramIndex = rig.ramIndexOf(p);
     final error = rig.remove(p);
     if (error != null) return error;
-    if (ramIndex >= 0) ramAssignment.removeAt(ramIndex);
+    _checkCapacity();
     notifyListeners();
     return null;
   }

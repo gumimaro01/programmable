@@ -53,11 +53,10 @@ const double enemyHpBase = 60;
 /// enemyHpExponent`.
 ///
 /// Tuned with test/floor_curve_test.dart so that:
-/// - the best gear in the shop (Lv5 board, CPU 3.5x, RAM 24GB + 10GB + 6GB),
-///   running the best files of SSR-or-lower blocks fused to +5 (found by
-///   tool/balance_search.dart --max=ssr --level=5), clears all 1000 floors,
-///   and a run that enters 990F clears 1000F in about 60 seconds;
-/// - the same files without fusion (+0) do not reach 1000F;
+/// - a Lv5 board with CPU 3.5x, RAM 24GB + 10GB and SSD 16 can run a
+///   single SSR-or-lower +5 program through 1000F, taking about 60 seconds
+///   from 990F to victory;
+/// - the same program without fusion (+0) does not reach 1000F;
 /// - the starting gear (CPU 1.0x, one RAM 4GB running 増幅 → 重撃) stops at
 ///   the 100F boss.
 /// If stronger parts or blocks are added, retune these with that test.

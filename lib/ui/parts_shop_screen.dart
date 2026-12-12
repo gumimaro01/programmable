@@ -4,6 +4,7 @@ import '../game/game_state.dart';
 import '../game/parts.dart';
 import 'part_icons.dart';
 import 'widgets.dart';
+import 'shop_art.dart';
 
 /// Hardware parts shop (ハードウェアショップ). Bought parts go to the spare
 /// parts; fit them on the カスタマイズ screen.
@@ -25,6 +26,12 @@ const _kindOptions = <PartKind?, String>{
 
 class _PartsShopScreenState extends State<PartsShopScreen> {
   PartKind? _kind;
+  static final _catalog = [...shopParts]
+    ..sort(
+      (a, b) => a.kind == b.kind
+          ? a.value.compareTo(b.value)
+          : a.kind.index.compareTo(b.kind.index),
+    );
 
   void _toast(BuildContext context, String? error, String ok) {
     ScaffoldMessenger.of(context)
@@ -34,7 +41,6 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
     final game = GameScope.of(context);
     final next = game.rig.nextBoard;
     return Scaffold(
@@ -55,19 +61,18 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Text(
-                    '買ったパーツはカスタマイズ画面で装着します',
-                    style: TextStyle(fontSize: Fs.caption, color: p.muted),
-                  ),
-                  const SizedBox(height: 8),
                   _ShopRow(
-                    title: next == null
-                        ? 'HARD Lv${game.rig.board.level}（最大）'
-                        : 'HARD Lv${next.level}',
-                    detail: next == null
-                        ? 'これ以上アップグレードできません'
-                        : 'RAM ${next.ramSlots}枚 ・ SSD ${next.ssdSlots}枚まで',
-                    note: 'すぐに反映',
+                    title: 'ATLAS MK-${next?.level ?? game.rig.board.level}',
+                    stats: [
+                      (
+                        'スペック',
+                        next == null
+                            ? 'MAX'
+                            : 'RAM ×${next.ramSlots}  SSD ×${next.ssdSlots}',
+                      ),
+                      ('消費電力', '0W'),
+                      ('所持', 'Lv${game.rig.board.level}'),
+                    ],
                     price: next?.price,
                     enabled: game.upgradeBoardError() == null,
                     onBuy: () => _toast(
@@ -83,20 +88,25 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                     onSelected: (k) => setState(() => _kind = k),
                   ),
                   const SizedBox(height: 8),
-                  for (final spec in shopParts)
+                  for (final spec in _catalog)
                     if (_kind == null || spec.kind == _kind) ...[
                       _ShopRow(
-                        kind: spec.kind,
-                        title: spec.title,
-                        detail: spec.detail,
-                        note:
-                            '${spec.powerText} ・ 所持 ${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
+                        spec: spec,
+                        title: spec.model,
+                        stats: [
+                          ('スペック', spec.label),
+                          ('消費電力', '${spec.power}W'),
+                          (
+                            '所持',
+                            '${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
+                          ),
+                        ],
                         price: spec.price,
                         enabled: game.buyPartError(spec) == null,
                         onBuy: () => _toast(
                           context,
                           game.buyPart(spec),
-                          '${spec.label}を購入しました',
+                          '${spec.model}を購入しました',
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -114,65 +124,144 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
 class _ShopRow extends StatelessWidget {
   const _ShopRow({
     required this.title,
-    required this.detail,
-    required this.note,
+    required this.stats,
     required this.price,
     required this.enabled,
     required this.onBuy,
-    this.kind,
+    this.spec,
   });
-
-  /// Part kind for the picture on the left; none for the HARD upgrade.
-  final PartKind? kind;
+  final PartSpec? spec;
   final String title;
-  final String detail;
-  final String note;
+  final List<(String, String)> stats;
   final int? price;
   final bool enabled;
   final VoidCallback onBuy;
-
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return Panel(
+    final part = spec;
+    final tint = switch (part?.kind) {
+      PartKind.cpu => const Color(0xff66dcff),
+      PartKind.ram => const Color(0xff6bec9f),
+      PartKind.ssd => const Color(0xffcc91ff),
+      _ => ShopArt.parts.tint,
+    };
+    final accent = Color.lerp(p.ink, tint, p.dark ? 0.85 : .37)!;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Color.lerp(p.line, tint, .48)!),
+        gradient: LinearGradient(
+          colors: [Color.lerp(p.surface, tint, .24)!, p.surface],
+          stops: const [0, .6],
+        ),
+      ),
       child: Row(
         children: [
-          if (kind case final k?) ...[
-            Container(
-              width: 48,
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0B1016),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: PartIcon(k, size: 44),
+          if (part == null)
+            const ShopPicture(ShopArt.parts, 62)
+          else
+            Column(
+              children: [
+                PartIcon(part.kind, spec: part, size: 62),
+                Row(
+                  children: [
+                    for (var i = 0; i < 4; i++)
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        width: 12,
+                        height: 3,
+                        color: i <= part.grade ? accent : p.line,
+                      ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-          ],
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: .5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (price != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: tint,
+                            foregroundColor: const Color(0xff101923),
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: enabled ? onBuy : null,
+                          child: Text(
+                            goldText(price!),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                Text(detail, style: const TextStyle(fontSize: Fs.body)),
-                Text(
-                  note,
-                  style: TextStyle(fontSize: Fs.caption, color: p.muted),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    for (final (label, value) in stats)
+                      Expanded(
+                        flex: label == 'スペック'
+                            ? 5
+                            : label == '所持'
+                            ? 2
+                            : 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                style: TextStyle(color: p.muted, fontSize: 11),
+                              ),
+                            ),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                value,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
-          if (price != null) ...[
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: enabled ? onBuy : null,
-              child: Text(goldText(price!)),
-            ),
-          ],
         ],
       ),
     );

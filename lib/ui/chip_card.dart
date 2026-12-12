@@ -188,7 +188,7 @@ class ChipCard extends StatelessWidget {
               BoxShadow(color: rare.withValues(alpha: 0.6), blurRadius: 10),
           ],
         ),
-        padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
+        padding: const EdgeInsets.fromLTRB(3, 3, 3, 0),
         foregroundDecoration: raised
             ? BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
@@ -200,7 +200,7 @@ class ChipCard extends StatelessWidget {
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.fromLTRB(5, 4, 5, 4),
+                padding: const EdgeInsets.fromLTRB(3, 2, 3, 2),
                 decoration: BoxDecoration(
                   color: _window,
                   borderRadius: BorderRadius.circular(4),
@@ -253,10 +253,7 @@ class ChipCard extends StatelessWidget {
                       child: Center(
                         child: LayoutBuilder(
                           builder: (context, c) {
-                            final d = (c.biggest.shortestSide * 0.92).clamp(
-                              10.0,
-                              44.0,
-                            );
+                            final d = c.biggest.shortestSide.clamp(10.0, 52.0);
                             return _Emblem(
                               size: d,
                               raised: raised,
@@ -271,15 +268,18 @@ class ChipCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            type.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: Fs.caption,
-                              height: 1.25,
-                              fontWeight: FontWeight.bold,
-                              color: white,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              type.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: Fs.caption,
+                                height: 1.25,
+                                fontWeight: FontWeight.bold,
+                                color: white,
+                              ),
                             ),
                           ),
                         ),
@@ -359,7 +359,7 @@ class ChipCard extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             SizedBox(
-              height: 12,
+              height: 9,
               child: CustomPaint(painter: ChipContactsPainter(raised: raised)),
             ),
           ],

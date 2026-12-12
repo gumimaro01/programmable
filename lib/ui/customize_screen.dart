@@ -15,19 +15,15 @@ class CustomizeScreen extends StatefulWidget {
 }
 
 class _CustomizeScreenState extends State<CustomizeScreen> {
-  ScrollableState? _board;
   PartKind? _kind;
   OwnedPart? _replacing;
-  int? _program;
   String? _slot;
   void _select(
     BuildContext target,
     String id, {
     PartKind? kind,
     OwnedPart? part,
-    int? program,
   }) {
-    _board = Scrollable.of(target);
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     if (_slot == id) {
       _close();
@@ -37,7 +33,6 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
       _slot = id;
       _kind = kind;
       _replacing = part;
-      _program = program;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (target.mounted) {
@@ -54,7 +49,6 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
     _slot = null;
     _kind = null;
     _replacing = null;
-    _program = null;
   });
   void _finish(String? error) {
     if (error != null) {
@@ -73,11 +67,13 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
 
   Widget _tray(GameState game) {
     final kind = _kind;
-    final slot = _program;
+    final program = _slot == 'program';
     final target = _replacing;
     final p = context.pal;
     final spares = kind == null ? <OwnedPart>[] : game.rig.spare(kind);
-    final title = slot != null ? 'RAM${slot + 1} にセット' : '所持パーツ・${kind!.label}';
+    final title = program
+        ? 'プログラムを選択 ・ 合計 ${gb(game.maxRamGb)}GB'
+        : '所持パーツ・${kind!.label}';
     return Material(
       color: p.surface,
       elevation: 8,
@@ -107,9 +103,9 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                     onPressed: () => _finish(game.removePart(target)),
                     child: const Text('外す'),
                   ),
-                if (slot != null && game.ramAssignment[slot] != null)
+                if (program && game.selectedProgram != null)
                   TextButton(
-                    onPressed: () => _finish(game.assignRam(slot, null)),
+                    onPressed: () => _finish(game.selectProgram(null)),
                     child: const Text('解除'),
                   ),
                 IconButton(
@@ -119,7 +115,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                 ),
               ],
             ),
-            if (slot != null)
+            if (program)
               ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.sizeOf(context).height * .21,
@@ -138,11 +134,11 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                         trailing: Text('${gb(game.costOf(file))}GB'),
                         subtitle: game.isOverRam(file)
                             ? Text("RAM超過", style: TextStyle(color: p.danger))
-                            : game.ramSlotOf(file) == null
-                            ? null
-                            : Text('RAM${game.ramSlotOf(file)! + 1} にセット済み'),
-                        selected: game.ramAssignment[slot] == file,
-                        onTap: () => _finish(game.assignRam(slot, file)),
+                            : game.selectedProgram == file
+                            ? const Text('セット済み')
+                            : null,
+                        selected: game.selectedProgram == file,
+                        onTap: () => _finish(game.selectProgram(file)),
                       ),
                   ],
                 ),
@@ -176,7 +172,6 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                           children: [
                             for (final sp in spares)
                               _dragPart(
-                                _board,
                                 sp,
                                 _SpareTile(
                                   key: Key('spare-${sp.id}'),
@@ -186,7 +181,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                                     replacing: target,
                                   ),
                                   hint:
-                                      '${sp.spec.powerText} ・ 長押しでドラッグ、またはタップで${target == null ? '装着' : '交換'}',
+                                      '${sp.spec.powerText} ・ アイコンをドラッグ、またはタップで${target == null ? '装着' : '交換'}',
                                   onTap: () => _finish(
                                     game.fitPart(sp, replacing: target),
                                   ),
@@ -202,40 +197,42 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
     );
   }
 
-  Widget _programSlots(GameState game) => Container(
-    padding: const EdgeInsets.all(9),
-    decoration: BoxDecoration(
-      color: const Color(0xff0b1623),
-      borderRadius: BorderRadius.circular(7),
-      border: Border.all(color: Colors.white24),
-    ),
-    child: Column(
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'プログラムセット',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+  Widget _programSlot(GameState game) {
+    final file = game.selectedProgram;
+    return Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: const Color(0xff0b1623),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'プログラムセット',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
-            Text(
-              'RAM ${gb(game.ramUsedGb())} / ${gb(game.maxRamGb)}GB',
-              style: const TextStyle(color: Color(0xff95cfe9), fontSize: 11),
-            ),
-          ],
-        ),
-        for (final (i, file) in game.ramAssignment.indexed)
+              Text(
+                'RAM ${gb(game.ramUsedGb())} / ${gb(game.maxRamGb)}GB',
+                style: const TextStyle(color: Color(0xff95cfe9), fontSize: 11),
+              ),
+            ],
+          ),
+
           Builder(
             builder: (ctx) => Padding(
               padding: const EdgeInsets.only(top: 6),
               child: InkWell(
-                key: Key('program-slot-$i'),
-                onTap: () => _select(ctx, 'program-$i', program: i),
+                key: const Key('program-slot-0'),
+                onTap: () => _select(ctx, 'program'),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -245,7 +242,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                     color: const Color(0xff132637),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: _program == i
+                      color: _slot == 'program'
                           ? const Color(0xff78ffd8)
                           : Colors.white24,
                     ),
@@ -253,7 +250,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                   child: Row(
                     children: [
                       Text(
-                        'RAM${i + 1}',
+                        'PRG',
                         style: const TextStyle(
                           color: Color(0xff70eac9),
                           fontSize: 11,
@@ -297,9 +294,10 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               ),
             ),
           ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -411,7 +409,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      _programSlots(game),
+                      _programSlot(game),
                       const SizedBox(height: 8),
                       Container(
                         key: const Key('power-bay'),
@@ -496,38 +494,39 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
   );
 }
 
-/// Wraps [child] so a long press picks up [part] to drag onto a slot (or,
-/// for a fitted part, onto the spare list to take it off).
-Widget _dragPart(ScrollableState? board, OwnedPart part, Widget child) =>
+// The selected socket is already in view. Keep the board stationary while
+// crossing the independent tray and board scroll views.
+Widget _dragPart(OwnedPart part, Widget child, {bool immediate = false}) =>
     Builder(
-      builder: (inner) {
-        // A spare is dragged out of its own tray onto the scrollable board.
-        final scroll = EdgeDraggingAutoScroller(
-          board ?? Scrollable.of(inner),
-          velocityScalar: 10,
+      builder: (context) {
+        final feedback = Material(
+          type: MaterialType.transparency,
+          child: Theme(
+            data: Theme.of(context),
+            child: FractionalTranslation(
+              translation: const Offset(-.5, -1.1),
+              child: _DragFeedback(part: part),
+            ),
+          ),
         );
+        final ghost = Opacity(opacity: .35, child: child);
+        if (immediate) {
+          return Draggable<OwnedPart>(
+            data: part,
+            maxSimultaneousDrags: 1,
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            feedback: feedback,
+            childWhenDragging: ghost,
+            child: child,
+          );
+        }
         return LongPressDraggable<OwnedPart>(
-          onDragUpdate: (details) => scroll.startAutoScrollIfNecessary(
-            Rect.fromCenter(
-              center: details.globalPosition,
-              width: 2,
-              height: 80,
-            ),
-          ),
-          onDragEnd: (_) => scroll.stopAutoScroll(),
-          onDraggableCanceled: (_, _) => scroll.stopAutoScroll(),
-          onDragCompleted: scroll.stopAutoScroll,
           data: part,
+          maxSimultaneousDrags: 1,
+          dragAnchorStrategy: pointerDragAnchorStrategy,
+          feedback: feedback,
+          childWhenDragging: ghost,
           delay: const Duration(milliseconds: 150),
-          hapticFeedbackOnStart: true,
-          feedback: Material(
-            type: MaterialType.transparency,
-            child: Theme(
-              data: Theme.of(inner),
-              child: Opacity(opacity: 0.9, child: _DragFeedback(part: part)),
-            ),
-          ),
-          childWhenDragging: Opacity(opacity: 0.35, child: child),
           child: child,
         );
       },
@@ -554,7 +553,7 @@ class _DragFeedback extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          PartIcon(part.spec.kind, size: 40),
+          PartIcon(part.spec.kind, spec: part.spec, size: 40),
           const SizedBox(width: 8),
           Text(
             part.spec.label,
@@ -609,6 +608,7 @@ class _Slot extends StatelessWidget {
         final hover = candidates.whereType<OwnedPart>().firstOrNull;
         final tile = _SlotTile(
           kind: kind,
+          spec: fitted?.spec,
           label: fitted?.spec.label ?? '装着する',
           sub: fitted?.spec.powerText ?? '空き',
           filled: fitted != null,
@@ -617,14 +617,16 @@ class _Slot extends StatelessWidget {
               : _dropError(hover) == null,
           onTap: onTap,
         );
-        return fitted == null ? tile : _dragPart(null, fitted, tile);
+        return fitted == null ? tile : _dragPart(fitted, tile);
       },
     );
   }
 }
 
 class _SlotTile extends StatelessWidget {
+  final PartSpec? spec;
   const _SlotTile({
+    required this.spec,
     required this.kind,
     required this.label,
     required this.sub,
@@ -657,7 +659,7 @@ class _SlotTile extends StatelessWidget {
       null => filled ? tint.withValues(alpha: .72) : Colors.white38,
     };
     final large = kind == PartKind.cpu;
-    final icon = PartIcon(kind, size: large ? 52 : 32);
+    final icon = PartIcon(kind, spec: spec, size: large ? 52 : 32);
     final labels = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: large
@@ -788,7 +790,20 @@ class _SpareTile extends StatelessWidget {
                   color: const Color(0xFF0B1016),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: PartIcon(part.spec.kind, size: 44),
+                child: _dragPart(
+                  part,
+                  SizedBox.expand(
+                    key: Key('drag-handle-${part.id}'),
+                    child: Center(
+                      child: PartIcon(
+                        part.spec.kind,
+                        spec: part.spec,
+                        size: 44,
+                      ),
+                    ),
+                  ),
+                  immediate: true,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -803,7 +818,7 @@ class _SpareTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      error ?? hint ?? part.spec.powerText,
+                      '${part.spec.model}  ·  ${error ?? hint ?? part.spec.powerText}',
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   ],

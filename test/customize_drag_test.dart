@@ -41,16 +41,16 @@ GameState bigPower() {
 }
 
 void main() {
-  test('swapping two fitted RAMs keeps each one\'s file', () {
+  test('swapping two fitted RAMs preserves the device program', () {
     final s = bigPower();
     s.buyPart(ram4);
     final extra = s.rig.spare(PartKind.ram).single;
     expect(s.fitPart(extra), isNull);
     final first = s.rig.fitted(PartKind.ram).first;
-    final file = s.ramAssignment[0];
+    final file = s.selectedProgram;
     expect(s.swapFitted(first, extra), isNull);
     expect(s.rig.fitted(PartKind.ram).first, extra);
-    expect(s.ramAssignment[1], file);
+    expect(s.selectedProgram, file);
     expect(s.swapFitted(first, s.rig.fitted(PartKind.cpu).first), isNotNull);
   });
 
@@ -95,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     await dragTo(tester, from, find.byKey(const Key('slot-ram-empty-1')));
     expect(state.rig.isFitted(spare), isTrue);
-    expect(state.ramAssignment.length, 2);
+    expect(state.hardware.ramCount, 2);
     final slot = find.byKey(Key('slot-ram-${spare.id}'));
     await tester.tap(slot);
     await tester.pumpAndSettle();
@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     await dragTo(tester, slot, find.byKey(const Key('spare-drop')));
     expect(state.rig.isFitted(spare), isFalse);
-    expect(state.ramAssignment.length, 1);
+    expect(state.hardware.ramCount, 1);
   });
 
   testWidgets('tapping a spare CPU swaps it in when the slot is full', (
@@ -117,11 +117,53 @@ void main() {
     final spare = state.rig.spare(PartKind.cpu).single;
     await tester.tap(find.text('CPU 1.0x'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('長押しでドラッグ'), findsOneWidget);
+    expect(find.textContaining('アイコンをドラッグ'), findsOneWidget);
     await tester.tap(find.byKey(Key('spare-${spare.id}')));
     await tester.pumpAndSettle();
     expect(state.rig.isFitted(spare), isTrue);
   });
+
+  testWidgets(
+    'phone drag can pause, cancel, retry and install without scrolling the socket away',
+    (t) async {
+      final state = bigPower()..buyPart(ram4);
+      await openCustomize(t, state);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      await t.pumpAndSettle();
+      final slot = find.byKey(const Key('slot-ram-empty-1'));
+      await t.ensureVisible(slot);
+      await t.tap(slot);
+      await t.pumpAndSettle();
+      final part = state.rig.spare(PartKind.ram).single;
+      final handle = find.byKey(Key('drag-handle-${part.id}'));
+      final end = t.getCenter(slot);
+      for (final cancel in [true, false]) {
+        final start = t.getCenter(handle);
+        final g = await t.startGesture(start);
+        await g.moveBy(const Offset(0, -25));
+        await t.pump(const Duration(milliseconds: 250));
+        for (var i = 1; i <= 10; i++) {
+          await g.moveTo(Offset.lerp(start, end, i / 10)!);
+          await t.pump(const Duration(milliseconds: 20));
+        }
+        await t.pump(const Duration(seconds: 1));
+        expect(t.getCenter(slot), end);
+        if (cancel) {
+          await g.cancel();
+        } else {
+          await g.up();
+        }
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(state.rig.isFitted(part), !cancel);
+      }
+      expect(state.maxRamGb, 8);
+      await t.ensureVisible(find.byKey(const Key('program-slot-0')));
+      expect(find.byKey(const Key('program-slot-1')), findsNothing);
+      expect(find.text('RAM 4 / 8GB'), findsOneWidget);
+    },
+  );
 
   test('every part kind has a picture', () {
     for (final k in PartKind.values) {

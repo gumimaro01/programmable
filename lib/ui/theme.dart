@@ -284,6 +284,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
         (dark ? Typography.whiteMountainView : Typography.blackMountainView)
             .apply(fontFamily: appFont, bodyColor: ink, displayColor: ink);
     return ThemeData(
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const _PageFade(),
+        },
+      ),
       useMaterial3: true,
       brightness: dark ? Brightness.dark : Brightness.light,
       colorScheme: scheme,
@@ -443,4 +449,31 @@ extension PaletteContext on BuildContext {
   AppPalette get pal =>
       Theme.of(this).extension<AppPalette>() ??
       AppPalette.of(DesignTheme.terminal, AccentChoice.standard);
+}
+
+class _PageFade extends PageTransitionsBuilder {
+  const _PageFade();
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return FadeTransition(
+      opacity: animation.drive(
+        CurveTween(curve: const Interval(.5, 1, curve: Curves.easeOut)),
+      ),
+      child: FadeTransition(
+        opacity: ReverseAnimation(
+          secondaryAnimation.drive(
+            CurveTween(curve: const Interval(0, .5, curve: Curves.easeIn)),
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
 }

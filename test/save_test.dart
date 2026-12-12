@@ -28,7 +28,7 @@ void main() {
     final extra = s.createFile();
     s.renameFile(extra, 'sub');
     s.addBlock(extra, BlockType.boost);
-    s.assignRam(1, extra);
+    s.selectProgram(extra);
 
     final l = roundTrip(s);
 
@@ -45,8 +45,8 @@ void main() {
     expect(l.hardware.ramGb, [4, 2]);
     expect(l.powerUsed, s.powerUsed);
     expect(l.powerLimit, s.powerLimit);
-    expect([for (final f in l.ramAssignment) f?.name], ['main.prg', 'sub.prg']);
-    expect(l.runFiles.length, 2);
+    expect(l.selectedProgram?.name, 'sub.prg');
+    expect(l.runFiles.length, 1);
 
     // New items after loading get fresh ids.
     final before = {for (final b in l.inventory) b.id};

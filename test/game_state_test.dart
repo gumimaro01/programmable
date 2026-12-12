@@ -22,10 +22,10 @@ GameState emptyState({
 
 void main() {
   group('starter state', () {
-    test('main.prg fits the initial hardware and runs on RAM 1', () {
+    test('main.prg fits the initial hardware and runs on the device', () {
       final s = GameState();
       expect(s.files.single.name, 'main.prg');
-      expect(s.ramAssignment.first, s.files.single);
+      expect(s.selectedProgram, s.files.single);
       expect(s.runFiles.single.blocks, [
         BlockType.normalAttack,
         BlockType.normalAttack,
@@ -85,18 +85,18 @@ void main() {
       final f = s.createFile();
       expect(s.addBlock(f, BlockType.heavyAttack), isNull);
       expect(s.addBlock(f, BlockType.boost), isNull);
-      expect(s.assignRam(0, f), isNull);
+      expect(s.selectProgram(f), isNull);
       expect(s.isOverRam(f), isFalse);
       expect(s.addBlock(f, BlockType.loop), isNull);
       expect(s.isOverRam(f), isTrue);
       // It came off the RAM and can't go back on.
-      expect(s.ramSlotOf(f), isNull);
-      expect(s.assignRam(0, f), contains('RAM'));
+      expect(s.selectedProgram, isNull);
+      expect(s.selectProgram(f), contains('RAM'));
       expect(s.runFiles, isEmpty);
       // Taking a block out makes it runnable again.
       s.removeBlockAt(f, 2);
       expect(s.isOverRam(f), isFalse);
-      expect(s.assignRam(0, f), isNull);
+      expect(s.selectProgram(f), isNull);
     });
 
     test('new files take a name, note, icon and colour', () {
@@ -149,24 +149,31 @@ void main() {
       final s = emptyState(inventory: [BlockType.normalAttack]);
       final f = s.createFile();
       s.addBlock(f, BlockType.normalAttack);
-      s.assignRam(0, f);
+      s.selectProgram(f);
       s.deleteFile(f);
-      expect(s.ramAssignment.first, isNull);
+      expect(s.selectedProgram, isNull);
       expect(s.freeCount(BlockType.normalAttack), 1);
     });
   });
 
   group('RAM assignment', () {
-    test('a file moves to the new RAM slot instead of running twice', () {
-      final s = emptyState(
-        inventory: [BlockType.normalAttack],
-        hardware: const Hardware(ramGb: [4.0, 4.0]),
-      );
-      final f = s.createFile();
-      s.addBlock(f, BlockType.normalAttack);
-      s.assignRam(0, f);
-      s.assignRam(1, f);
-      expect(s.ramAssignment, [null, f]);
+    test('legacy assignments select the first runnable file without deleting others', () {
+      final s = GameState();
+      final second = s.createFile();
+      s.addBlock(second, BlockType.boost);
+      final json = s.toJson();
+      s.restore({
+        ...json,
+        'ram': [0, 1],
+      });
+      expect(s.files.length, 2);
+      expect(s.selectedProgram, s.files.first);
+      expect(s.runFiles, hasLength(1));
+      s.restore({
+        ...json,
+        'ram': [null, -1, 1],
+      });
+      expect(s.selectedProgram, s.files.last);
     });
 
     test('RAM is the sum of every stick (4GB + 1GB = 5GB)', () {
@@ -190,13 +197,13 @@ void main() {
       expect(s.addBlock(f, BlockType.normalAttack), isNull);
       expect(s.isOverRam(f), isTrue);
       s.removeBlockAt(f, 3);
-      // A 5GB file runs on either slot and goes into battle.
-      expect(s.assignRam(1, f), isNull);
+      // A 5GB file uses both sticks and goes into battle.
+      expect(s.selectProgram(f), isNull);
       expect(s.runFiles.single.totalCostGb, 5.0);
       expect(s.runHardware.totalRamGb, 5.0);
     });
 
-    test('running files share the pooled RAM', () {
+    test('switching programs releases all pooled RAM', () {
       final s = emptyState(
         inventory: [
           BlockType.heavyAttack,
@@ -210,13 +217,13 @@ void main() {
       s.addBlock(a, BlockType.heavyAttack);
       final b = s.createFile();
       s.addBlock(b, BlockType.boost);
-      expect(s.assignRam(0, a), isNull);
-      expect(s.assignRam(1, b), isNull);
-      expect(s.ramUsedGb(), 6.0);
-      expect(s.runFiles.length, 2);
+      expect(s.selectProgram(a), isNull);
+      expect(s.selectProgram(b), isNull);
+      expect(s.ramUsedGb(), 2.0);
+      expect(s.runFiles.length, 1);
     });
 
-    test('a file over the pooled RAM left is refused', () {
+    test('a replacement can use the entire pool', () {
       final s = emptyState(
         inventory: [
           BlockType.heavyAttack,
@@ -230,9 +237,9 @@ void main() {
       s.addBlock(a, BlockType.heavyAttack);
       final b = s.createFile();
       s.addBlock(b, BlockType.heavyAttack);
-      expect(s.assignRam(0, a), isNull);
-      expect(s.assignRam(1, b), isNotNull);
-      expect(s.ramAssignment[1], isNull);
+      expect(s.selectProgram(a), isNull);
+      expect(s.selectProgram(b), isNull);
+      expect(s.selectedProgram, b);
     });
 
     test('recordRun pays for cleared floors and keeps the best floor', () {
@@ -465,7 +472,7 @@ void main() {
         expect(s.powerLimit, 140);
         expect(s.fitPart(ram), isNull);
         expect(s.hardware.ramGb, [4.0, 4.0]);
-        expect(s.ramAssignment.length, 2);
+        expect(s.hardware.ramCount, 2);
       },
     );
 
@@ -502,28 +509,28 @@ void main() {
       expect(s.upgradeBoardError(), isNotNull);
     });
 
-    test('removing a RAM frees its file slot; the last RAM stays', () {
+    test('removing RAM clears an oversized program; the last RAM stays', () {
       final s = GameState(gold: 10000);
       s.buyPart(spec('ram_2'));
       final extra = s.rig.spare(PartKind.ram).single;
       expect(s.fitPart(extra), isNull); // 80 + 20 = 100W
-      expect(s.ramAssignment.length, 2);
+      expect(s.hardware.ramCount, 2);
       final file = s.files.first;
-      expect(s.ramAssignment, [file, null]);
+      expect(s.selectedProgram, file);
       final first = s.rig.fitted(PartKind.ram).first;
       expect(s.removePart(first), isNull);
-      expect(s.ramAssignment, [null]);
+      expect(s.selectedProgram, isNull);
       expect(s.hardware.ramGb, [2.0]);
       expect(s.removePart(extra), isNotNull);
     });
 
-    test('swapping a RAM keeps its file slot', () {
+    test('a smaller RAM clears an oversized program', () {
       final s = GameState(gold: 10000);
       s.buyPart(spec('ram_2'));
       final old = s.rig.fitted(PartKind.ram).single;
       final small = s.rig.spare(PartKind.ram).single;
       expect(s.fitPart(small, replacing: old), isNull);
-      expect(s.ramAssignment.length, 1);
+      expect(s.selectedProgram, isNull);
       expect(s.hardware.ramGb, [2.0]);
     });
 
@@ -541,7 +548,7 @@ void main() {
     test('fromHardware matches the given hardware', () {
       final s = emptyState(hardware: const Hardware(ramGb: [4.0, 2.0]));
       expect(s.hardware.ramGb, [4.0, 2.0]);
-      expect(s.ramAssignment.length, 2);
+      expect(s.hardware.ramCount, 2);
     });
   });
 }

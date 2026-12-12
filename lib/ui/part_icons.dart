@@ -7,17 +7,57 @@ import '../game/parts.dart';
 /// memory chips and gold contacts, an M.2-style SSD and a power supply box
 /// with a fan and a lightning bolt.
 class PartIcon extends StatelessWidget {
-  const PartIcon(this.kind, {super.key, this.size = 40});
+  const PartIcon(this.kind, {super.key, this.size = 40, this.spec});
   final PartKind kind;
   final double size;
+  final PartSpec? spec;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     key: Key('part-icon-${kind.name}'),
     width: size,
     height: size,
-    child: CustomPaint(painter: PartPainter(kind)),
+    child: spec == null
+        ? CustomPaint(painter: PartPainter(kind))
+        : Center(child: _PartSprite(spec!, size)),
   );
+}
+
+// Rows have different silhouettes. Clip to the actual artwork bounds so
+// adjacent components never show behind the narrow memory and SSD cards.
+class _PartSprite extends StatelessWidget {
+  const _PartSprite(this.spec, this.size);
+  final PartSpec spec;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final (top, height) = switch (spec.kind) {
+      PartKind.cpu => (13, 106),
+      PartKind.ram => (124, 84),
+      PartKind.ssd => (222, 88),
+      PartKind.psu => (322, 110),
+    };
+    final scale = size / 110;
+    return SizedBox(
+      width: size,
+      height: height * scale,
+      child: Stack(
+        children: [
+          Positioned(
+            top: -top * scale,
+            left: -spec.grade * size,
+            width: size * 4,
+            height: size * 4,
+            child: Image.asset(
+              'assets/shop/parts.webp',
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class PartPainter extends CustomPainter {

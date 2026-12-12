@@ -162,10 +162,9 @@ void main() {
       expect(e.skillsUsed, 1);
     });
 
-    test('shields are shared by every file', () {
+    test('firewall protects the device program', () {
       final e = engine([
-        [BlockType.heavyAttack],
-        [BlockType.firewall],
+        [BlockType.heavyAttack, BlockType.firewall],
       ], startFloor: 20);
       e.tick(midBossFirstSkill);
       expect(e.clockDownLeft, 0);
@@ -217,12 +216,20 @@ void main() {
 
   test('one big tick gives the same result as many small ones', () {
     final a = engine([
-      [BlockType.boost, BlockType.heavyAttack, BlockType.jab],
-      [BlockType.firewall, BlockType.normalAttack],
+      [
+        BlockType.boost,
+        BlockType.heavyAttack,
+        BlockType.jab,
+        BlockType.firewall,
+      ],
     ], startFloor: 100);
     final b = engine([
-      [BlockType.boost, BlockType.heavyAttack, BlockType.jab],
-      [BlockType.firewall, BlockType.normalAttack],
+      [
+        BlockType.boost,
+        BlockType.heavyAttack,
+        BlockType.jab,
+        BlockType.firewall,
+      ],
     ], startFloor: 100);
     final c = engine([
       [BlockType.boost, BlockType.heavyAttack, BlockType.jab],
@@ -240,7 +247,7 @@ void main() {
     expect(b.shields, a.shields);
     expect(d.enemyHp, c.enemyHp);
     expect(d.skillsUsed, c.skillsUsed);
-    // The shield file soaks the skills; without it the boss slows us down.
+    // The firewall soaks the skills; without it the boss slows us down.
     expect(c.enemyHp, greaterThan(a.enemyHp));
   });
 

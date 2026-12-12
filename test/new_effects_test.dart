@@ -66,13 +66,22 @@ void main() {
     expect(e.damageOf(run(BlockType.deepStrike)), 52);
   });
 
-  test('parallel attack scales with the number of running files', () {
+  test('extra RAM does not create extra runners for parallel attack', () {
     expect(
       engine([BlockType.parallelHit]).damageOf(run(BlockType.parallelHit)),
       7,
     );
-    final e = engine([BlockType.parallelHit], files: 3);
-    expect(e.damageOf(run(BlockType.parallelHit)), 21);
+    expect(
+      () => engine([BlockType.parallelHit], files: 3),
+      throwsArgumentError,
+    );
+    final e = BattleEngine(
+      hardware: const Hardware(ramGb: [4, 4, 4]),
+      files: const [
+        ProgramFile('x', [BlockType.parallelHit]),
+      ],
+    );
+    expect(e.damageOf(run(BlockType.parallelHit)), 7);
   });
 
   test('solo is x2 only when it is the only block in the file', () {

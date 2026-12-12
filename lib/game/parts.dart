@@ -42,6 +42,48 @@ class PartSpec {
   /// parts on the normal curve.
   final String? role;
 
+  int get grade => switch (kind) {
+    PartKind.cpu =>
+      value < 1.2
+          ? 0
+          : value < 2
+          ? 1
+          : value < 3
+          ? 2
+          : 3,
+    PartKind.ram =>
+      value < 4
+          ? 0
+          : value < 8
+          ? 1
+          : value < 16
+          ? 2
+          : 3,
+    PartKind.ssd =>
+      value < 5
+          ? 0
+          : value < 9
+          ? 1
+          : value < 14
+          ? 2
+          : 3,
+    PartKind.psu =>
+      value < 140
+          ? 0
+          : value < 200
+          ? 1
+          : value < 380
+          ? 2
+          : 3,
+  };
+
+  String get model => switch (kind) {
+    PartKind.cpu => 'VORTEX X${(value * 10).round()}',
+    PartKind.ram => 'NEXUS R${_n(value)}',
+    PartKind.ssd => 'PHANTOM S${_n(value)}',
+    PartKind.psu => 'TITAN P${_n(value)}',
+  };
+
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
@@ -54,7 +96,7 @@ class PartSpec {
 
   String get detail => switch (kind) {
     PartKind.cpu => '処理速度 ${value.toStringAsFixed(1)}x',
-    PartKind.ram => '1ファイルを実行。チップのコスト合計${_n(value)}GBまで',
+    PartKind.ram => 'RAM容量 +${_n(value)}GB',
     PartKind.ssd => 'チップ容量 +${_n(value)}チップ',
     PartKind.psu => '利用可能電力 ${_n(value)}W',
   };
@@ -566,8 +608,4 @@ class Rig {
       price: e['price'] as int,
     );
   }
-
-  /// Index of [p] among the fitted RAM sticks, or -1.
-  int ramIndexOf(OwnedPart p) =>
-      fitted(PartKind.ram).indexWhere((r) => r.id == p.id);
 }

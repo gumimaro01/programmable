@@ -31,7 +31,38 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell>
+    with SingleTickerProviderStateMixin {
+  late final _opacity = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 130),
+    value: 1,
+  );
+  late MainTab _destination = widget.initialTab;
+
+  Future<void> _switch(int index) async {
+    _destination = MainTab.values[index];
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _opacity.value = 1;
+      setState(() => _tab = _destination);
+      return;
+    }
+    if (_tab == _destination) {
+      _opacity.forward();
+      return;
+    }
+    await _opacity.reverse();
+    if (!mounted) return;
+    setState(() => _tab = _destination);
+    _opacity.forward();
+  }
+
+  @override
+  void dispose() {
+    _opacity.dispose();
+    super.dispose();
+  }
+
   late MainTab _tab = widget.initialTab;
 
   @override
@@ -39,18 +70,21 @@ class _HomeShellState extends State<HomeShell> {
     final p = context.pal;
     return Scaffold(
       body: SafeArea(
-        child: IndexedStack(
-          index: _tab.index,
-          children: [
-            const HomeScreen(),
-            const CustomizeScreen(),
-            const ProgramListScreen(),
-            TickerMode(
-              enabled: _tab == MainTab.code,
-              child: const CodeListScreen(),
-            ),
-            const ShopScreen(),
-          ],
+        child: FadeTransition(
+          opacity: _opacity,
+          child: IndexedStack(
+            index: _tab.index,
+            children: [
+              const HomeScreen(),
+              const CustomizeScreen(),
+              const ProgramListScreen(),
+              TickerMode(
+                enabled: _tab == MainTab.code,
+                child: const CodeListScreen(),
+              ),
+              const ShopScreen(),
+            ],
+          ),
         ),
       ),
       // The ad bar sits under the bottom tab bar (spec on Notion, 5.5). Its
@@ -68,8 +102,7 @@ class _HomeShellState extends State<HomeShell> {
               selectedIndex: _tab.index,
               height: 64,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (i) =>
-                  setState(() => _tab = MainTab.values[i]),
+              onDestinationSelected: _switch,
               destinations: [
                 for (final t in MainTab.values)
                   NavigationDestination(

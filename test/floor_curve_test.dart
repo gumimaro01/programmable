@@ -14,11 +14,7 @@ import 'package:programmable/game/parts.dart';
 
 PartSpec shop(String id) => shopParts.firstWhere((p) => p.id == id);
 
-/// Best loadout the shop sells today: Lv5 board, 380W power supply, CPU 3.5x,
-/// SSD 9 and
-/// RAM 24GB + 10GB + 6GB. Found with tool/balance_search.dart: with the
-/// 24GB stick, three big sticks beat six small ones. Built through
-/// [Rig.fit] so it stays legal.
+/// A legal 34GB device whose single program exceeds either stick's capacity.
 Hardware bestHardware() {
   final rig = Rig(boardIndex: boardLevels.length - 1);
   OwnedPart fitted(PartKind k) => rig.fitted(k).first;
@@ -31,7 +27,7 @@ Hardware bestHardware() {
     isNull,
   );
   expect(
-    rig.fit(rig.add(shop('ssd_9')), replacing: fitted(PartKind.ssd)),
+    rig.fit(rig.add(shop('ssd_16')), replacing: fitted(PartKind.ssd)),
     isNull,
   );
   expect(
@@ -39,54 +35,33 @@ Hardware bestHardware() {
     isNull,
   );
   expect(rig.fit(rig.add(shop('ram_10'))), isNull);
-  expect(rig.fit(rig.add(shop('ram_6'))), isNull);
+
   expect(rig.powerUsed, lessThanOrEqualTo(rig.powerLimit));
   return rig.hardware;
 }
 
-/// Strongest files of SSR-or-lower blocks for each RAM size, found by
-/// `tool/balance_search.dart files <gb> 9 --max=ssr --level=5` (the 6GB
-/// file was then swapped for a ファイアウォール file by hand).
-const bigBlocks = [
+const build = [
   BlockType.fullThrottle,
   BlockType.heavyCharge,
   BlockType.pipeline,
+  BlockType.pipeline,
+  BlockType.pipeline,
+  BlockType.heavyCharge,
+  BlockType.pipeline,
   BlockType.backtrack,
-  BlockType.pipeline,
-  BlockType.loop,
-  BlockType.chain,
-  BlockType.heavyCharge,
   BlockType.megaton,
-];
-const midBlocks = [
-  BlockType.heavyCharge,
   BlockType.pipeline,
-  BlockType.megaton,
-];
-
-/// The 6GB stick runs the shield file: big bosses use disruption skills, and
-/// without a ファイアウォール the build times out on the 1000F boss.
-const smallBlocks = [
   BlockType.firewall,
-  BlockType.boost,
-  BlockType.heavyAttack,
+  BlockType.pipeline,
+  BlockType.heavyCharge,
+  BlockType.loop,
+  BlockType.pipeline,
 ];
-
 ProgramFile leveled(String name, List<BlockType> blocks, int level) =>
     ProgramFile(name, blocks, levels: List.filled(blocks.length, level));
 
 /// Fusion level the SSR build is tuned for.
 const int targetLevel = 5;
-
-/// The SSR build with every block at fusion [level].
-List<ProgramFile> bestFiles(Hardware h, {int level = targetLevel}) => [
-  for (final gb in h.ramGb)
-    gb >= 24
-        ? leveled('big.prg', bigBlocks, level)
-        : gb >= 10
-        ? leveled('mid.prg', midBlocks, level)
-        : leveled('small.prg', smallBlocks, level),
-];
 
 /// Runs until the battle ends. Returns the total time when each floor was
 /// entered, by floor. Floors cleared within one tick share its end time.
@@ -114,12 +89,12 @@ void main() {
   test('best gear is the expected loadout', () {
     final h = bestHardware();
     expect(h.cpuSpeed, 3.5);
-    expect(h.ramGb, [24.0, 10.0, 6.0]);
-    expect(h.ssdBlocks, 9);
+    expect(h.ramGb, [24.0, 10.0]);
+    expect(h.ssdBlocks, 16);
   });
 
   test('the build uses only SSR-or-lower blocks', () {
-    for (final b in [...bigBlocks, ...midBlocks, ...smallBlocks]) {
+    for (final b in build) {
       expect(
         b.rarity.index,
         lessThanOrEqualTo(Rarity.ssr.index),
@@ -130,7 +105,10 @@ void main() {
 
   test('SSR +5 clears all 1000 floors; 990F to 1000F takes about 60s', () {
     final h = bestHardware();
-    final e = BattleEngine(hardware: h, files: bestFiles(h));
+    final e = BattleEngine(
+      hardware: h,
+      files: [leveled('main.prg', build, targetLevel)],
+    );
     final entered = runAll(e);
 
     expect(e.state, BattleState.cleared);
@@ -155,19 +133,18 @@ void main() {
 
   test('the same SSR build without fusion does not reach 1000F', () {
     final h = bestHardware();
-    final e = BattleEngine(hardware: h, files: bestFiles(h, level: 0));
+    final e = BattleEngine(hardware: h, files: [leveled('main.prg', build, 0)]);
     runAll(e);
     expect(e.state, BattleState.timeOver);
     expect(e.floor, lessThan(maxFloor));
   });
 
-  test('without a firewall the same build times out on the 1000F boss', () {
+  test('replacing firewall with jab times out on the 1000F boss', () {
     final h = bestHardware();
     final files = [
-      for (final f in bestFiles(h))
-        f.name == 'small.prg'
-            ? leveled('small.prg', const [BlockType.meteor], targetLevel)
-            : f,
+      leveled('main.prg', [
+        for (final b in build) b == BlockType.firewall ? BlockType.jab : b,
+      ], targetLevel),
     ];
     final e = BattleEngine(hardware: h, files: files);
     runAll(e);

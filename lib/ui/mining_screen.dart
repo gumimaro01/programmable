@@ -6,6 +6,7 @@ import '../game/game_state.dart';
 import 'ad_reward.dart';
 import 'hacking_screen.dart';
 import 'widgets.dart';
+import 'shop_art.dart';
 
 /// 06 データマイニング (gacha), opened from the shop. The normal gacha takes
 /// gold or an ad; the rare gacha takes gold or chips (spec on Notion, 5.3).
@@ -41,7 +42,8 @@ String miningButtonLabel(
 }
 
 class _MiningScreenState extends State<MiningScreen> {
-  final _log = <String>['> ready_'];
+  final _log = <String>[];
+  ShopArt get art => _kind == GachaKind.normal ? ShopArt.normal : ShopArt.rare;
   bool _busy = false;
 
   GachaKind get _kind => widget.kind;
@@ -66,12 +68,9 @@ class _MiningScreenState extends State<MiningScreen> {
           ..add('> error: ${error ?? '回せません'}');
         return;
       }
-      _log
-        ..clear()
-        ..add('> mining ${_kind.name} chip data...')
-        ..add('> [##########] 100%');
+      _log.clear();
       for (final BlockType t in got) {
-        _log.add('> 取得: [${rarityOf(t).label}] ${t.label}');
+        _log.add('取得: [${rarityOf(t).label}] ${t.label}');
       }
     });
     // The hacking animation, then back here with the log above.
@@ -92,18 +91,23 @@ class _MiningScreenState extends State<MiningScreen> {
         game.isGachaUnlocked(_kind) &&
         (currency != GachaCurrency.ad || game.adPullsLeft(count) > 0);
     void pull() => _mine(game, count, currency);
+    final ten = count >= 10;
+    final tint = art.tint;
     return Expanded(
-      child: count >= 10
-          ? FilledButton(
-              style: primaryButton(),
-              onPressed: enabled ? pull : null,
-              child: label,
-            )
-          : OutlinedButton(
-              style: secondaryButton(),
-              onPressed: enabled ? pull : null,
-              child: label,
-            ),
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(0, 49),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: enabled ? tint : Colors.transparent),
+          ),
+          backgroundColor: ten ? tint : const Color(0xff10192c),
+          foregroundColor: ten ? const Color(0xff11182b) : tint,
+        ),
+        onPressed: enabled ? pull : null,
+        child: FittedBox(fit: BoxFit.scaleDown, child: label),
+      ),
     );
   }
 
@@ -136,29 +140,32 @@ class _MiningScreenState extends State<MiningScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Container(
-                    constraints: const BoxConstraints(minHeight: 140),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: p.consoleBg,
-                      borderRadius: p.br,
-                      border: p.dark ? Border.all(color: p.line) : null,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final line in _log)
-                          Text(
-                            line,
-                            style: TextStyle(
-                              color: p.consoleFg,
-                              fontSize: Fs.body,
-                              height: 1.5,
+                  _Showcase(art: art, kind: _kind),
+                  if (_log.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: p.consoleBg,
+                        borderRadius: p.br,
+                        border: p.dark ? Border.all(color: p.line) : null,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final line in _log)
+                            Text(
+                              line,
+                              style: TextStyle(
+                                color: p.consoleFg,
+                                fontSize: Fs.body,
+                                height: 1.5,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                   if (locked) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -178,24 +185,43 @@ class _MiningScreenState extends State<MiningScreen> {
                         ),
                         const SizedBox(height: 4),
                         for (final e in rates.entries)
-                          Row(
-                            children: [
-                              Text(
-                                e.key.label,
-                                style: const TextStyle(fontSize: Fs.body),
-                              ),
-                              const Spacer(),
-                              Text(
-                                '${(e.value * 100).toStringAsFixed(1)}%',
-                                style: const TextStyle(fontSize: Fs.body),
-                              ),
-                            ],
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 42,
+                                  child: Text(
+                                    e.key.label,
+                                    style: TextStyle(
+                                      color: Color.lerp(
+                                        p.ink,
+                                        p.rarity(e.key),
+                                        p.dark ? 0.88 : .48,
+                                      ),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: LinearProgressIndicator(
+                                    value: e.value,
+                                    backgroundColor: p.line,
+                                    color: p.rarity(e.key),
+                                    minHeight: 6,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 62,
+                                  child: Text(
+                                    '${(e.value * 100).toStringAsFixed(1)}%',
+                                    textAlign: TextAlign.end,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '10連は${_kind.tenGuarantee.label}以上が1枚以上確定',
-                          style: TextStyle(fontSize: Fs.body, color: p.muted),
-                        ),
                       ],
                     ),
                   ),
@@ -236,6 +262,111 @@ class _MiningScreenState extends State<MiningScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _Showcase extends StatelessWidget {
+  const _Showcase({required this.art, required this.kind});
+  final ShopArt art;
+  final GachaKind kind;
+  @override
+  Widget build(BuildContext context) {
+    final tint = art.tint;
+    final size = (MediaQuery.sizeOf(context).height * .25).clamp(128.0, 228.0);
+    return Container(
+      height: size + 82,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tint.withValues(alpha: .65)),
+        gradient: RadialGradient(
+          radius: .74,
+          colors: [
+            tint,
+            Color.lerp(const Color(0xff10172d), tint, .28)!,
+            const Color(0xff090f20),
+          ],
+          stops: const [0, .53, 1],
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          for (final d in [size * 1.07, size * 1.31, size * 1.62])
+            OverflowBox(
+              maxWidth: d,
+              maxHeight: d,
+              minWidth: d,
+              minHeight: d,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tint.withValues(alpha: .22)),
+                ),
+              ),
+            ),
+          for (var i = 0; i < 22; i++)
+            Align(
+              alignment: Alignment(
+                ((i * 37) % 21 - 10) * .095,
+                ((i * 13) % 19 - 9) * .088,
+              ),
+              child: Icon(
+                i % 4 == 0 ? Icons.auto_awesome : Icons.diamond,
+                size: i % 4 == 0 ? 16 : 4,
+                color: tint.withValues(alpha: .76),
+              ),
+            ),
+          Positioned(
+            top: 12,
+            child: Text(
+              kind == GachaKind.normal
+                  ? 'NORMAL  /  CHIP DRAW'
+                  : 'RARE  /  CHIP DRAW',
+              style: TextStyle(
+                color: tint,
+                fontSize: 12,
+                letterSpacing: 3,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 38,
+            child: Container(
+              width: size * .95,
+              height: 22,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(80),
+                border: Border.all(color: tint, width: 2),
+                boxShadow: [
+                  BoxShadow(color: tint.withValues(alpha: .68), blurRadius: 15),
+                ],
+              ),
+            ),
+          ),
+          Positioned(bottom: 43, child: ShopPicture(art, size)),
+          Positioned(
+            bottom: 9,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              decoration: BoxDecoration(
+                color: tint,
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: Text(
+                '10連は${kind.tenGuarantee.label}以上が1枚以上確定',
+                style: const TextStyle(
+                  color: Color(0xff101629),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
