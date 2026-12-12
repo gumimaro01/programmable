@@ -32,7 +32,7 @@ Future<void> openEditor(WidgetTester tester, GameState state, SavedFile f) {
             DesignTheme.terminal,
             AccentChoice.standard,
           ).toTheme(),
-          home: ProgramEditScreen(file: f),
+          home: BannerFrame(child: ProgramEditScreen(file: f)),
         ),
       ),
     ),
@@ -186,7 +186,7 @@ void main() {
         tester.view.padding = FakeViewPadding(bottom: inset * 2.5);
         tester.view.viewPadding = FakeViewPadding(bottom: inset * 2.5);
         await tester.pumpWidget(ProgrammableApp(state: GameState()));
-        final screen = tester.getSize(find.byType(HomeShell)).height;
+        final screen = tester.getSize(find.byType(BannerFrame)).height;
         final slot = tester.getRect(find.byKey(const Key('adSlot')));
         final ad = tester.getRect(find.byKey(const Key('adBanner')));
         final nav = tester.getRect(find.byType(NavigationBar));

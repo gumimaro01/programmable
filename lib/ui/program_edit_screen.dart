@@ -7,7 +7,6 @@ import '../battle/dps.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'block_query.dart';
-import 'home_shell.dart';
 import 'device_case.dart';
 import 'chip_card.dart';
 import 'program_list_screen.dart';
@@ -217,8 +216,6 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
           ],
         ),
       ),
-      // Same ad space as the main tabs.
-      bottomNavigationBar: AdSlot(showAd: !game.adsRemoved),
     );
   }
 
@@ -297,28 +294,39 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
               onAcceptWithDetails: (d) => _drop(game, d.data, i),
               builder: (context, candidates, _) {
                 final hover = candidates.isNotEmpty;
+                if (hover) {
+                  final incoming = candidates.first;
+                  final source = incoming is _PlacedDrag
+                      ? game.block(file.blockIds[incoming.index])
+                      : null;
+                  final kind = incoming is CardKind
+                      ? incoming
+                      : (type: source!.type, level: source.level);
+                  return Row(
+                    children: [
+                      _RowNumber(i, type: kind.type),
+                      Expanded(
+                        child: _Cartridge(
+                          type: kind.type,
+                          level: kind.level,
+                          highlight: true,
+                        ),
+                      ),
+                    ],
+                  );
+                }
                 if (i >= file.blockIds.length) {
-                  return _EmptySlot(index: i, highlight: hover);
+                  return _EmptySlot(index: i, highlight: false);
                 }
                 final b = game.block(file.blockIds[i]);
-                Widget row({bool hover = false}) => Row(
-                  children: [
-                    _RowNumber(i, type: b.type),
-                    Expanded(
-                      child: _BlockRow(
-                        type: b.type,
-                        level: b.level,
-                        highlight: hover,
-                      ),
-                    ),
-                  ],
-                );
                 return Row(
                   children: [
                     Expanded(
                       child: LongPressDraggable<_PlacedDrag>(
                         key: Key('placed-$i'),
                         data: _PlacedDrag(i),
+                        maxSimultaneousDrags: 1,
+                        dragAnchorStrategy: pointerDragAnchorStrategy,
                         delay: const Duration(milliseconds: 150),
                         // Let go outside the rows: the block comes off.
                         onDraggableCanceled: (_, _) {
@@ -326,19 +334,40 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                             game.removeBlockAt(file, i);
                           }
                         },
-                        feedback: Material(
-                          type: MaterialType.transparency,
-                          child: SizedBox(
-                            width: MediaQuery.sizeOf(context).width - 70,
-                            height: programRowHeight,
-                            child: Theme(data: Theme.of(context), child: row()),
-                          ),
+                        feedback: _FloatingChip(type: b.type, level: b.level),
+                        childWhenDragging: _EmptySlot(
+                          index: i,
+                          highlight: false,
                         ),
-                        childWhenDragging: Opacity(opacity: 0.3, child: row()),
                         child: GestureDetector(
                           onTap: () =>
                               showBlockPopup(context, b.type, level: b.level),
-                          child: row(hover: hover),
+                          child: Row(
+                            children: [
+                              _RowNumber(i, type: b.type),
+                              Expanded(
+                                child: TweenAnimationBuilder<double>(
+                                  key: ValueKey(b.id),
+                                  duration: Duration(
+                                    milliseconds:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? 0
+                                        : 190,
+                                  ),
+                                  curve: Curves.easeOutCubic,
+                                  tween: Tween(begin: 1, end: 0),
+                                  builder: (_, v, child) => Transform.translate(
+                                    offset: Offset(15 * v, 0),
+                                    child: child,
+                                  ),
+                                  child: _Cartridge(
+                                    type: b.type,
+                                    level: b.level,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -530,75 +559,176 @@ class _EmptySlot extends StatelessWidget {
 
 /// A placed block: tag, name and cost on the left, its effect in up to two
 /// lines on the right.
-class _BlockRow extends StatelessWidget {
-  const _BlockRow({required this.type, this.level = 0, this.highlight = false});
-
+class _FloatingChip extends StatelessWidget {
+  const _FloatingChip({required this.type, required this.level});
   final BlockType type;
   final int level;
+  @override
+  Widget build(BuildContext context) => FractionalTranslation(
+    translation: const Offset(-.5, -1.16),
+    child: Transform.rotate(
+      angle: -.055,
+      child: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          width: 204,
+          height: 56,
+          child: _Cartridge(
+            type: type,
+            level: level,
+            highlight: true,
+            floating: true,
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
-  /// A dragged block is over this row.
-  final bool highlight;
-
+/// The same physical cartridge appears in the tray, under the finger and in the device.
+class _Cartridge extends StatelessWidget {
+  const _Cartridge({
+    required this.type,
+    required this.level,
+    this.highlight = false,
+    this.floating = false,
+    this.count,
+  });
+  final BlockType type;
+  final int level;
+  final bool highlight, floating;
+  final String? count;
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final rare = p.rarity(rarityOf(type));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    final rare = context.pal.rarity(type.rarity);
+    final accent = highlight ? const Color(0xff73ffdf) : rare;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      padding: const EdgeInsets.fromLTRB(4, 2, 6, 2),
       decoration: BoxDecoration(
-        color: highlight ? p.accent.withValues(alpha: 0.15) : p.surface,
-        border: Border.all(
-          color: highlight ? p.accent : rare,
-          width: p.border + (highlight ? 1.5 : 0.5),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: accent, width: highlight ? 2 : 1),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(rare, Colors.white, .24)!,
+            Color.lerp(rare, const Color(0xff142537), .76)!,
+            const Color(0xff0b1220),
+            const Color(0xff34415a),
+          ],
+          stops: const [0, .12, .87, 1],
         ),
-        boxShadow: p.glowOf(rare, blur: 6),
-        borderRadius: p.br,
+        boxShadow: [
+          BoxShadow(
+            blurRadius: highlight ? 12 : 3,
+            color: highlight ? accent.withValues(alpha: .6) : Colors.black54,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 104,
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (int i = 0; i < 5; i++)
+                Container(
+                  height: 3,
+                  width: 6,
+                  margin: const EdgeInsets.symmetric(vertical: 1),
+                  color: const Color(0xffffd67a),
+                ),
+            ],
+          ),
+          const SizedBox(width: 4),
+          if (count != null || floating)
+            Container(
+              width: 27,
+              height: 29,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: chipBodyColors[type.category],
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: Colors.white38),
+              ),
+              child: Icon(chipGlyph(type), size: 19, color: Colors.white),
+            ),
+          const SizedBox(width: 5),
+          Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    BlockTag(type),
-                    const Spacer(),
-                    Text(
-                      '${gb(type.costGb)}GB',
-                      style: TextStyle(color: p.muted, fontSize: Fs.caption),
-                    ),
-                  ],
+                Flexible(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            blockName(type, level),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${gb(type.costGb)}GB',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  blockName(type, level),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: p.ink,
-                    fontWeight: FontWeight.bold,
-                    fontSize: Fs.body,
+                Flexible(
+                  child: FittedBox(
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [
+                        ChipBadge(type),
+                        const SizedBox(width: 4),
+                        ChipBadge(type, rank: true),
+                        if (count != null) ...[
+                          const SizedBox(width: 7),
+                          Text(
+                            count!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              blockDescription(type,level),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: p.muted,
-                fontSize: Fs.caption,
-                height: 1.25,
+          if (count == null) ...[
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                blockDescription(type, level),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10,
+                  height: 1.25,
+                  color: Color(0xffd1dfef),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -711,14 +841,8 @@ class _OwnedPanel extends StatelessWidget {
       // Up / down starts a drag; sideways scrolls the list.
       affinity: Axis.vertical,
       maxSimultaneousDrags: free > 0 ? 1 : 0,
-      feedback: Material(
-        type: MaterialType.transparency,
-        child: SizedBox(
-          width: 170,
-          height: _chipHeight,
-          child: Theme(data: Theme.of(context), child: chip()),
-        ),
-      ),
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: _FloatingChip(type: c.type, level: c.level),
       childWhenDragging: Opacity(opacity: 0.4, child: chip()),
       child: chip(
         onTap: () => showBlockPopup(
@@ -750,61 +874,14 @@ class _OwnedChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final usable = free > 0;
     return InkWell(
       onTap: onTap,
-      borderRadius: p.br,
-      child: Container(
-        width: 170,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: usable ? p.surface : p.track,
-          border: Border.all(
-            color: usable ? p.rarity(rarityOf(type)) : p.line,
-            width: p.border,
-          ),
-          borderRadius: p.br,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              chipGlyph(type),
-              size: 18,
-              color: usable ? chipBodyColors[type.category] : p.muted,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      blockName(type, level),
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: Fs.body,
-                        fontWeight: FontWeight.bold,
-                        color: usable ? p.ink : p.muted,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${gb(type.costGb)}GB',
-                    style: TextStyle(
-                      fontSize: Fs.caption,
-                      color: usable ? p.ink : p.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              usable ? '$free/$owned' : '使用中',
-              style: TextStyle(fontSize: Fs.caption, color: p.muted),
-            ),
-          ],
+      child: Opacity(
+        opacity: free > 0 ? 1 : .55,
+        child: _Cartridge(
+          type: type,
+          level: level,
+          count: free > 0 ? '$free/$owned' : '使用中',
         ),
       ),
     );

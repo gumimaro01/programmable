@@ -158,9 +158,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
       Rarity.xr: Color(0xFFFF5FA2),
     },
     categoryColors: {
-      BlockCategory.attack: Color(0xFFFF6B6B),
-      BlockCategory.special: Color(0xFFC084FC),
-      BlockCategory.mod: Color(0xFF38BDF8),
+      BlockCategory.attack: Color(0xFFFF8076),
+      BlockCategory.special: Color(0xFF42EDDA),
+      BlockCategory.mod: Color(0xFFEEF3FF),
     },
   );
 
@@ -227,8 +227,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     },
     categoryColors: {
       BlockCategory.attack: Color(0xFFE5484D),
-      BlockCategory.special: Color(0xFF8E4EC6),
-      BlockCategory.mod: Color(0xFF12A594),
+      BlockCategory.special: Color(0xFF00776F),
+      BlockCategory.mod: Color(0xFF354269),
     },
   );
 

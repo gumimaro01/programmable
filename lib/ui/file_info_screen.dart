@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../game/game_state.dart';
 import 'file_icons.dart';
-import 'home_shell.dart';
 import 'widgets.dart';
 
 /// New file / ファイル情報編集: name (required), description, icon and icon
@@ -196,7 +195,6 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: AdSlot(showAd: !game.adsRemoved),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:programmable/ui/widgets.dart' show BlockDetailBody;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/main.dart';
@@ -24,6 +25,10 @@ void main() {
     );
     await t.tap(find.byKey(const Key('chip-normalAttack-0')));
     await t.pumpAndSettle();
+    final detail = find.byType(BlockDetailBody);
+    final category = find.descendant(of: detail, matching: find.text('ATK'));
+    final rank = find.descendant(of: detail, matching: find.text('C'));
+    expect(t.getCenter(category).dx, lessThan(t.getCenter(rank).dx));
     await t.tap(find.byTooltip('詳細を閉じる'));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('fuse-chip')), findsNothing);
@@ -86,7 +91,7 @@ void main() {
     await t.tap(button);
     await t.pump();
     final notice = find.byKey(const Key('fusion-notice'));
-    expect(t.getCenter(notice), const Offset(195, 422));
+    expect(t.getCenter(notice), t.getCenter(find.byType(Navigator)));
     await t.pump(const Duration(seconds: 2));
     await t.pumpAndSettle();
     expect(notice, findsNothing);

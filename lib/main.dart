@@ -58,7 +58,7 @@ class ProgrammableApp extends StatelessWidget {
                     value: palette.dark
                         ? SystemUiOverlayStyle.light
                         : SystemUiOverlayStyle.dark,
-                    child: TransferGate(child: child!),
+                    child: BannerFrame(child: TransferGate(child: child!)),
                   ),
               home: const HomeShell(),
             );

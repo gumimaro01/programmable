@@ -509,19 +509,19 @@ class BlockCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    BlockTag(type, inverted: active),
+                    ChipBadge(type),
                     const Spacer(),
-                    Text(
-                      rarityOf(type).label,
-                      style: TextStyle(
-                        fontSize: Fs.caption,
-                        fontWeight: FontWeight.bold,
-                        color: active ? p.onAccent : rare,
-                      ),
-                    ),
+                    ChipBadge(type, rank: true),
                   ],
                 ),
-                const Spacer(),
+                Expanded(
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Icon(chipGlyph(type), size: 26, color: fg),
+                    ),
+                  ),
+                ),
                 Text(
                   type.label,
                   maxLines: 2,
@@ -660,7 +660,7 @@ class BlockDetailBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rare = context.pal.rarity(type.rarity);
-    final body = chipBodyColors[type.category]!;
+    final body = Color.lerp(rare, const Color(0xff141c28), .52)!;
     return Container(
       padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
       decoration: BoxDecoration(
@@ -701,15 +701,7 @@ class BlockDetailBody extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 15,
-                      backgroundColor: body,
-                      child: Icon(
-                        chipGlyph(type),
-                        size: 19,
-                        color: Colors.white,
-                      ),
-                    ),
+                    ChipBadge(type, large: true),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -722,14 +714,7 @@ class BlockDetailBody extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      '${blockTag(type)}  ${type.rarity.label}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color.lerp(rare, Colors.white, .24),
-                        fontSize: 12,
-                      ),
-                    ),
+                    ChipBadge(type, rank: true, large: true),
                     if (onClose != null)
                       IconButton(
                         tooltip: '詳細を閉じる',

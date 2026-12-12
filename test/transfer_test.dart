@@ -140,6 +140,11 @@ void main() {
         ),
       );
       await openSettings(tester);
+      await tester.scrollUntilVisible(
+        find.text('引き継ぎ'),
+        140,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('引き継ぎ'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('はい'));
