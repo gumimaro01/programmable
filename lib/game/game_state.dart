@@ -299,6 +299,10 @@ class GameState extends ChangeNotifier {
   bool bgmOn = true;
   bool seOn = true;
 
+  /// Loudness of the music and the effects, 0 (silent) to 1 (full).
+  double bgmVolume = 1;
+  double seVolume = 1;
+
   int _adSingleDay = -1;
   int _adSingleUsed = 0;
   int _adTenWeek = -1;
@@ -750,6 +754,8 @@ class GameState extends ChangeNotifier {
       'accent': accent.name,
       'bgm': bgmOn,
       'se': seOn,
+      'bgmVolume': bgmVolume,
+      'seVolume': seVolume,
     },
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
@@ -847,6 +853,8 @@ class GameState extends ChangeNotifier {
     // Older saves have no sound settings: both on.
     bgmOn = settings['bgm'] as bool? ?? true;
     seOn = settings['se'] as bool? ?? true;
+    bgmVolume = ((settings['bgmVolume'] as num?) ?? 1).toDouble().clamp(0, 1);
+    seVolume = ((settings['seVolume'] as num?) ?? 1).toDouble().clamp(0, 1);
     bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
     needsTutorial = json["needsTutorial"] == true;
     // Older saves have no start floor; locked values fall back to 1F.
@@ -990,6 +998,20 @@ class GameState extends ChangeNotifier {
   void setSeOn(bool value) {
     if (seOn == value) return;
     seOn = value;
+    notifyListeners();
+  }
+
+  void setBgmVolume(double value) {
+    value = value.clamp(0, 1);
+    if (bgmVolume == value) return;
+    bgmVolume = value;
+    notifyListeners();
+  }
+
+  void setSeVolume(double value) {
+    value = value.clamp(0, 1);
+    if (seVolume == value) return;
+    seVolume = value;
     notifyListeners();
   }
 
