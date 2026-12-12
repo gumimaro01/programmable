@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../audio/sound.dart';
 import '../battle/balance.dart';
 import '../battle/battle_engine.dart';
 import '../battle/hardware.dart';
@@ -44,7 +45,10 @@ class BattleScreen extends StatefulWidget {
 }
 
 class _BattleScreenState extends State<BattleScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, MusicZone {
+  @override
+  Bgm get music => Bgm.breach;
+
   late final BattleEngine _engine;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
@@ -56,6 +60,9 @@ class _BattleScreenState extends State<BattleScreen>
   bool _finished = false;
   double _burst = 0;
   int _defeated = 0;
+
+  /// Whole seconds left at the last tick, for the countdown beeps.
+  int _secondsLeft = 99;
 
   /// Debug fast-forward (x1 / x4).
   double _speed = 1;
@@ -70,6 +77,37 @@ class _BattleScreenState extends State<BattleScreen>
       startFloor: widget.startFloor,
     );
     _ticker = createTicker(_onTick)..start();
+    if (_engine.rank != EnemyRank.normal) Sound.fx(Sfx.bossAlert);
+  }
+
+  /// Sounds for one tick: hits, a defeated enemy, a boss coming in, the
+  /// boss's disruption, the last five seconds and the end of the run.
+  void _sound(List<BattleEvent> events, int floorBefore, int skillsBefore) {
+    final e = _engine;
+    if (e.skillsUsed > skillsBefore) Sound.fx(Sfx.disrupt);
+    final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
+    if (damage > 0) {
+      final heavy = e.enemyMaxHp > 0 && damage >= e.enemyMaxHp * 0.12;
+      Sound.fx(heavy ? Sfx.heavyHit : Sfx.hit);
+    }
+    if (floorBefore != e.floor || e.state == BattleState.cleared) {
+      Sound.fx(Sfx.enemyDown);
+      if (e.state == BattleState.cleared) {
+        Sound.fx(Sfx.victory);
+      } else if (e.rank != EnemyRank.normal) {
+        Sound.fx(Sfx.bossAlert);
+      }
+      _secondsLeft = 99;
+    }
+    if (e.state == BattleState.timeOver) {
+      Sound.fx(Sfx.defeat);
+      return;
+    }
+    final left = e.timeLeft.ceil();
+    if (e.state == BattleState.running && left < _secondsLeft) {
+      if (left <= 5 && left > 0) Sound.fx(Sfx.timeWarn);
+      _secondsLeft = left;
+    }
   }
 
   void _onTick(Duration now) {
@@ -93,8 +131,10 @@ class _BattleScreenState extends State<BattleScreen>
       (dt.clamp(0, 0.1)) * _speed,
       onActivation: (chip) {
         _pulse = 1;
+        Sound.fx(Sfx.chipRun);
       },
     );
+    _sound(events, before, skillsBefore);
     setState(() {
       _counter = _engine.skillsUsed > skillsBefore
           ? 1

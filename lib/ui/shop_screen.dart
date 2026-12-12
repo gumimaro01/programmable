@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
+
 import '../game/game_state.dart';
 import '../services/purchase_service.dart';
 import '../services/services.dart';
@@ -15,6 +17,7 @@ class ShopScreen extends StatelessWidget {
     final store = ServicesScope.of(context).purchases;
     final bought = await store.buyRemoveAds();
     if (bought) game.setAdsRemoved(true);
+    Sound.fx(bought ? Sfx.buy : Sfx.error);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(bought ? '広告除去を購入しました' : '購入できませんでした')),
@@ -28,6 +31,7 @@ class ShopScreen extends StatelessWidget {
     final store = ServicesScope.of(context).purchases;
     final owned = await store.restoreRemoveAds();
     if (owned) game.setAdsRemoved(true);
+    Sound.fx(owned ? Sfx.reward : Sfx.error);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(owned ? '広告除去を復元しました' : '復元できる購入はありませんでした')),

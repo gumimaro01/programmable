@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
+
 import 'guide.dart';
 
 import '../battle/blocks.dart';
@@ -59,7 +61,13 @@ class _SynthesisState extends State<SynthesisScreen> {
         chipIds: inputs.map((b) => b.id).toList(),
       );
       setState(selected.clear);
+      Sound.fx(reward == null ? Sfx.error : Sfx.fuse);
       if (reward != null) {
+        final rarity = reward.rarity;
+        Sound.instance.play(
+          revealFor(rarity),
+          delay: const Duration(milliseconds: 650),
+        );
         await showDialog<void>(
           context: context,
           barrierDismissible: false,

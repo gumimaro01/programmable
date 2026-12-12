@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
+
 import '../battle/balance.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
@@ -133,7 +135,9 @@ class HomeScreen extends StatelessWidget {
                       onPressed: game.dailyBonusAvailable
                           ? () async {
                               if (await earnAdReward(context, game)) {
-                                game.claimDailyBonus();
+                                if (game.claimDailyBonus()) {
+                                  Sound.fx(Sfx.reward);
+                                }
                               }
                             }
                           : null,
@@ -162,6 +166,7 @@ class HomeScreen extends StatelessWidget {
                           ? null
                           : () {
                               PracticeScope.done(context, 'dive');
+                              Sound.fx(Sfx.dive);
                               Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => BattleScreen(
@@ -230,7 +235,9 @@ class HomeScreen extends StatelessWidget {
     );
     if (file == null || !context.mounted) return;
     final error = game.selectProgram(file);
+    if (error == null) Sound.fx(Sfx.equip);
     if (error != null) {
+      Sound.fx(Sfx.error);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error)));
     }
@@ -275,7 +282,10 @@ class _StartFloorPicker extends StatelessWidget {
                       ),
                     ),
                     selected: f == game.startFloor,
-                    onSelected: (_) => game.setStartFloor(f),
+                    onSelected: (_) {
+                      Sound.fx(Sfx.toggle);
+                      game.setStartFloor(f);
+                    },
                   ),
                 ),
             ],

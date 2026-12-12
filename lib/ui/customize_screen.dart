@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
+
 import 'guide.dart';
 
 import '../game/catalog.dart';
@@ -40,7 +42,16 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
     _kind = null;
     _replacing = null;
   });
-  void _finish(String? error) {
+
+  /// [removing] picks the sound when it works: fitted or taken off.
+  void _finish(String? error, {bool removing = false}) {
+    Sound.fx(
+      error != null
+          ? Sfx.error
+          : removing
+          ? Sfx.unequip
+          : Sfx.equip,
+    );
     if (error != null) {
       _toast(context, error);
     } else {
@@ -95,12 +106,14 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
             ),
             if (target != null && game.rig.removeError(target) == null)
               TextButton(
-                onPressed: () => _finish(game.removePart(target)),
+                onPressed: () =>
+                    _finish(game.removePart(target), removing: true),
                 child: const Text('外す'),
               ),
             if (program && game.selectedProgram != null)
               TextButton(
-                onPressed: () => _finish(game.selectProgram(null)),
+                onPressed: () =>
+                    _finish(game.selectProgram(null), removing: true),
                 child: const Text('解除'),
               ),
             if (program) Text('合計 ${gb(game.maxRamGb)}GB'),
@@ -142,7 +155,8 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                 child: DragTarget<OwnedPart>(
                   key: const Key('spare-drop'),
                   onWillAcceptWithDetails: (d) => game.rig.isFitted(d.data),
-                  onAcceptWithDetails: (d) => _finish(game.removePart(d.data)),
+                  onAcceptWithDetails: (d) =>
+                      _finish(game.removePart(d.data), removing: true),
                   builder: (context, candidates, _) => Container(
                     color: candidates.isEmpty
                         ? null
@@ -538,6 +552,8 @@ Widget _dragPart(OwnedPart part, Widget child, {bool immediate = false}) =>
         if (immediate) {
           return Draggable<OwnedPart>(
             data: part,
+            onDragStarted: () => Sound.fx(Sfx.dragStart),
+            onDraggableCanceled: (_, _) => Sound.fx(Sfx.cancel),
             maxSimultaneousDrags: 1,
             dragAnchorStrategy: pointerDragAnchorStrategy,
             feedback: feedback,
@@ -547,6 +563,8 @@ Widget _dragPart(OwnedPart part, Widget child, {bool immediate = false}) =>
         }
         return LongPressDraggable<OwnedPart>(
           data: part,
+          onDragStarted: () => Sound.fx(Sfx.dragStart),
+          onDraggableCanceled: (_, _) => Sound.fx(Sfx.cancel),
           maxSimultaneousDrags: 1,
           dragAnchorStrategy: pointerDragAnchorStrategy,
           feedback: feedback,

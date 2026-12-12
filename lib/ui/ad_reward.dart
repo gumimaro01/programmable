@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
 import '../game/game_state.dart';
 import '../services/services.dart';
 
@@ -11,6 +12,7 @@ Future<bool> earnAdReward(BuildContext context, GameState game) async {
   final ads = ServicesScope.of(context).ads;
   final watched = await ads.showRewarded(context);
   if (!watched && context.mounted) {
+    Sound.fx(Sfx.error);
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('今は広告がありません。時間をおいてお試しください')));

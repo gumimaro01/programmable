@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
 import 'guide.dart';
 
 import '../battle/battle_engine.dart';
@@ -41,10 +42,22 @@ class ResultScreen extends StatefulWidget {
   State<ResultScreen> createState() => _ResultScreenState();
 }
 
-class _ResultScreenState extends State<ResultScreen> {
+class _ResultScreenState extends State<ResultScreen> with MusicZone {
+  @override
+  Bgm get music => Bgm.lobby;
+
   /// 報酬2倍 can be claimed once per run.
   bool _doubled = false;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the battle's end sound has had its moment.
+    if ((widget.goldEarned ?? 0) > 0 || (widget.chipsEarned ?? 0) > 0) {
+      Sound.instance.play(Sfx.reward, delay: const Duration(milliseconds: 900));
+    }
+  }
 
   Future<void> _double() async {
     final game = GameScope.of(context);
@@ -54,6 +67,7 @@ class _ResultScreenState extends State<ResultScreen> {
     setState(() => _busy = false);
     if (!ok || _doubled) return;
     game.claimDoubleReward((gold: widget.goldEarned!, chips: 0));
+    Sound.fx(Sfx.reward);
     setState(() => _doubled = true);
   }
 
