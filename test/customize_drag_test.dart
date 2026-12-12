@@ -115,7 +115,7 @@ void main() {
     state.buyPart(shopParts.firstWhere((s) => s.id == 'cpu_1_2'));
     await openCustomize(tester, state);
     final spare = state.rig.spare(PartKind.cpu).single;
-    await tester.tap(find.text('CPU 1.0x'));
+    await tester.tap(find.text('CPU 0.8x'));
     await tester.pumpAndSettle();
     expect(find.textContaining('アイコンをドラッグ'), findsOneWidget);
     await tester.tap(find.byKey(Key('spare-${spare.id}')));
@@ -161,7 +161,7 @@ void main() {
       expect(state.maxRamGb, 8);
       await t.ensureVisible(find.byKey(const Key('program-slot-0')));
       expect(find.byKey(const Key('program-slot-1')), findsNothing);
-      expect(find.text('RAM 4 / 8GB'), findsOneWidget);
+      expect(find.text('RAM 3 / 8GB'), findsOneWidget);
     },
   );
 

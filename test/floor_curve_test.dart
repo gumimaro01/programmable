@@ -3,7 +3,8 @@
 //   clears all 1000 floors,
 // - from 990F, that build clears 1000F in about one minute,
 // - the same build without fusion does not reach 1000F, and
-// - the starting gear stops at the 100F boss,
+// - the starting gear (通常攻撃 only, CPU 0.8x) stops at the 20F mid-boss,
+//   and the next CPU (1.0x) gets past it,
 // - on the fullest legal rig (1100W, 6 x 24GB RAM, 48 chips), LR/XR
 //   chip-count builds at +0 still do not reach 1000F, and
 // - the secret ZR chips at +0 clear 1000F about as fast as SSR +5 (strong,
@@ -117,11 +118,12 @@ List<BlockType> repeat(List<BlockType> unit, int n) => [
 void main() {
   test('HP curve values', () {
     expect(enemyHpForFloor(1), 60);
-    expect(enemyHpForFloor(10), 247);
-    expect(enemyHpForFloor(90), 1919);
-    expect(enemyHpForFloor(100), 5884);
-    expect(enemyHpForFloor(995), 35305);
-    expect(enemyHpForFloor(1000), 285884);
+    expect(enemyHpForFloor(10), 517);
+    expect(enemyHpForFloor(20), 673);
+    expect(enemyHpForFloor(90), 2221);
+    expect(enemyHpForFloor(100), 6692);
+    expect(enemyHpForFloor(995), 35504);
+    expect(enemyHpForFloor(1000), 287484);
   });
 
   test('best gear is the expected loadout', () {
@@ -190,16 +192,31 @@ void main() {
     expect(e.floor, maxFloor);
   });
 
-  test('starting gear stops at the 100F boss', () {
+  test('starting gear stops at the 20F mid-boss', () {
     final e = BattleEngine(
       hardware: Hardware.initial,
       files: const [
-        ProgramFile('start.prg', [BlockType.boost, BlockType.heavyAttack]),
+        ProgramFile('main.prg', [
+          BlockType.normalAttack,
+          BlockType.normalAttack,
+          BlockType.normalAttack,
+        ]),
       ],
     );
     runAll(e);
     expect(e.state, BattleState.timeOver);
-    expect(e.floor, 100);
+    expect(e.floor, 20);
+  });
+
+  test('CPU 1.0x with the starter program gets past 20F', () {
+    final e = BattleEngine(
+      hardware: const Hardware(cpuSpeed: 1.0),
+      files: const [
+        ProgramFile('main.prg', [BlockType.normalAttack]),
+      ],
+    );
+    runAll(e);
+    expect(e.floor, greaterThan(20));
   });
 
   test('the fullest rig is legal: 144GB RAM, 48 chips, CPU 3.5x', () {

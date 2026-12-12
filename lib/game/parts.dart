@@ -18,8 +18,8 @@ enum PartKind {
 /// A power supply uses none: it provides the budget the other parts share.
 ///
 /// Prices, power and values are PLACEHOLDERS except the initial parts' values
-/// and power (spec: CPU 1.0x 30W, RAM 4GB 30W, SSD 4 blocks 20W, 100W power
-/// supply). The power numbers are the old hard costs x10.
+/// and power (spec: RAM 4GB 30W, SSD 4 blocks 20W, 100W power supply; the
+/// starter CPU is the 0.8x 20W VORTEX Mrk-1). The power numbers are the old hard costs x10.
 class PartSpec {
   const PartSpec({
     required this.id,
@@ -121,6 +121,16 @@ const cpu10 = PartSpec(
   power: 30,
   price: 1000,
 );
+
+/// The starter CPU (VORTEX Mrk-1): the slowest model, sold as 省電力.
+const cpu08 = PartSpec(
+  id: 'cpu_0_8',
+  kind: PartKind.cpu,
+  value: 0.8,
+  power: 20,
+  price: 500,
+  role: '省電力',
+);
 const ram4 = PartSpec(
   id: 'ram_4',
   kind: PartKind.ram,
@@ -156,14 +166,7 @@ final Map<String, PartSpec> partCatalog = {for (final s in shopParts) s.id: s};
 /// - 最上位: the strongest model, for the last HARD levels.
 const shopParts = <PartSpec>[
   cpu10,
-  PartSpec(
-    id: 'cpu_0_8',
-    kind: PartKind.cpu,
-    value: 0.8,
-    power: 20,
-    price: 500,
-    role: '省電力',
-  ),
+  cpu08,
   PartSpec(
     id: 'cpu_1_2',
     kind: PartKind.cpu,
@@ -446,7 +449,7 @@ class OwnedPart {
 /// Owned parts and what is fitted to the HARD. Pure logic, no UI.
 class Rig {
   Rig({
-    List<PartSpec> fitted = const [cpu10, ram4, ssd4, psu100],
+    List<PartSpec> fitted = const [cpu08, ram4, ssd4, psu100],
     this.boardIndex = 0,
   }) {
     for (final s in fitted) {
@@ -626,7 +629,7 @@ class Rig {
     _nextId = savedNext > maxId ? savedNext : maxId + 1;
     final legacyPsu = partCatalog[legacyPsuIds[boardIndex]]!;
     for (final (kind, starter) in [
-      (PartKind.cpu, cpu10),
+      (PartKind.cpu, cpu08),
       (PartKind.ram, ram4),
       (PartKind.ssd, ssd4),
       (PartKind.psu, legacyPsu),

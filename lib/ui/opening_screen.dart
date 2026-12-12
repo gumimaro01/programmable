@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../audio/sound.dart';
+import 'opening_story.dart';
 import 'theme.dart';
 
 /// Shows the opening screen until the player taps, then fades to [child]
@@ -34,12 +35,17 @@ class _OpeningGateState extends State<OpeningGate> {
   );
 }
 
-/// The title screen: "PROGRAMMABLE" typed out over a boot log and a grid,
-/// in the colours of the chosen design. Drawn only with text and paint.
-/// Tapping anywhere calls [onStart].
+/// The opening: first the story as a comic ([storyPages]), then the title
+/// screen, "PROGRAMMABLE" typed out over a boot log and a grid, in the
+/// colours of the chosen design. Drawn only with text and paint.
 ///
-/// The ホーム music is asked for here; it starts on that first tap, since
-/// no sound may play before one (see [Sound.unlock]).
+/// In the story a tap shows the next panel (panels also come on their own
+/// after [panelSeconds]); SKIP jumps to the title. On the title a tap
+/// calls [onStart]. Every tap clicks.
+///
+/// The ホーム music plays from here. On phones it starts with the app; on
+/// the web it starts on the first tap, since browsers allow no sound
+/// before one (see [Sound.unlock]).
 class OpeningScreen extends StatefulWidget {
   const OpeningScreen({super.key, required this.onStart});
   final VoidCallback onStart;
@@ -57,6 +63,9 @@ const _bootLog = [
   '> READY',
 ];
 
+/// Seconds a story panel stays before the next one comes on its own.
+const double panelSeconds = 4.5;
+
 class _OpeningScreenState extends State<OpeningScreen>
     with SingleTickerProviderStateMixin, MusicZone {
   @override
@@ -67,9 +76,19 @@ class _OpeningScreenState extends State<OpeningScreen>
 
   /// Seconds since the screen opened.
   double _t = 0;
-  late final Ticker _ticker = createTicker(
-    (elapsed) => setState(() => _t = elapsed.inMicroseconds / 1e6),
-  );
+
+  /// The story page and how many of its panels are up; [_page] past the
+  /// last page means the title is showing.
+  int _page = 0, _shown = 1;
+
+  /// When the newest panel (or the title) came up, in [_t] seconds.
+  double _since = 0;
+
+  bool get _inStory => _page < storyPages.length;
+  late final Ticker _ticker = createTicker((elapsed) {
+    setState(() => _t = elapsed.inMicroseconds / 1e6);
+    if (_inStory && _t - _since >= panelSeconds) _next(sound: false);
+  });
   bool _tapped = false;
 
   @override
@@ -83,6 +102,30 @@ class _OpeningScreenState extends State<OpeningScreen>
     _ticker.dispose();
     super.dispose();
   }
+
+  /// Shows the next panel, the next page, or the title after the last.
+  void _next({bool sound = true}) {
+    if (sound) Sound.fx(Sfx.tap);
+    setState(() {
+      _since = _t;
+      if (_shown < storyPages[_page].length) {
+        _shown++;
+      } else {
+        _page++;
+        _shown = 1;
+      }
+    });
+  }
+
+  void _skip() {
+    Sound.fx(Sfx.tap);
+    setState(() {
+      _page = storyPages.length;
+      _since = _t;
+    });
+  }
+
+  void _tap() => _inStory ? _next() : _start();
 
   void _start() {
     if (_tapped) return;
@@ -100,20 +143,70 @@ class _OpeningScreenState extends State<OpeningScreen>
       body: GestureDetector(
         key: const Key('opening'),
         behavior: HitTestBehavior.opaque,
-        onTap: _start,
+        onTap: _tap,
         child: Builder(
           builder: (context) {
             // Reduced motion: everything shown at once, nothing moves.
             final t = still ? 0.0 : _t;
+            final shown = still ? 0.0 : _t - _since;
             final intro = still
                 ? 1.0
-                : (t * 1000 / _intro.inMilliseconds).clamp(0.0, 1.0);
+                : (shown * 1000 / _intro.inMilliseconds).clamp(0.0, 1.0);
             return CustomPaint(
               painter: _GridPainter(p, t),
-              child: SafeArea(child: _content(p, t, intro)),
+              child: SafeArea(
+                child: _inStory ? _story(p, t, shown) : _content(p, t, intro),
+              ),
             );
           },
         ),
+      ),
+    );
+  }
+
+  /// The story page with its page number, a tap hint and SKIP.
+  Widget _story(AppPalette p, double t, double age) {
+    final label = TextStyle(
+      fontFamily: appFont,
+      fontSize: Fs.caption,
+      letterSpacing: 2,
+      color: p.muted,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text('STORY  ${_page + 1} / ${storyPages.length}', style: label),
+              const Spacer(),
+              TextButton(
+                key: const Key('opening-skip'),
+                onPressed: _skip,
+                child: Text('SKIP >>', style: label.copyWith(color: p.accent)),
+              ),
+            ],
+          ),
+          Expanded(
+            child: StoryPage(
+              key: ValueKey('story-page-$_page'),
+              page: _page,
+              shown: _shown,
+              age: age,
+              time: t,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Opacity(
+            opacity: 0.45 + 0.55 * (0.5 + 0.5 * math.cos(t * 3.4)),
+            child: Text(
+              'TAP >',
+              textAlign: TextAlign.right,
+              style: label.copyWith(color: p.ink),
+            ),
+          ),
+        ],
       ),
     );
   }

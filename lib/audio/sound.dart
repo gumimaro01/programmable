@@ -118,10 +118,25 @@ class Sound {
     _lastAny = now;
     played.add(s);
     if (played.length > 64) played.removeAt(0);
-    if (_unlocked) backend?.play(s, delay: delay);
+    if (!_unlocked) return;
+    if (_ready) {
+      backend?.play(s, delay: delay);
+    } else {
+      // The engine is still starting (the first tap on the web): play it
+      // once the effects are loaded, unless that takes too long.
+      _waiting.add((s, now));
+    }
   }
 
-  /// Starts the engine and the music after the player's first touch.
+  /// Whether the engine has started and the effects are loaded.
+  bool _ready = false;
+  final List<(Sfx, DateTime)> _waiting = [];
+
+  /// Effects asked for while starting are dropped if older than this.
+  static const Duration maxWait = Duration(milliseconds: 1500);
+
+  /// Starts the engine and the music: at launch on phones, after the
+  /// player's first touch on the web.
   Future<void> unlock() async {
     if (_unlocked) return;
     _unlocked = true;
@@ -133,6 +148,12 @@ class Sound {
       debugPrint('Sound could not start: $e');
       backend = null;
     }
+    _ready = true;
+    final now = _clock();
+    for (final (s, at) in _waiting) {
+      if (!_paused && now.difference(at) <= maxWait) backend?.play(s);
+    }
+    _waiting.clear();
     _sentMusic = null;
     _updateMusic();
   }

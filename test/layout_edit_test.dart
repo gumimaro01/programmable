@@ -311,7 +311,7 @@ void main() {
       tester,
     ) async {
       phone(tester);
-      final state = GameState();
+      final state = GameState(inventory: withSpares);
       final f = state.createFile();
       state.addBlock(f, BlockType.boost);
       await openEditor(tester, state, f);
@@ -336,7 +336,7 @@ void main() {
 
     testWidgets('dragging owned blocks onto rows places them', (tester) async {
       phone(tester);
-      final state = GameState();
+      final state = GameState(inventory: withSpares);
       final f = state.createFile();
       state.addBlock(f, BlockType.normalAttack);
       await openEditor(tester, state, f);
@@ -368,7 +368,7 @@ void main() {
       tester,
     ) async {
       phone(tester);
-      final state = GameState();
+      final state = GameState(inventory: withSpares);
       final f = state.createFile();
       state.addBlock(f, BlockType.normalAttack);
       state.addBlock(f, BlockType.boost);
@@ -455,3 +455,16 @@ void main() {
     });
   });
 }
+
+/// main.prg's three 通常攻撃, plus spare chips to work with (the starter
+/// set has no spares).
+const withSpares = [
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.heavyAttack,
+  BlockType.boost,
+  BlockType.clockUp,
+  BlockType.loop,
+];

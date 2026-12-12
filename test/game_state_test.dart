@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:programmable/battle/battle_engine.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/battle/hardware.dart';
 import 'package:programmable/game/catalog.dart';
@@ -29,8 +30,20 @@ void main() {
       expect(s.runFiles.single.blocks, [
         BlockType.normalAttack,
         BlockType.normalAttack,
-        BlockType.heavyAttack,
+        BlockType.normalAttack,
       ]);
+      // Every starter chip is in main.prg: 通常攻撃 only.
+      expect(s.inventory.map((b) => b.type).toSet(), {BlockType.normalAttack});
+    });
+
+    test('the starting gear is stopped by the 20F mid-boss', () {
+      final s = GameState();
+      final e = BattleEngine(hardware: s.hardware, files: s.runFiles);
+      while (e.state == BattleState.running) {
+        e.tick(0.1);
+      }
+      expect(e.state, BattleState.timeOver);
+      expect(e.floor, 20);
     });
   });
 
@@ -158,7 +171,14 @@ void main() {
 
   group('RAM assignment', () {
     test('legacy assignments select the first runnable file without deleting others', () {
-      final s = GameState();
+      final s = GameState(
+        inventory: [
+          BlockType.normalAttack,
+          BlockType.normalAttack,
+          BlockType.normalAttack,
+          BlockType.boost,
+        ],
+      );
       final second = s.createFile();
       s.addBlock(second, BlockType.boost);
       final json = s.toJson();
@@ -415,11 +435,13 @@ void main() {
   group('parts shop and fitting', () {
     PartSpec spec(String id) => shopParts.firstWhere((p) => p.id == id);
 
-    test('initial build is CPU 1.0x + RAM 4GB + SSD 4 = 80W of 100W', () {
+    test('initial build is CPU 0.8x + RAM 4GB + SSD 4 = 70W of 100W', () {
       final s = GameState();
-      expect(s.powerUsed, 80);
+      expect(s.powerUsed, 70);
       expect(s.powerLimit, 100);
-      expect(s.hardware.cpuSpeed, 1.0);
+      expect(s.hardware.cpuSpeed, 0.8);
+      // The starter CPU is the first model.
+      expect(s.rig.fitted(PartKind.cpu).single.spec.model, 'VORTEX Mrk-1');
       expect(s.hardware.ramGb, [4.0]);
       expect(s.hardware.ssdBlocks, 4);
     });
@@ -429,7 +451,7 @@ void main() {
       expect(s.buyPart(spec('cpu_1_2')), isNull);
       expect(s.gold, 10000 - spec('cpu_1_2').price);
       expect(s.rig.spare(PartKind.cpu).single.spec.id, 'cpu_1_2');
-      expect(s.hardware.cpuSpeed, 1.0);
+      expect(s.hardware.cpuSpeed, 0.8);
     });
 
     test('not enough gold is refused', () {
@@ -459,10 +481,10 @@ void main() {
       'the power budget blocks a fit until the power supply is upgraded',
       () {
         final s = GameState(gold: 100000);
-        s.buyPart(ram4);
+        s.buyPart(spec('ram_6'));
         final ram = s.rig.spare(PartKind.ram).single;
         expect(s.upgradeBoard(), isNull); // a second RAM slot
-        expect(s.fitPart(ram), contains('電力')); // 80 + 30 = 110W > 100W
+        expect(s.fitPart(ram), contains('電力')); // 70 + 40 = 110W > 100W
         s.buyPart(spec('psu_140'));
         final psu = s.rig.spare(PartKind.psu).single;
         expect(
@@ -471,7 +493,7 @@ void main() {
         );
         expect(s.powerLimit, 140);
         expect(s.fitPart(ram), isNull);
-        expect(s.hardware.ramGb, [4.0, 4.0]);
+        expect(s.hardware.ramGb, [4.0, 6.0]);
         expect(s.hardware.ramCount, 2);
       },
     );
@@ -491,7 +513,7 @@ void main() {
         replacing: s.rig.fitted(PartKind.psu).single,
       );
       s.upgradeBoard();
-      s.buyPart(ram4);
+      s.buyPart(spec('ram_6'));
       expect(s.fitPart(s.rig.spare(PartKind.ram).single), isNull); // 110W
       final small = s.rig.spare(PartKind.psu).single;
       expect(

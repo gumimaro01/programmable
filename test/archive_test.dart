@@ -89,7 +89,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final game = GameState();
+    final game = GameState(inventory: withSpares);
     final f = game.createFile();
     game.addBlock(f, BlockType.boost);
     await t.pumpWidget(ProgrammableApp(state: game));
@@ -100,7 +100,7 @@ void main() {
     expect(game.selectedProgram, f);
     await t.tap(find.text('カスタマイズ'));
     await t.pumpAndSettle();
-    for (final label in ['CPU 1.0x', 'RAM 4GB']) {
+    for (final label in ['CPU 0.8x', 'RAM 4GB']) {
       final slot = find.text(label);
       final pos = t.getCenter(slot);
       await t.tap(slot);
@@ -147,3 +147,16 @@ void main() {
     }
   });
 }
+
+/// main.prg's three 通常攻撃, plus spare chips to work with (the starter
+/// set has no spares).
+const withSpares = [
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.heavyAttack,
+  BlockType.boost,
+  BlockType.clockUp,
+  BlockType.loop,
+];

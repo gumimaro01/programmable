@@ -65,7 +65,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final state = GameState();
+    final state = GameState(inventory: withSpares);
     await t.pumpWidget(ProgrammableApp(state: state));
     await t.tap(find.text('チップ一覧'));
     await t.pumpAndSettle();
@@ -103,7 +103,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final game = GameState();
+    final game = GameState(inventory: withSpares);
     final f = game.createFile();
     game.addBlock(f, BlockType.boost);
     await t.pumpWidget(ProgrammableApp(state: game));
@@ -129,3 +129,16 @@ void main() {
     expect(game.selectedProgram, isNull);
   });
 }
+
+/// main.prg's three 通常攻撃, plus spare chips to work with (the starter
+/// set has no spares).
+const withSpares = [
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.heavyAttack,
+  BlockType.boost,
+  BlockType.clockUp,
+  BlockType.loop,
+];

@@ -73,7 +73,7 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
-    final state = GameState();
+    final state = GameState(inventory: withSpares);
     final before = state.files.length;
     await tester.pumpWidget(ProgrammableApp(state: state));
     await openTab(tester, 'プログラム');
@@ -254,7 +254,7 @@ void main() {
     await tester.pumpAndSettle();
     await openTab(tester, 'カスタマイズ');
     expect(find.text('パーツショップへ'), findsNothing);
-    await tester.tap(find.text('CPU 1.0x'));
+    await tester.tap(find.text('CPU 0.8x'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('CPU 1.2x').last);
     await tester.pumpAndSettle();
@@ -307,7 +307,7 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
-    final state = GameState();
+    final state = GameState(inventory: withSpares);
     await tester.pumpWidget(ProgrammableApp(state: state));
     await openTab(tester, 'チップ一覧');
     await tester.tap(find.text('通常攻撃'));
@@ -315,7 +315,7 @@ void main() {
     await tester.tap(find.byKey(const Key('fuse-chip')));
     await tester.pumpAndSettle();
     expect(state.bestLevel(BlockType.normalAttack), 1);
-    expect(state.ownedCount(BlockType.normalAttack), 2);
+    expect(state.ownedCount(BlockType.normalAttack), 3);
     // The detail follows the fused card to its new level.
     expect(find.text('通常攻撃 強化+1'), findsOneWidget);
   });
@@ -353,3 +353,16 @@ void main() {
     expect(find.text('${gb(BlockType.normalAttack.costGb)}GB'), findsOneWidget);
   });
 }
+
+/// main.prg's three 通常攻撃, plus spare chips to work with (the starter
+/// set has no spares).
+const withSpares = [
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.normalAttack,
+  BlockType.heavyAttack,
+  BlockType.boost,
+  BlockType.clockUp,
+  BlockType.loop,
+];
