@@ -3,7 +3,7 @@
     "short_name": "プログラマブル",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0D1D3D",
+    "background_color": "#1C3568",
     "theme_color": "#222222",
     "description": "プログラマブル：電脳空間でプログラムを組んで戦うゲーム",
     "orientation": "portrait-primary",
