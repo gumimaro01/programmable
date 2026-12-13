@@ -35,13 +35,14 @@ class _OpeningGateState extends State<OpeningGate> {
   );
 }
 
-/// The opening: first the story as a comic ([storyPages]), then the title
-/// screen, "PROGRAMMABLE" typed out over a boot log and a grid, in the
-/// colours of the chosen design. Drawn only with text and paint.
+/// The opening: first the title screen, "PROGRAMMABLE" typed out over a
+/// boot log and a grid, in the colours of the chosen design; a tap there
+/// plays the story as a comic ([storyPages]). Drawn only with text and
+/// paint.
 ///
-/// In the story a tap shows the next panel (panels also come on their own
-/// after [panelSeconds]); SKIP jumps to the title. On the title a tap
-/// calls [onStart]. Every tap clicks.
+/// The first [autoPanels] panels come on their own every [panelSeconds];
+/// after that each tap shows the next panel. A tap after the last panel,
+/// or SKIP, calls [onStart]. Every tap clicks.
 ///
 /// The ホーム music plays from here. On phones it starts with the app; on
 /// the web it starts on the first tap, since browsers allow no sound
@@ -63,8 +64,12 @@ const _bootLog = [
   '> READY',
 ];
 
-/// Seconds a story panel stays before the next one comes on its own.
+/// Seconds a story panel stays before the next one comes on its own (only
+/// up to the third panel; after that each panel waits for a tap).
 const double panelSeconds = 4.5;
+
+/// Panels that come on their own; later ones wait for a tap.
+const int autoPanels = 3;
 
 class _OpeningScreenState extends State<OpeningScreen>
     with SingleTickerProviderStateMixin, MusicZone {
@@ -77,17 +82,29 @@ class _OpeningScreenState extends State<OpeningScreen>
   /// Seconds since the screen opened.
   double _t = 0;
 
-  /// The story page and how many of its panels are up; [_page] past the
-  /// last page means the title is showing.
+  /// Whether the title has been tapped and the story is playing.
+  bool _inStory = false;
+
+  /// The story page and how many of its panels are up.
   int _page = 0, _shown = 1;
 
-  /// When the newest panel (or the title) came up, in [_t] seconds.
+  /// When the title or the newest panel came up, in [_t] seconds.
   double _since = 0;
 
-  bool get _inStory => _page < storyPages.length;
+  /// Panels shown so far in the whole story.
+  int get _panelsSoFar {
+    var n = _shown;
+    for (var i = 0; i < _page; i++) {
+      n += storyPages[i].length;
+    }
+    return n;
+  }
+
   late final Ticker _ticker = createTicker((elapsed) {
     setState(() => _t = elapsed.inMicroseconds / 1e6);
-    if (_inStory && _t - _since >= panelSeconds) _next(sound: false);
+    if (_inStory && _panelsSoFar < autoPanels && _t - _since >= panelSeconds) {
+      _next(sound: false);
+    }
   });
   bool _tapped = false;
 
@@ -103,8 +120,21 @@ class _OpeningScreenState extends State<OpeningScreen>
     super.dispose();
   }
 
-  /// Shows the next panel, the next page, or the title after the last.
+  /// Starts the story from the title.
+  void _play() {
+    Sound.fx(Sfx.open);
+    setState(() {
+      _inStory = true;
+      _since = _t;
+    });
+  }
+
+  /// Shows the next panel or page; after the last panel, starts the game.
   void _next({bool sound = true}) {
+    if (_shown == storyPages[_page].length && _page == storyPages.length - 1) {
+      _start();
+      return;
+    }
     if (sound) Sound.fx(Sfx.tap);
     setState(() {
       _since = _t;
@@ -117,15 +147,7 @@ class _OpeningScreenState extends State<OpeningScreen>
     });
   }
 
-  void _skip() {
-    Sound.fx(Sfx.tap);
-    setState(() {
-      _page = storyPages.length;
-      _since = _t;
-    });
-  }
-
-  void _tap() => _inStory ? _next() : _start();
+  void _tap() => _inStory ? _next() : _play();
 
   void _start() {
     if (_tapped) return;
@@ -183,7 +205,7 @@ class _OpeningScreenState extends State<OpeningScreen>
               const Spacer(),
               TextButton(
                 key: const Key('opening-skip'),
-                onPressed: _skip,
+                onPressed: _start,
                 child: Text('SKIP >>', style: label.copyWith(color: p.accent)),
               ),
             ],
