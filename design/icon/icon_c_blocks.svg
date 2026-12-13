@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 案C「ブロック」: プログラム画面と同じ、色分けしたブロックを積んでいく途中 -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111A23"/>
+      <stop offset="1" stop-color="#070A0E"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="12" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g transform="translate(0,-45)">
+  <g stroke-width="22" filter="url(#glow)">
+    <rect x="232" y="232" width="560" height="140" rx="30" fill="#2A1418" stroke="#FF5A6A"/>
+    <rect x="232" y="412" width="560" height="140" rx="30" fill="#0E2630" stroke="#22D3EE"/>
+    <rect x="232" y="592" width="560" height="140" rx="30" fill="#0F2A1C" stroke="#39FF88"/>
+  </g>
+  <!-- labels as bars -->
+  <g>
+    <rect x="290" y="282" width="120" height="40" rx="10" fill="#FF5A6A"/>
+    <rect x="450" y="287" width="260" height="30" rx="15" fill="#FF5A6A" fill-opacity="0.35"/>
+    <rect x="290" y="462" width="120" height="40" rx="10" fill="#22D3EE"/>
+    <rect x="450" y="467" width="200" height="30" rx="15" fill="#22D3EE" fill-opacity="0.35"/>
+    <rect x="290" y="642" width="120" height="40" rx="10" fill="#39FF88"/>
+    <rect x="450" y="647" width="230" height="30" rx="15" fill="#39FF88" fill-opacity="0.35"/>
+  </g>
+  <!-- next empty slot + blinking cursor -->
+  <rect x="232" y="772" width="560" height="110" rx="30" fill="none" stroke="#3A4756" stroke-width="12" stroke-dasharray="36 24"/>
+  <rect x="482" y="802" width="60" height="50" rx="6" fill="#39FF88" filter="url(#glow)"/>
+  </g>
+</svg>
