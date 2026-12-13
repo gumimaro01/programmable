@@ -1,11 +1,11 @@
 {
-    "name": "PROGRAMMABLE",
-    "short_name": "PROGRAMMABLE",
+    "name": "プログラマブル",
+    "short_name": "プログラマブル",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
     "theme_color": "#222222",
-    "description": "PROGRAMMABLE バトルループ プロトタイプ",
+    "description": "プログラマブル：電脳空間でプログラムを組んで戦うゲーム",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -66,7 +66,7 @@ class ProgrammableApp extends StatelessWidget {
             final game = GameScope.of(context);
             final palette = AppPalette.of(game.design, game.accent);
             return MaterialApp(
-              title: 'PROGRAMMABLE',
+              title: 'プログラマブル',
               debugShowCheckedModeBanner: false,
               theme: palette.toTheme(),
               navigatorObservers: [SoundNavigatorObserver()],

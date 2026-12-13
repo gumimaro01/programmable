@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 案A「ターミナル」: 電脳空間のグリッドに、コマンド入力のプロンプト >_ -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#13202A"/>
+      <stop offset="1" stop-color="#070A0E"/>
+    </radialGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#39FF88" stroke-opacity="0.10" stroke-width="3"/>
+    </pattern>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#grid)"/>
+  <g filter="url(#glow)" fill="none" stroke="#39FF88" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M286 352 L462 512 L286 672" stroke-width="88"/>
+    <path d="M530 672 H738" stroke-width="88"/>
+  </g>
+</svg>
