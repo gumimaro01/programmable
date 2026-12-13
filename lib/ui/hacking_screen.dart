@@ -123,7 +123,12 @@ class HackingScreen extends StatefulWidget {
 }
 
 class _HackingScreenState extends State<HackingScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, MusicZone {
+  /// A loop runs through the code, the reveal and the chip list; closing
+  /// goes back to the gacha screen's music.
+  @override
+  Bgm get music => Bgm.decrypt;
+
   late final Rarity _best = bestRarity(widget.pulled);
   late final List<String> _script = hackingScript(_best, seed: widget.seed);
   late final int _chars = _script.fold(0, (n, l) => n + l.length);

@@ -342,7 +342,7 @@ class _BattleScreenState extends State<BattleScreen>
                             HelpButton([
                               Tip(
                                 'disruption-bar',
-                                '${e.floor}F の妨害',
+                                '${floorLabel(e.floor)} の妨害',
                                 e.nextSkill == null
                                     ? 'この敵は妨害を使いません。中ボスは1種類、ボスは次の3種類の妨害を順番に使います。\n${DisruptSkill.values.map(disruptSummary).join("\n")}'
                                     : '${bossSkillsFor(e.floor).map(disruptSummary).join("\n")}\nここで次の妨害と発動までの秒数を確認できます。',

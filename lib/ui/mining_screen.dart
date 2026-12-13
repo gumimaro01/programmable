@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../battle/balance.dart';
+
 import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
@@ -186,8 +188,8 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
                   if (locked) ...[
                     const SizedBox(height: 12),
                     Text(
-                      '${_kind.label}ガチャは${_kind.unlockFloor}F到達で解放されます'
-                      '（最高到達 ${game.bestFloor}F）',
+                      '${_kind.label}ガチャは${floorLabel(_kind.unlockFloor)}到達で解放されます'
+                      '（最高到達 ${floorLabel(game.bestFloor)}）',
                       style: TextStyle(fontSize: Fs.body, color: p.danger),
                     ),
                   ],
@@ -247,7 +249,7 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
                     _kind.allowsAd
                         ? '広告で回せるのは1回が1日$adSinglePullsPerDay回、'
                               '10連が週$adTenPullsPerWeek回まで（日本時間0時、週は月曜0時に回復）'
-                        : 'メタルは100Fごとの大ボスを初めて倒すと$bossFirstClearChips個もらえます',
+                        : 'メタルはボスを倒すとまれ（約${(bossMetalDropChance * 100).round()}%）に落とします',
                     style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                 ],

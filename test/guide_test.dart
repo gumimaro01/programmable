@@ -63,6 +63,14 @@ void main() {
         await t.tapAt(const Offset(32, 210));
         await t.pumpAndSettle();
         expect(find.text('1 / 15'), findsOneWidget);
+        // The tutorial does not dim the screen: only the frame and message.
+        final backdrop = t.widget<ColoredBox>(
+          find.descendant(
+            of: find.byKey(const Key('guide-backdrop')),
+            matching: find.byType(ColoredBox),
+          ),
+        );
+        expect(backdrop.color, Colors.transparent);
         for (final id in [
           'tab-customize',
           'program-slot-0',

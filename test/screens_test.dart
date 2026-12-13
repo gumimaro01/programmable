@@ -64,7 +64,7 @@ void main() {
     expect(find.text('ノーマルガチャ'), findsOneWidget);
     expect(find.text('広告除去'), findsOneWidget);
     await openTab(tester, 'ホーム');
-    expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
+    expect(find.text('ダイブ開始（B1から）'), findsOneWidget);
   });
 
   testWidgets('create a file with a name, icon and colour, then add a block', (
@@ -194,9 +194,9 @@ void main() {
     final state = GameState(chips: 12, bestFloor: 99);
     await tester.pumpWidget(ProgrammableApp(state: state));
     await openTab(tester, 'ショップ');
-    await tester.tap(find.text('レアガチャ（100F到達で解放）'));
+    await tester.tap(find.text('レアガチャ（B100到達で解放）'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('100F到達で解放'), findsOneWidget);
+    expect(find.textContaining('B100到達で解放'), findsOneWidget);
     await tester.tap(find.byKey(const Key('pull-chip-10')));
     await tester.pumpAndSettle();
     expect(state.chips, 12);
@@ -220,11 +220,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('広告で'), findsNothing);
+    // Bosses on the way may have dropped metal (1% each).
+    final before = state.chips;
     await tester.tap(find.byKey(const Key('pull-chip-10')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('hacking-close')));
     await tester.pumpAndSettle();
-    expect(state.chips, 2);
+    expect(state.chips, before - 10);
     expect(find.textContaining('取得:'), findsNWidgets(10));
     expect(find.textContaining('取得: [C]'), findsNothing);
   });

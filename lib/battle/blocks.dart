@@ -324,7 +324,7 @@ enum BlockType {
     power: 12,
     effect: BlockEffect.floorScale,
     perUnit: 25,
-    desc: '威力12＋25階層ごとに+1（1000Fで52）',
+    desc: '威力12＋25階層ごとに+1（B1000で52）',
   ),
   accumulate(
     label: '蓄積',
@@ -618,7 +618,7 @@ enum BlockType {
     power: 20,
     effect: BlockEffect.floorScale,
     perUnit: 10,
-    desc: '威力20＋10階層ごとに+1（1000Fで120）',
+    desc: '威力20＋10階層ごとに+1（B1000で120）',
   ),
 
   /// spec: オーバーフロー (stronger the more time is left).

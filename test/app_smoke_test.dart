@@ -16,7 +16,7 @@ void main() {
         services: AppServices(ads: StubAdService(autoComplete: true)),
       ),
     );
-    await tester.tap(find.text('ダイブ開始（1Fから）'));
+    await tester.tap(find.text('ダイブ開始（B1から）'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('FLOOR 1 / 1000'), findsOneWidget);
@@ -29,7 +29,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('FLOOR 1 / 1000'), findsNothing);
-    expect(find.text('2F'), findsOneWidget);
+    expect(find.text('B2'), findsOneWidget);
     expect(find.byKey(const Key('hit-value')), findsOneWidget);
     expect(find.byKey(const Key('adBanner')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 560));
@@ -47,7 +47,7 @@ void main() {
     expect(find.text('広告を見て報酬2倍'), findsNothing);
     await tester.tap(find.text('ホームへ'));
     await tester.pumpAndSettle();
-    expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
+    expect(find.text('ダイブ開始（B1から）'), findsOneWidget);
   });
 
   testWidgets('debug run still opens the old setup screen', (tester) async {

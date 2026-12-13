@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../battle/balance.dart';
+
 import '../audio/sound.dart';
 import 'guide.dart';
 
@@ -119,7 +121,7 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
               ),
               Center(
                 child: Text(
-                  '${floorReached}F',
+                  floorLabel(floorReached),
                   style: const TextStyle(
                     fontSize: 72,
                     fontWeight: FontWeight.w900,

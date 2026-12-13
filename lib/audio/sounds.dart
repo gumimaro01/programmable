@@ -160,8 +160,13 @@ enum Bgm {
   /// pumping synth bass, square arpeggios and a low hum.
   workshop,
 
-  /// Gacha (データマイニング): dark drone, phrygian glints, noise swells.
+  /// Gacha (データマイニング): dark drone, phrygian glints, noise swells,
+  /// over a steady pulse that phone speakers can carry.
   deepScan,
+
+  /// A gacha pull (the hacking code and the chips it got): a driving loop
+  /// that runs under the effects and on after the reveal.
+  decrypt,
 
   /// Battle: four-on-the-floor, rolling bass, arpeggio and a lead.
   breach,
@@ -1173,6 +1178,7 @@ Float32List bgmSamples(Bgm b) => _level(switch (b) {
   Bgm.lobby => _lobby(),
   Bgm.workshop => _workshop(),
   Bgm.deepScan => _deepScan(),
+  Bgm.decrypt => _decrypt(),
   Bgm.breach => _breach(),
   Bgm.guardian => _guardian(),
   Bgm.overlord => _overlord(),
@@ -1426,15 +1432,17 @@ Float32List _deepScan() {
   // Drone: E and B, the whole loop, overlapping itself across the seam.
   // Each drone note is tuned to a whole number of cycles per loop, so its
   // wave lines up with itself at the seam.
-  for (final n in [28, 40, 47]) {
+  // E2 rather than E1: phone speakers do not play the lower octave, and a
+  // sub drone left the loop sounding silent there.
+  for (final n in [40, 47, 52]) {
     final hz = (midiHz(n) * len).round() / len;
     t.note(
       0,
       hz,
       hold: len,
-      amp: n == 28 ? 0.14 : 0.05,
-      wave: n == 28 ? Wave.sine : Wave.saw,
-      cutoff: n == 28 ? null : 500,
+      amp: n == 40 ? 0.08 : 0.04,
+      wave: n == 40 ? Wave.triangle : Wave.saw,
+      cutoff: n == 40 ? 600 : 700,
       env: Env(attack: 0.01, decay: 1, sustain: 1, release: 0.01),
       seed: n,
     );
@@ -1457,8 +1465,22 @@ Float32List _deepScan() {
   final r = math.Random(76);
   for (var bar = 0; bar < bars; bar++) {
     final at = bar * 4 * beat;
-    t.kick(at, amp: 0.25, from: 90, to: 35);
-    t.kick(at + beat * 0.5, amp: 0.12, from: 90, to: 35);
+    t.kick(at, amp: 0.25, from: 120, to: 50);
+    t.kick(at + beat * 0.5, amp: 0.12, from: 120, to: 50);
+    // Scanner pulse: a muted E in eighths, an octave up on the last two.
+    for (var e = 0; e < 8; e++) {
+      t.note(
+        at + e * beat / 2,
+        midiHz(e >= 6 ? 64 : 52),
+        hold: 0.06,
+        amp: e % 2 == 0 ? 0.08 : 0.05,
+        wave: Wave.saw,
+        cutoff: 1400,
+        cutoffEnd: 400,
+        env: _pluck,
+        seed: e,
+      );
+    }
     for (var k = 0; k < 3; k++) {
       final pos = r.nextInt(8) * beat / 2;
       t.note(
@@ -1491,6 +1513,79 @@ Float32List _deepScan() {
   }
   t.echo(beat * 0.75, feedback: 0.5, mix: 0.4, tone: 2600);
   t.reverb(mix: 0.3, size: 1);
+  t.master(peak: 0.6);
+  return t.data;
+}
+
+/// Gacha pull: 120 BPM, A minor, Am - F - G - Em. A data-stream square
+/// arpeggio over a pulsing bass and a steady kick; it keeps going after the
+/// chips are revealed, so the result screen is never silent.
+Float32List _decrypt() {
+  const bpm = 120.0;
+  const beat = 60 / bpm;
+  const bars = 8;
+  final t = Track(bars * 4 * beat, loop: true);
+  const chords = [
+    [57, 60, 64, 69],
+    [53, 57, 60, 65],
+    [55, 59, 62, 67],
+    [52, 55, 59, 64],
+  ];
+  const roots = [45, 41, 43, 40];
+  for (var bar = 0; bar < bars; bar++) {
+    final c = bar % 4;
+    final at = bar * 4 * beat;
+    _pad(t, at, 4 * beat - 0.2, chords[c], amp: 0.02, cutoff: 1300);
+    for (var b = 0; b < 4; b++) {
+      t.kick(at + b * beat, amp: 0.28, from: 140, to: 48);
+      _hat(t, at + (b + 0.5) * beat, amp: 0.035, decay: 0.02, seed: b);
+    }
+    // Bass: eighths on the root, the octave on every other one.
+    for (var e = 0; e < 8; e++) {
+      t.note(
+        at + e * beat / 2,
+        midiHz(roots[c] + (e.isOdd ? 12 : 0)),
+        hold: 0.12,
+        amp: 0.11,
+        wave: Wave.saw,
+        cutoff: 900,
+        cutoffEnd: 300,
+        env: const Env(attack: 0.003, decay: 0.12, sustain: 0.3, release: 0.04),
+        seed: e,
+      );
+    }
+    // Data stream: sixteenth squares running up the chord, two octaves up
+    // in the second half of the loop.
+    const pattern = [0, 1, 2, 3, 2, 1, 3, 2];
+    final high = bar >= 4 ? 24 : 12;
+    for (var s = 0; s < 16; s++) {
+      t.note(
+        at + s * beat / 4,
+        midiHz(chords[c][pattern[s % 8]] + high),
+        hold: 0.03,
+        amp: s % 4 == 0 ? 0.045 : 0.03,
+        wave: Wave.square,
+        cutoff: 3200,
+        cutoffEnd: 1000,
+        env: _blip,
+        seed: s,
+      );
+    }
+    // A snare-like burst on 2 and 4.
+    for (final b in [1, 3]) {
+      t.noise(
+        at + b * beat,
+        hold: 0.01,
+        amp: 0.06,
+        cutoff: 5000,
+        cutoffEnd: 2000,
+        env: const Env(attack: 0.001, decay: 0.06, release: 0.04),
+        seed: bar * 4 + b,
+      );
+    }
+  }
+  t.echo(beat * 0.75, feedback: 0.35, mix: 0.25, tone: 3000);
+  t.reverb(mix: 0.15);
   t.master(peak: 0.6);
   return t.data;
 }

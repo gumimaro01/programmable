@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../battle/balance.dart';
+
 import '../audio/sound.dart';
 
 import '../game/game_state.dart';
@@ -70,7 +72,7 @@ class ShopScreen extends StatelessWidget {
                 item: ShopArt.rare,
                 title: game.isGachaUnlocked(GachaKind.rare)
                     ? 'レアガチャ'
-                    : 'レアガチャ（${GachaKind.rare.unlockFloor}F到達で解放）',
+                    : 'レアガチャ（${floorLabel(GachaKind.rare.unlockFloor)}到達で解放）',
                 subtitle: 'ゴールドまたはメタル1個で1回',
                 onTap: () => open(GachaKind.rare),
               ),

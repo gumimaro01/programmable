@@ -286,7 +286,7 @@ void main() {
         expect(e.enemyHp, enemyHpForFloor(1));
         final hitsNeeded = (enemyHpForFloor(1) / 40).ceil();
         final events = e.tick(hitsNeeded * 0.5);
-        expect(events.map((x) => x.message), contains('1F 撃破'));
+        expect(events.map((x) => x.message), contains('B1 撃破'));
         expect(e.floor, 2);
         expect(e.enemyHp, enemyHpForFloor(2));
         expect(e.timeLeft, floorTimeLimit);

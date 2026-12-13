@@ -174,9 +174,13 @@ final int gachaTenPrice = GachaKind.normal.tenGold;
 /// LR 1.2%, XR 0.3%).
 final Map<Rarity, int> gachaRates = GachaKind.normal.rates;
 
-/// Chips for the first clear of each big boss (every 100F). One chip pays
-/// for one rare gacha pull (spec on Notion, 5.1).
-const int bossFirstClearChips = 5;
+/// Chance that a beaten boss (the mid-boss every 10 floors or the big boss
+/// every 100) drops metal, rolled each time one is beaten. One metal pays
+/// for one rare gacha pull.
+const double bossMetalDropChance = 0.01;
+
+/// Metal from one boss drop.
+const int bossMetalDrop = 1;
 
 /// Free normal gacha pulls from ads: 1-pulls per day, 10-pulls per week
 /// (spec on Notion, 5.3 / 5.5).
@@ -257,12 +261,14 @@ class GameState extends ChangeNotifier {
     if (this.files.isNotEmpty) _selectedProgram = this.files.first;
   }
 
-  /// Starter chips: 通常攻撃 only, all of them in main.prg. With the
-  /// starter CPU (VORTEX Mrk-1, 0.8x) this stops at the 20F mid-boss.
+  /// Starter chips: three 通常攻撃 (all in main.prg) and one MOD 微調整 as a
+  /// spare to try out. main.prg alone, on the starter CPU (VORTEX Mrk-1,
+  /// 0.8x), stops at the B20 mid-boss.
   static const _starterInventory = [
     BlockType.normalAttack,
     BlockType.normalAttack,
     BlockType.normalAttack,
+    BlockType.tweak,
   ];
 
   final math.Random _random;
@@ -271,12 +277,11 @@ class GameState extends ChangeNotifier {
   final DateTime Function() clock;
   int gold;
 
-  /// Chips from first big boss clears. 1 chip = 1 rare gacha pull.
+  /// Metal, dropped by beaten bosses. 1 metal = 1 rare gacha pull.
   int chips;
   int bestFloor;
 
-  /// Highest floor ever fully cleared. Big boss chips are paid once for
-  /// each boss floor up to here.
+  /// Highest floor ever fully cleared.
   int bestCleared;
 
   // ---- ads and ad removal (spec on Notion, 5.5) ------------------------------
@@ -895,7 +900,8 @@ class GameState extends ChangeNotifier {
   /// Records a finished run that started on [startFloor] and ended on
   /// [floorReached] with every floor up to [floorsCleared] cleared (by
   /// default all floors below [floorReached]). Pays gold for the floors
-  /// cleared in this run and chips for first big boss clears.
+  /// cleared in this run, and metal (chips) when a boss beaten in this run
+  /// drops some ([bossMetalDropChance] per boss).
   RunReward recordRun(
     int floorReached, {
     int startFloor = 1,
@@ -905,21 +911,22 @@ class GameState extends ChangeNotifier {
     final reward = goldForRun(startFloor, cleared);
     gold += reward;
     bestFloor = math.max(bestFloor, floorReached);
-    final chips = recordFloorsCleared(cleared);
+    final chips = rollBossDrops(startFloor, cleared);
+    if (cleared > bestCleared) bestCleared = cleared;
     notifyListeners();
     return (gold: reward, chips: chips);
   }
 
-  /// Pays out chips for big bosses cleared for the first time, given the
-  /// highest floor fully cleared in a run. Returns the chips earned.
-  int recordFloorsCleared(int floorsCleared) {
+  /// Rolls a metal drop for every boss beaten in a run that started on
+  /// [startFloor] and fully cleared every floor up to [floorsCleared], and
+  /// adds what dropped to [chips]. Returns the metal earned.
+  int rollBossDrops(int startFloor, int floorsCleared) {
     var earned = 0;
-    for (var f = bigBossInterval; f <= floorsCleared; f += bigBossInterval) {
-      if (f > bestCleared) earned += bossFirstClearChips;
+    for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
+      if (rankForFloor(f) == EnemyRank.normal) continue;
+      if (_random.nextDouble() < bossMetalDropChance) earned += bossMetalDrop;
     }
-    if (floorsCleared > bestCleared) bestCleared = floorsCleared;
     chips += earned;
-    notifyListeners();
     return earned;
   }
 
@@ -1099,7 +1106,7 @@ class GameState extends ChangeNotifier {
     GachaCurrency currency = GachaCurrency.gold,
   }) {
     if (!isGachaUnlocked(kind)) {
-      return '${kind.label}ガチャは${kind.unlockFloor}F到達で解放されます';
+      return '${kind.label}ガチャは${floorLabel(kind.unlockFloor)}到達で解放されます';
     }
     if (!kind.currencies.contains(currency)) {
       return switch (currency) {

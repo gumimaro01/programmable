@@ -32,8 +32,18 @@ void main() {
         BlockType.normalAttack,
         BlockType.normalAttack,
       ]);
-      // Every starter chip is in main.prg: 通常攻撃 only.
-      expect(s.inventory.map((b) => b.type).toSet(), {BlockType.normalAttack});
+      // Starter chips: 通常攻撃 (all in main.prg) and a spare MOD 微調整.
+      expect(
+        s.inventory.map((b) => b.type).toList()
+          ..sort((a, b) => a.index - b.index),
+        [
+          BlockType.normalAttack,
+          BlockType.normalAttack,
+          BlockType.normalAttack,
+          BlockType.tweak,
+        ],
+      );
+      expect(s.freeCount(BlockType.tweak), 1);
     });
 
     test('the starting gear is stopped by the 20F mid-boss', () {
@@ -301,11 +311,22 @@ void main() {
       );
     });
 
-    test('recordRun also pays first big boss clears in chips', () {
-      final s = emptyState();
-      expect(s.recordRun(101).chips, bossFirstClearChips);
-      expect(s.recordRun(101).chips, 0);
-      expect(s.chips, bossFirstClearChips);
+    test('recordRun rolls a metal drop for each boss beaten in the run', () {
+      expect(bossMetalDropChance, 0.01);
+      // 10,000 runs through B100 beat 10 bosses each: about 1,000 drops.
+      final s = emptyState(random: math.Random(5));
+      var drops = 0;
+      for (var i = 0; i < 10000; i++) {
+        drops += s.recordRun(101).chips;
+      }
+      expect(s.chips, drops);
+      expect(drops, inInclusiveRange(850, 1150));
+      // Normal floors never drop, nor does the floor the run ended on.
+      final none = emptyState(random: math.Random(6));
+      for (var i = 0; i < 2000; i++) {
+        expect(none.recordRun(10).chips, 0);
+        expect(none.recordRun(19, startFloor: 11).chips, 0);
+      }
     });
 
     test('double reward pays the run gold again, not chips', () {
@@ -313,7 +334,7 @@ void main() {
       final reward = s.recordRun(101);
       expect(s.claimDoubleReward(reward), reward.gold);
       expect(s.gold, reward.gold * 2);
-      expect(s.chips, bossFirstClearChips);
+      expect(s.chips, reward.chips);
     });
   });
 
@@ -393,7 +414,7 @@ void main() {
       final s = emptyState(gold: 1000000, random: math.Random(3));
       s.bestFloor = 99;
       expect(s.mine(1, kind: GachaKind.rare), isNull);
-      expect(s.mineError(1, kind: GachaKind.rare), contains('100F'));
+      expect(s.mineError(1, kind: GachaKind.rare), contains('B100'));
       expect(s.gold, 1000000);
       s.bestFloor = 100;
       for (var i = 0; i < 10; i++) {
@@ -420,15 +441,14 @@ void main() {
       }
     });
 
-    test('big bosses give 5 chips once, on the first clear', () {
-      final s = emptyState();
-      expect(bossFirstClearChips, 5);
-      expect(s.recordFloorsCleared(99), 0);
-      expect(s.recordFloorsCleared(250), 2 * bossFirstClearChips);
-      expect(s.recordFloorsCleared(250), 0);
-      expect(s.recordFloorsCleared(300), bossFirstClearChips);
-      expect(s.recordFloorsCleared(1000), 7 * bossFirstClearChips);
-      expect(s.chips, 50);
+    test('a boss drops metal only on a 1% roll', () {
+      double roll = 0;
+      final s = emptyState(random: _FixedRandom(() => roll));
+      roll = 0.0099;
+      expect(s.rollBossDrops(1, 100), 10 * bossMetalDrop);
+      roll = 0.01;
+      expect(s.rollBossDrops(1, 100), 0);
+      expect(s.chips, 10 * bossMetalDrop);
     });
   });
 
@@ -573,4 +593,15 @@ void main() {
       expect(s.hardware.ramCount, 2);
     });
   });
+}
+
+class _FixedRandom implements math.Random {
+  _FixedRandom(this.next);
+  final double Function() next;
+  @override
+  double nextDouble() => next();
+  @override
+  int nextInt(int max) => (next() * max).floor();
+  @override
+  bool nextBool() => next() < 0.5;
 }

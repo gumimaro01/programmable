@@ -202,14 +202,14 @@ void main() {
   });
 
   test('chips and boss clears survive save and load', () {
-    final s = GameState()..recordFloorsCleared(200);
+    final s = GameState(chips: 7)..recordRun(201);
     final l = roundTrip(s);
-    expect(l.chips, 2 * bossFirstClearChips);
+    expect(l.chips, s.chips);
+    expect(l.chips, greaterThanOrEqualTo(7));
     expect(l.bestCleared, 200);
-    expect(l.recordFloorsCleared(200), 0);
   });
 
-  test('older saves start with no chips and no unpaid boss clears', () {
+  test('older saves start with no chips and count floors below the best as cleared', () {
     final json = GameState().toJson()
       ..remove('chips')
       ..remove('bestCleared')
@@ -217,8 +217,7 @@ void main() {
       ..['bestFloor'] = 350;
     final l = GameState()..restore(json);
     expect(l.chips, 0);
-    expect(l.recordFloorsCleared(349), 0);
-    expect(l.recordFloorsCleared(400), bossFirstClearChips);
+    expect(l.bestCleared, 349);
   });
 
   test('v1 energy carries over as chips', () {

@@ -599,7 +599,7 @@ class FloorFlash extends StatelessWidget {
                 border: Border.symmetric(horizontal: BorderSide(color: aqua)),
               ),
               child: Text(
-                '${floor}F',
+                floorLabel(floor),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 27,

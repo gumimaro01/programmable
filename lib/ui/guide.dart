@@ -163,7 +163,13 @@ class _GuideLayerState extends State<GuideLayer> {
                   key: const Key('guide-backdrop'),
                   behavior: HitTestBehavior.opaque,
                   onTap: practice ? () {} : widget.onEnd,
-                  child: const ColoredBox(color: Color(0xb0050914)),
+                  // The first-run tutorial keeps the whole screen visible:
+                  // only the frame and the message show. Help pages dim.
+                  child: ColoredBox(
+                    color: practice
+                        ? Colors.transparent
+                        : const Color(0xb0050914),
+                  ),
                 ),
               ),
               if (!practice)
