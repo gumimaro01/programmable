@@ -39,83 +39,69 @@ void main() {
   });
   tearDown(() => Sound.instance = Sound());
 
-  /// Skips the story to the title.
-  Future<void> skipStory(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('opening-skip')));
+  Future<void> tapScreen(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('opening')));
     await tester.pump();
   }
 
-  testWidgets('the story is told panel by panel, with a click per tap', (
-    tester,
-  ) async {
+  testWidgets('the title comes first; a tap plays the story', (tester) async {
     await tester.pumpWidget(ProgrammableApp(opening: true));
-    expect(find.byKey(const Key('story-panel-0-0')), findsOneWidget);
-    expect(find.byKey(const Key('story-panel-0-1')), findsNothing);
-    expect(find.textContaining('グリッド'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('プログラマブル'), findsOneWidget);
+    expect(find.text('TAP TO START'), findsOneWidget);
+    expect(find.byKey(const Key('story-panel-0-0')), findsNothing);
     // The music is asked for from the start.
     expect(Sound.instance.wanted, Bgm.lobby);
     await Sound.instance.unlock();
     expect(backend.tracks.last, Bgm.lobby);
 
-    // Each tap shows one more panel and clicks.
-    await tester.tap(find.byKey(const Key('opening')));
-    await tester.pump();
-    expect(find.byKey(const Key('story-panel-0-1')), findsOneWidget);
-    expect(backend.effects, [Sfx.tap]);
-    await tester.tap(find.byKey(const Key('opening')));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.byKey(const Key('opening')));
-    await tester.pump();
-    // Page 2.
-    expect(find.byKey(const Key('story-panel-1-0')), findsOneWidget);
-    expect(find.byKey(const Key('story-panel-0-0')), findsNothing);
-    // Panels also come on their own.
-    await tester.pump(const Duration(seconds: 5));
-    expect(find.byKey(const Key('story-panel-1-1')), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump(const Duration(seconds: 5));
-    // After the last panel, the title.
-    expect(find.byKey(const Key('opening-title')), findsOneWidget);
-    expect(find.byKey(const Key('opening-skip')), findsNothing);
-    expect(tester.takeException(), isNull);
+    await tapScreen(tester);
+    expect(backend.effects, [Sfx.open]);
+    expect(find.byKey(const Key('story-panel-0-0')), findsOneWidget);
+    expect(find.textContaining('グリッド'), findsOneWidget);
+    expect(find.text('ダイブ開始（1Fから）'), findsNothing);
   });
 
-  testWidgets('every story panel draws in every design', (tester) async {
-    for (final design in DesignTheme.values) {
-      final state = GameState()..setDesign(design);
-      await tester.pumpWidget(ProgrammableApp(state: state, opening: true));
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 700));
-        expect(tester.takeException(), isNull, reason: '${design.name} $i');
-        await tester.tap(find.byKey(const Key('opening')));
-        await tester.pump();
-      }
-      await tester.pumpWidget(const SizedBox());
-    }
-  });
-
-  testWidgets('the opening screen waits for a tap, then goes home', (
+  testWidgets('panels 1-3 come on their own, then each needs a tap', (
     tester,
   ) async {
     await tester.pumpWidget(ProgrammableApp(opening: true));
-    expect(find.byKey(const Key('opening')), findsOneWidget);
-    expect(find.text('ダイブ開始（1Fから）'), findsNothing);
-    await skipStory(tester);
-    // The title types in, then the prompt shows.
-    await tester.pump(const Duration(seconds: 2));
-    expect(find.text('プログラマブル'), findsOneWidget);
-    expect(find.text('TAP TO START'), findsOneWidget);
-    // The ホーム music is asked for, but nothing plays before a touch.
-    expect(Sound.instance.wanted, Bgm.lobby);
+    await Sound.instance.unlock();
+    await tapScreen(tester);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const Key('story-panel-0-1')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const Key('story-panel-0-2')), findsOneWidget);
+    // The third panel stays until a tap.
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.byKey(const Key('story-panel-0-2')), findsOneWidget);
+    expect(find.byKey(const Key('story-panel-1-0')), findsNothing);
+    backend.effects.clear();
+    await tapScreen(tester);
+    expect(find.byKey(const Key('story-panel-1-0')), findsOneWidget);
+    expect(backend.effects, [Sfx.tap]);
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.byKey(const Key('story-panel-1-1')), findsNothing);
+    await tapScreen(tester);
+    expect(find.byKey(const Key('story-panel-1-1')), findsOneWidget);
+    await tapScreen(tester);
+    expect(find.byKey(const Key('story-panel-1-2')), findsOneWidget);
+    // A tap after the last panel goes home.
+    await tapScreen(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('opening')), findsNothing);
+    expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
-    await tester.tap(find.byKey(const Key('opening')));
+  testWidgets('SKIP in the story goes home', (tester) async {
+    await tester.pumpWidget(ProgrammableApp(opening: true));
+    await tapScreen(tester);
+    await tester.tap(find.byKey(const Key('opening-skip')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const Key('opening')), findsNothing);
     expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
-    // The tap starts the sound: one click and the ホーム music.
-    expect(backend.effects, contains(Sfx.open));
-    expect(backend.tracks.last, Bgm.lobby);
   });
 
   testWidgets('the tutorial comes after the opening on a first start', (
@@ -123,24 +109,26 @@ void main() {
   ) async {
     final state = GameState()..needsTutorial = true;
     await tester.pumpWidget(ProgrammableApp(state: state, opening: true));
-    await skipStory(tester);
-    await tester.pump(const Duration(seconds: 2));
-    await tester.tap(find.byKey(const Key('opening')));
+    await tapScreen(tester);
+    await tester.tap(find.byKey(const Key('opening-skip')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const Key('opening')), findsNothing);
   });
 
   for (final design in DesignTheme.values) {
-    testWidgets('the opening screen draws in the ${design.name} design', (
+    testWidgets('the title and every panel draw in the ${design.name} design', (
       tester,
     ) async {
       final state = GameState()..setDesign(design);
       await tester.pumpWidget(ProgrammableApp(state: state, opening: true));
-      await skipStory(tester);
       await tester.pump(const Duration(seconds: 2));
-      expect(tester.takeException(), isNull);
       expect(find.text('TAP TO START'), findsOneWidget);
+      for (var i = 0; i < 6; i++) {
+        await tapScreen(tester);
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(tester.takeException(), isNull, reason: '${design.name} $i');
+      }
     });
   }
 
