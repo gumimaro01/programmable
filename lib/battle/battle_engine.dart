@@ -486,7 +486,7 @@ class BattleEngine {
       if (timeLeft <= 1e-9 && state == BattleState.running) {
         timeLeft = 0;
         state = BattleState.timeOver;
-        events.add(BattleEvent('タイムオーバー（${floor}F）'));
+        events.add(BattleEvent('タイムオーバー（${floorLabel(floor)}）'));
       }
     }
     return events;
@@ -661,7 +661,7 @@ class BattleEngine {
     final over = damage - enemyHp;
     enemyHp = math.max(0, enemyHp - damage);
     if (enemyHp > 0) return;
-    events.add(BattleEvent('${floor}F 撃破'));
+    events.add(BattleEvent('${floorLabel(floor)} 撃破'));
     if (singleFloor || floor >= maxFloor) {
       state = BattleState.cleared;
       return;

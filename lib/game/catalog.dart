@@ -33,7 +33,7 @@ String blockDescription(BlockType t, [int level = 0]) {
     case BlockEffect.stack:
       return '威力$power。この階層で実行するたびに威力+${_n(step)}（最大${power + cap.round()}）';
     case BlockEffect.floorScale:
-      return '威力$power＋${_n(step)}階層ごとに+1（1000Fで${power + (1000 / step).floor()}）';
+      return '威力$power＋${_n(step)}階層ごとに+1（B1000で${power + (1000 / step).floor()}）';
     case BlockEffect.overflow:
       return '威力$power＋残り時間1秒につき+${_n(step)}（30秒なら${(power + 30 * step).round()}）';
     case BlockEffect.warmUp:

@@ -12,6 +12,10 @@ const double baseBlockSeconds = 0.5;
 /// The timer resets on every new floor (PLACEHOLDER interpretation).
 const double floorTimeLimit = 30.0;
 
+/// How a floor is shown to the player. The story goes underground, so
+/// floors read as basement levels: B1, B2 … B1000.
+String floorLabel(int floor) => 'B$floor';
+
 /// Highest floor (spec: 1000).
 const int maxFloor = 1000;
 

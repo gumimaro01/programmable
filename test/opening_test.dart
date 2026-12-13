@@ -59,7 +59,7 @@ void main() {
     expect(backend.effects, [Sfx.open]);
     expect(find.byKey(const Key('story-panel-0-0')), findsOneWidget);
     expect(find.textContaining('グリッド'), findsOneWidget);
-    expect(find.text('ダイブ開始（1Fから）'), findsNothing);
+    expect(find.text('ダイブ開始（B1から）'), findsNothing);
   });
 
   testWidgets('panels 1-3 come on their own, then each needs a tap', (
@@ -90,7 +90,7 @@ void main() {
     await tapScreen(tester);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const Key('opening')), findsNothing);
-    expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
+    expect(find.text('ダイブ開始（B1から）'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -101,7 +101,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const Key('opening')), findsNothing);
-    expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
+    expect(find.text('ダイブ開始（B1から）'), findsOneWidget);
   });
 
   testWidgets('the tutorial comes after the opening on a first start', (
@@ -135,6 +135,6 @@ void main() {
   testWidgets('tests and the default app skip the opening', (tester) async {
     await tester.pumpWidget(ProgrammableApp());
     expect(find.byKey(const Key('opening')), findsNothing);
-    expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
+    expect(find.text('ダイブ開始（B1から）'), findsOneWidget);
   });
 }

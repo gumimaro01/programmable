@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../battle/balance.dart';
+
 import 'guide.dart';
 
 import 'package:flutter/services.dart';
@@ -369,7 +371,7 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
       builder: (context) => AlertDialog(
         title: const Text('このデータを引き継ぎますか？'),
         content: Text(
-          '最高到達 ${preview.bestFloor}F\n'
+          '最高到達 ${floorLabel(preview.bestFloor)}\n'
           'ゴールド ${withCommas(preview.gold)}\n'
           'メタル ${preview.chips}\n'
           '保存日時 ${saved.year}/${saved.month}/${saved.day} '

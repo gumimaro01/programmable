@@ -11,6 +11,7 @@ import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/battle/hardware.dart';
 import 'package:programmable/battle/program.dart';
 import 'package:programmable/ui/battle_screen.dart';
+import 'package:programmable/ui/hacking_screen.dart';
 import 'package:programmable/ui/widgets.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
@@ -209,6 +210,41 @@ void main() {
         expect(backend.effects, [Sfx.gachaStart]);
       },
     );
+  });
+
+  group('gacha music', () {
+    testWidgets('a pull plays its own loop, then the gacha loop comes back', (
+      tester,
+    ) async {
+      final sound = Sound();
+      Sound.instance = sound;
+      addTearDown(() => Sound.instance = Sound());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      const HackingScreen(pulled: [BlockType.normalAttack]),
+                ),
+              ),
+              child: const Text('pull'),
+            ),
+          ),
+        ),
+      );
+      sound.enterZone(#mining, Bgm.deepScan);
+      await tester.tap(find.text('pull'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(sound.wanted, Bgm.decrypt);
+      await tester.pumpAndSettle();
+      // Still looping once the chips are shown.
+      expect(sound.wanted, Bgm.decrypt);
+      Navigator.of(tester.element(find.byType(HackingScreen))).pop();
+      await tester.pumpAndSettle();
+      expect(sound.wanted, Bgm.deepScan);
+    });
   });
 
   group('settings', () {

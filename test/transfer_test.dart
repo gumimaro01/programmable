@@ -199,7 +199,7 @@ void main() {
       );
       await tester.tap(find.text('確認'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('最高到達 250F'), findsOneWidget);
+      expect(find.textContaining('最高到達 B250'), findsOneWidget);
       expect(find.textContaining('上書き'), findsOneWidget);
       await tester.tap(find.text('引き継ぐ'));
       await tester.pumpAndSettle();

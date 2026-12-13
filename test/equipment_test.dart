@@ -47,7 +47,7 @@ void main() {
       blockDescription(BlockType.timeExtend, 1),
       contains('+2.2秒（1階層で最大+6.6秒）'),
     );
-    expect(blockDescription(BlockType.deepStrike, 1), contains('1000Fで53'));
+    expect(blockDescription(BlockType.deepStrike, 1), contains('B1000で53'));
     expect(blockDescription(BlockType.loop, 10), BlockType.loop.desc);
     expect(blockDescription(BlockType.combo, 1), contains('威力+13'));
     for (final b in BlockType.values.where((b) => b.isAction)) {

@@ -123,12 +123,12 @@ void main() {
       addTearDown(tester.view.reset);
       final state = GameState()..recordRun(15);
       await tester.pumpWidget(ProgrammableApp(state: state));
-      expect(find.text('ダイブ開始（1Fから）'), findsOneWidget);
+      expect(find.text('ダイブ開始（B1から）'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(ChoiceChip, '10F'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'B10'));
       await tester.pump();
       expect(state.startFloor, 10);
-      await tester.tap(find.text('ダイブ開始（10Fから）'));
+      await tester.tap(find.text('ダイブ開始（B10から）'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -140,7 +140,7 @@ void main() {
     testWidgets('a new game only offers 1F', (tester) async {
       await tester.pumpWidget(ProgrammableApp(state: GameState()));
       expect(find.byType(ChoiceChip), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, '1F'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'B1'), findsOneWidget);
     });
   });
 }

@@ -36,7 +36,7 @@ const storyPages = <List<StoryPanel>>[
       StoryScene.battle,
       'チップを集め、組み替え、強くなれ。10層ごとに中ボス、100層ごとに大ボスが待ち受ける。',
     ),
-    StoryPanel(StoryScene.dive, '目指すは最深部1000F。\n君のプログラムで、世界を取り戻せ。'),
+    StoryPanel(StoryScene.dive, '目指すは最深部B1000。\n君のプログラムで、世界を取り戻せ。'),
   ],
 ];
 
@@ -370,7 +370,7 @@ class StoryArt extends CustomPainter {
     final w = s.width, h = s.height;
     _sky(c, s, const Color(0xff07243a), const Color(0xff1c0412));
     final bottom = h * .64;
-    const labels = ['1F', '10F', '100F', '…', '1000F'];
+    const labels = ['B1', 'B10', 'B100', '…', 'B1000'];
     for (var k = 0; k < labels.length; k++) {
       final y = h * .07 + (bottom - h * .07) * k / (labels.length - 1);
       final inset = w * (.05 + k * .05);
@@ -615,7 +615,7 @@ class StoryArt extends CustomPainter {
         ..color = _cyan
         ..strokeWidth = 1.6,
     );
-    _text(c, '1000F', Offset(center.dx - 16, center.dy - h * .16), _gold, 11);
+    _text(c, 'B1000', Offset(center.dx - 16, center.dy - h * .16), _gold, 11);
   }
 
   void _text(Canvas c, String s, Offset at, Color color, double size) {

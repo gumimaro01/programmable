@@ -178,7 +178,7 @@ class HomeScreen extends StatelessWidget {
                                 ),
                               );
                             },
-                      label: Text('ダイブ開始（${startFloor}Fから）'),
+                      label: Text('ダイブ開始（${floorLabel(startFloor)}から）'),
                     ),
                   ],
                 ),
@@ -260,7 +260,7 @@ class _StartFloorPicker extends StatelessWidget {
         Text(
           options.length > 1
               ? 'スタート階層'
-              : 'スタート階層（${startFloorStep}Fを越えると${startFloorStep}F単位で選べます）',
+              : 'スタート階層（${floorLabel(startFloorStep)}を越えると$startFloorStep階単位で選べます）',
           style: TextStyle(fontSize: Fs.caption, color: p.muted),
         ),
         const SizedBox(height: 4),
@@ -274,7 +274,7 @@ class _StartFloorPicker extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
                     label: Text(
-                      '${f}F',
+                      floorLabel(f),
                       style: TextStyle(
                         color: f == game.startFloor
                             ? context.pal.onAccent
