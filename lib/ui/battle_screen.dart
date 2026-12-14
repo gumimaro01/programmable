@@ -14,6 +14,7 @@ import 'emergency.dart';
 import 'guide.dart';
 import '../battle/blocks.dart';
 import 'result_screen.dart';
+import 'story_player.dart';
 import 'widgets.dart';
 
 /// Records a finished run; see [GameState.recordRun].
@@ -22,6 +23,10 @@ typedef RunEnd = RunReward Function(
   int startFloor,
   int? floorsCleared,
 });
+
+/// Seconds the ship takes to move on to the next floor after a win, at
+/// x1 (x4 goes twice as fast).
+const double travelSeconds = .8;
 
 /// Live battle effects are driven by the engine’s chip and damage events.
 class BattleScreen extends StatefulWidget {
@@ -88,6 +93,32 @@ class _BattleScreenState extends State<BattleScreen>
   List<double> _blasts = const [];
 
   bool get _holding => _holdLeft > 0;
+
+  /// Seconds left of moving on to the next floor after a win (after the
+  /// blasts, for a boss). The battle waits; the next enemy comes in.
+  double _travelLeft = 0;
+
+  bool get _travelling => _travelLeft > 0;
+
+  /// Between floors: the beaten enemy's floor still shows until arrival.
+  bool get _between => _holding || _travelling;
+
+  /// Moving on: 0 just set off, 1 arrived.
+  double get _travel => 1 - _travelLeft / travelSeconds;
+
+  /// Sets off for the next floor from the beaten one.
+  void _setOff(int beatenFloor) {
+    _beatenFloor = beatenFloor;
+    _beatenMaxHp = enemyHpForFloor(beatenFloor);
+    _travelLeft = travelSeconds;
+  }
+
+  /// Arrived on the next floor: its number flashes and a boss alarm sounds.
+  void _arrive() {
+    _travelLeft = 0;
+    _floorLife = 1;
+    _bossAppears();
+  }
 
   /// How far a destroyed boss has faded out: 0 just beaten, 1 gone. It
   /// shakes harder and grows fainter until the last blast has passed.
@@ -166,8 +197,11 @@ class _BattleScreenState extends State<BattleScreen>
           _burst = 0;
           _beatenFloor = beatenFloor;
           _beatenMaxHp = enemyHpForFloor(beatenFloor);
-        } else {
+        } else if (MediaQuery.disableAnimationsOf(context)) {
           _bossAppears();
+        } else {
+          // The ship moves on to the next floor before the next fight.
+          _setOff(beatenFloor);
         }
         _floor = _engine.floor;
         musicChanged();
@@ -199,11 +233,25 @@ class _BattleScreenState extends State<BattleScreen>
       _hitFlash = 0;
       _burst = 0;
       if (_holdLeft == 0) {
-        _floorLife = 1;
-        _bossAppears();
         _floor = _engine.floor;
         musicChanged();
+        // Once the boss is gone, the ship moves on.
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _floorLife = 1;
+          _bossAppears();
+        } else {
+          _setOff(_beatenFloor);
+        }
       }
+      setState(() {});
+      return;
+    }
+    if (_travelling) {
+      // Moving on: the battle waits until the ship reaches the next floor.
+      _travelLeft = math.max(0, _travelLeft - dt * math.sqrt(_speed));
+      _hitFlash = 0;
+      _floorLife = 0;
+      if (_travelLeft == 0) _arrive();
       setState(() {});
       return;
     }
@@ -237,7 +285,7 @@ class _BattleScreenState extends State<BattleScreen>
         _defeated = before;
         _burst = 1;
       }
-      _floorLife = before != _engine.floor && _holdLeft == 0
+      _floorLife = before != _engine.floor && !_between
           ? 1
           : (_floorLife - dt / .52).clamp(0, 1);
       _hitFlash = (_hitFlash - dt * 3.3).clamp(0, 1);
@@ -264,20 +312,37 @@ class _BattleScreenState extends State<BattleScreen>
       startFloor: widget.startFloor,
       floorsCleared: _engine.floorsCleared,
     );
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => ResultScreen(
-          floorReached: _engine.floor,
-          state: _engine.state,
-          hardware: widget.hardware,
-          files: widget.files,
-          startFloor: widget.startFloor,
-          goldEarned: reward?.gold,
-          chipsEarned: reward?.chips,
-          onRunEnd: widget.onRunEnd,
-        ),
+    final result = MaterialPageRoute<void>(
+      builder: (_) => ResultScreen(
+        floorReached: _engine.floor,
+        state: _engine.state,
+        hardware: widget.hardware,
+        files: widget.files,
+        startFloor: widget.startFloor,
+        goldEarned: reward?.gold,
+        chipsEarned: reward?.chips,
+        onRunEnd: widget.onRunEnd,
       ),
     );
+    final game = GameScope.maybeOf(context);
+    // The first time B1000 is cleared in a real run, the ending story plays
+    // before the result.
+    if (_engine.state == BattleState.cleared &&
+        widget.onRunEnd != null &&
+        !PracticeScope.active(context) &&
+        game != null &&
+        !game.endingSeen) {
+      game.markEndingSeen();
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => StoryScreen.ending(
+            onDone: (context) => Navigator.of(context).pushReplacement(result),
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pushReplacement(result);
   }
 
   @override
@@ -311,7 +376,7 @@ class _BattleScreenState extends State<BattleScreen>
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'FLOOR ${_holding ? _beatenFloor : e.floor} / $maxFloor',
+                                  'FLOOR ${floorLabel(_between ? _beatenFloor : e.floor)} / ${floorLabel(maxFloor)}',
                                   style: const TextStyle(
                                     fontSize: Fs.title,
                                     fontWeight: FontWeight.bold,
@@ -319,7 +384,7 @@ class _BattleScreenState extends State<BattleScreen>
                                 ),
                               ),
                             ),
-                            if (e.rank != EnemyRank.normal)
+                            if (!_between && e.rank != EnemyRank.normal)
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -394,10 +459,10 @@ class _BattleScreenState extends State<BattleScreen>
                         Meter(
                           key: const Key('battle-hp'),
                           label: '敵HP',
-                          valueText: _holding
+                          valueText: _between
                               ? '0 / $_beatenMaxHp'
                               : '${e.enemyHp} / ${e.enemyMaxHp}',
-                          value: _holding || e.enemyMaxHp == 0
+                          value: _between || e.enemyMaxHp == 0
                               ? 0
                               : e.enemyHp / e.enemyMaxHp,
                           color: p.design == DesignTheme.mono ? p.ink : p.enemy,
@@ -410,7 +475,9 @@ class _BattleScreenState extends State<BattleScreen>
                             fit: StackFit.expand,
                             children: [
                               Duel(
-                                defeated: _defeated,
+                                defeated: _travelling
+                                    ? _beatenFloor
+                                    : _defeated,
                                 burst: _burst,
                                 shields: e.shields,
                                 strike: _strike,
@@ -426,6 +493,7 @@ class _BattleScreenState extends State<BattleScreen>
                                 counter: _counter,
                                 dissolve: _holding ? _dissolve : null,
                                 ripples: _holding ? _ripples : const [],
+                                travel: _travelling ? _travel : null,
                               ),
                               Align(
                                 alignment: const Alignment(-1, .78),
@@ -484,7 +552,7 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
               ],
             ),
-            if (_holdLeft == 0)
+            if (!_between)
               EmergencyAlert(
                 rank: e.rank,
                 elapsed: _alertTime,

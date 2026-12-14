@@ -281,18 +281,18 @@ void main() {
     });
 
     test('gold grows with the floor and pays more for bosses', () {
-      expect(goldForFloor(1), 10);
-      expect(goldForFloor(59), 15);
-      expect(goldForFloor(10), 11 * 5);
-      expect(goldForFloor(100), 20 * 20);
-      expect(goldForFloor(1000), 110 * 20);
+      expect(goldForFloor(1), 15);
+      expect(goldForFloor(59), 22);
+      expect(goldForFloor(10), 16 * 5);
+      expect(goldForFloor(100), 27 * 20);
+      expect(goldForFloor(1000), 140 * 20);
     });
 
     test('run gold matches the spec table', () {
-      expect(goldForRun(1, 50), 865);
-      expect(goldForRun(1, 100), 2380);
-      expect(goldForRun(1, 300), 11790);
-      expect(goldForRun(1, 1000), 93550);
+      expect(goldForRun(1, 50), 1256);
+      expect(goldForRun(1, 100), 3353);
+      expect(goldForRun(1, 300), 15878);
+      expect(goldForRun(1, 1000), 120750);
     });
 
     test('only floors cleared in this run pay', () {

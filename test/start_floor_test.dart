@@ -134,7 +134,7 @@ void main() {
 
       final battle = tester.widget<BattleScreen>(find.byType(BattleScreen));
       expect(battle.startFloor, 10);
-      expect(find.textContaining('FLOOR 10 /'), findsOneWidget);
+      expect(find.textContaining('FLOOR B10 /'), findsOneWidget);
     });
 
     testWidgets('a new game only offers 1F', (tester) async {

@@ -166,6 +166,8 @@ void main() {
       );
       final plus = find.byKey(const Key('debugGold+10000'));
       await tester.scrollUntilVisible(plus, 200);
+      await tester.ensureVisible(plus);
+      await tester.pumpAndSettle();
       await tester.tap(plus);
       await tester.pump();
       expect(state.gold, 10500);

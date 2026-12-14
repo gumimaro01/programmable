@@ -190,13 +190,17 @@ const int adTenPullsPerWeek = 1;
 /// Daily bonus gold from an ad, once a day. PLACEHOLDER (spec 5.5).
 const int dailyBonusGold = 1000;
 
+/// Gold a brand-new game starts with.
+const int startingGold = 10000;
+
 /// Floors with a big boss.
 const int bigBossInterval = 100;
 
-/// Gold for clearing [floor] once: `10 + floor ~/ 10`, x5 for a mid-boss
-/// and x20 for a big boss (spec on Notion, 5.1). PLACEHOLDER.
+/// Gold for clearing [floor] once: `15 + floor ~/ 8`, x5 for a mid-boss
+/// and x20 for a big boss (spec on Notion, 5.1, raised about 1.5x).
+/// PLACEHOLDER.
 int goldForFloor(int floor) {
-  final base = 10 + floor ~/ 10;
+  final base = 15 + floor ~/ 8;
   return switch (rankForFloor(floor)) {
     EnemyRank.normal => base,
     EnemyRank.midBoss => base * 5,
@@ -230,7 +234,7 @@ const int saveVersion = 5;
 /// `GameAutosave` (see save_store.dart).
 class GameState extends ChangeNotifier {
   GameState({
-    this.gold = 3000,
+    this.gold = startingGold,
     this.chips = 0,
     this.bestFloor = 0,
     int? bestCleared,
@@ -370,6 +374,23 @@ class GameState extends ChangeNotifier {
   bool needsTutorial = false;
   void finishTutorial() {
     needsTutorial = false;
+    notifyListeners();
+  }
+
+  /// Whether the opening story has been shown. It plays once; after that
+  /// a tap on the title goes straight in (設定 can replay it).
+  bool storySeen = false;
+  void markStorySeen() {
+    if (storySeen) return;
+    storySeen = true;
+    notifyListeners();
+  }
+
+  /// Whether the ending story (after B1000 is cleared) has been shown.
+  bool endingSeen = false;
+  void markEndingSeen() {
+    if (endingSeen) return;
+    endingSeen = true;
     notifyListeners();
   }
 
@@ -762,6 +783,8 @@ class GameState extends ChangeNotifier {
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
     'needsTutorial': needsTutorial,
+    'storySeen': storySeen,
+    'endingSeen': endingSeen,
     'startFloor': startFloor,
     'discovered': [for (final t in _discovered) t.name],
     'fragments': {for (final e in _fragments.entries) e.key.name: e.value},
@@ -859,6 +882,10 @@ class GameState extends ChangeNotifier {
     seVolume = ((settings['seVolume'] as num?) ?? 1).toDouble().clamp(0, 1);
     bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
     needsTutorial = json["needsTutorial"] == true;
+    // Saves from before these flags were kept: the opening has played on
+    // every start, so it counts as seen. The ending is new, so it has not.
+    storySeen = json['storySeen'] as bool? ?? true;
+    endingSeen = json['endingSeen'] == true;
     // Older saves have no start floor; locked values fall back to 1F.
     _startFloor = (json['startFloor'] as int?) ?? 1;
     if (!startFloorOptions.contains(_startFloor)) _startFloor = 1;
@@ -1244,4 +1271,8 @@ class GameScope extends InheritedNotifier<GameState> {
 
   static GameState of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<GameScope>()!.notifier!;
+
+  /// The game state, or null outside a [GameScope] (debug screens).
+  static GameState? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<GameScope>()?.notifier;
 }

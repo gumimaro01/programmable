@@ -26,7 +26,13 @@ class Duel extends StatelessWidget {
     required this.counter,
     this.dissolve,
     this.ripples = const [],
+    this.travel,
   });
+
+  /// Moving on to the next floor after a win: 0 just set off, 1 arrived;
+  /// null otherwise. The scenery streams to the left, the ship surges
+  /// ahead and the next enemy comes in from the right.
+  final double? travel;
 
   /// A destroyed boss fading out: 0 just beaten, 1 gone; null otherwise.
   /// It shakes harder and fainter as it goes, with no beam or flash.
@@ -67,6 +73,7 @@ class Duel extends StatelessWidget {
               still ? 0 : burst,
               dissolve,
               still ? const [] : ripples,
+              still ? null : travel,
             ),
           ),
           const Positioned(
@@ -128,8 +135,10 @@ class _Arena extends CustomPainter {
     this.burst,
     this.dissolve,
     this.ripples,
+    this.travel,
   );
   final AppPalette palette;
+  final double? travel;
   final double? dissolve;
   final List<double> ripples;
   final int defeated;
@@ -143,20 +152,28 @@ class _Arena extends CustomPainter {
     if (s.isEmpty) return;
     final w = s.width, h = s.height, mid = h * .52;
     final bounds = Offset.zero & s;
+    // Moving on: the floor grid slides 6 lanes left (whole lanes, so it
+    // lines up again on arrival) and the streaks move two widths.
+    final going = travel == null
+        ? 0.0
+        : Curves.easeInOut.transform(travel!.clamp(0.0, 1.0));
+    // Into a new sector, the colours change on the way.
+    final depth = travel != null && defeated > 0
+        ? ArenaDepth.lerp(arenaDepthFor(defeated), arenaDepthFor(floor), going)
+        : arenaDepthFor(floor);
     c.drawRect(
       bounds,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xff092c40), Color(0xff070d1f), Color(0xff301632)],
-        ).createShader(bounds),
+      Paint()..shader = LinearGradient(colors: depth.sky).createShader(bounds),
     );
+    final lanes = going * _travelLanes;
     final pen = Paint()..style = PaintingStyle.stroke;
-    for (int i = -12; i <= 12; i++) {
+    for (int i = -12; i <= 12 + _travelLanes; i++) {
+      final lane = i - lanes;
       c.drawLine(
-        Offset(w / 2 + i * w / 22, h * .55),
-        Offset(w / 2 + i * w / 6, h),
+        Offset(w / 2 + lane * w / 22, h * .55),
+        Offset(w / 2 + lane * w / 6, h),
         pen
-          ..color = const Color(0x3348beff)
+          ..color = depth.grid
           ..strokeWidth = 1,
       );
     }
@@ -164,17 +181,47 @@ class _Arena extends CustomPainter {
       final y = h * (.55 + .45 * math.pow((i + time * .85) % 9 / 9, 2));
       c.drawLine(Offset(0, y), Offset(w, y), pen);
     }
+    // While moving, the streaks stretch into speed lines.
+    final stretch = travel == null ? 0.0 : math.sin(going * math.pi) * w * .12;
     for (int i = 0; i < 46; i++) {
-      final v = Offset((i * 71 + time * (8 + i % 4 * 7)) % w, (i * 43.0) % h);
+      final v = Offset(
+        (i * 71 + time * (8 + i % 4 * 7) - going * w * 2) % w,
+        (i * 43.0) % h,
+      );
       c.drawLine(
         v,
-        v.translate(2 + i % 6 * 1.0, 0),
-        pen..color = Colors.white24,
+        v.translate(2 + i % 6 * 1.0 + stretch, 0),
+        pen..color = depth.streak,
+      );
+    }
+    // Deeper sectors close in: a darker edge the further down.
+    if (depth.vignette > 0) {
+      c.drawRect(
+        bounds,
+        Paint()
+          ..shader = RadialGradient(
+            radius: .9,
+            colors: [
+              Colors.black.withValues(alpha: 0),
+              Colors.black.withValues(alpha: depth.vignette),
+            ],
+            stops: const [.55, 1],
+          ).createShader(bounds),
       );
     }
     final r = math.min(w * .109, h * .22);
-    final a = Offset(w * .2, mid + math.sin(time * 3) * r * .09);
+    // The ship surges ahead while moving on, then settles back.
+    final surge = math.sin(going * math.pi);
+    final a = Offset(
+      w * .2 + surge * r * .6,
+      mid + math.sin(time * 3) * r * .09,
+    );
     final b = Offset(w * .8, mid + math.cos(time * 2) * r * .09);
+    // The next enemy comes in from the right in the second half.
+    final arrive = travel == null
+        ? 1.0
+        : Curves.easeOutCubic.transform(((travel! - .35) / .65).clamp(0, 1));
+    final enemyShift = (1 - arrive) * w * .6;
     void halo(Offset center, Color color, double angle) {
       c.drawCircle(
         center,
@@ -199,7 +246,7 @@ class _Arena extends CustomPainter {
 
     halo(a, aqua, time);
     if (dissolve == null && (burst == 0 || defeated != floor)) {
-      halo(b, const Color(0xffff4777), -time);
+      halo(b.translate(enemyShift, 0), const Color(0xffff4777), -time);
     }
     c.save();
     c.translate(a.dx - hit * r * .15, a.dy);
@@ -232,7 +279,7 @@ class _Arena extends CustomPainter {
       ], const Color(0xff102b50));
       c.drawLine(
         const Offset(-28, 11),
-        Offset(-43 - pulse * 16, 11),
+        Offset(-43 - math.max(pulse, surge) * 16, 11),
         pen
           ..color = sky
           ..strokeWidth = 3,
@@ -248,10 +295,16 @@ class _Arena extends CustomPainter {
     c.drawCircle(Offset.zero, 5, Paint()..color = Colors.white);
     c.restore();
     final side = r * 2.85;
-    void enemy(int node, EnemyRank kind, double scale, double flash) {
+    void enemy(
+      int node,
+      EnemyRank kind,
+      double scale,
+      double flash, {
+      double shift = 0,
+    }) {
       if (scale <= 0) return;
       c.save();
-      c.translate(b.dx, b.dy);
+      c.translate(b.dx + shift, b.dy);
       c.scale(scale);
       c.translate(-side / 2, -side / 2);
       EnemyPainter(
@@ -268,12 +321,14 @@ class _Arena extends CustomPainter {
     if (fading != null) {
       _fadeOut(c, b, r, fading, () => enemy(floor, rank, 1, 0));
     } else if (burst == 0) {
-      enemy(floor, rank, 1, hit);
+      enemy(floor, rank, 1, hit, shift: enemyShift);
     } else {
       final progress = 1 - burst;
       final oldRank = rankForFloor(defeated);
       enemy(defeated, oldRank, (1 - progress * 3).clamp(0, 1), 1);
-      if (defeated != floor) {
+      if (travel != null) {
+        enemy(floor, rank, 1, 0, shift: enemyShift);
+      } else if (defeated != floor) {
         enemy(
           floor,
           rank,
@@ -558,8 +613,124 @@ class _Arena extends CustomPainter {
       old.hit != hit ||
       old.pulse != pulse ||
       old.counter != counter ||
+      old.travel != travel ||
       old.palette != palette;
 }
+
+/// Lanes the floor grid slides by while moving on to the next floor.
+const _travelLanes = 6;
+
+/// The look of one sector of 100 floors in the battle arena.
+class ArenaDepth {
+  const ArenaDepth(this.name, this.sky, this.grid, this.streak, this.vignette);
+
+  /// The sector's name, for docs and tests.
+  final String name;
+
+  /// Background gradient, left to right.
+  final List<Color> sky;
+  final Color grid, streak;
+
+  /// How dark the edges get (0 = none).
+  final double vignette;
+
+  /// Between [a] and [b], [t] of the way.
+  static ArenaDepth lerp(ArenaDepth a, ArenaDepth b, double t) {
+    if (identical(a, b)) return a;
+    return ArenaDepth(
+      t < .5 ? a.name : b.name,
+      [
+        for (var i = 0; i < a.sky.length; i++)
+          Color.lerp(a.sky[i], b.sky[i], t)!,
+      ],
+      Color.lerp(a.grid, b.grid, t)!,
+      Color.lerp(a.streak, b.streak, t)!,
+      a.vignette + (b.vignette - a.vignette) * t,
+    );
+  }
+}
+
+/// The arena gets darker and redder every 100 floors (B1-100 is the first
+/// sector, B901-1000 the last), so a deeper dive looks deeper.
+const arenaDepths = <ArenaDepth>[
+  ArenaDepth(
+    '表層',
+    [Color(0xff092c40), Color(0xff070d1f), Color(0xff301632)],
+    Color(0x3348beff),
+    Colors.white24,
+    0,
+  ),
+  ArenaDepth(
+    '浅層',
+    [Color(0xff0a2a4a), Color(0xff06101f), Color(0xff1f1a40)],
+    Color(0x334a9cff),
+    Color(0x3dd8ecff),
+    .08,
+  ),
+  ArenaDepth(
+    '中層',
+    [Color(0xff0c1f4a), Color(0xff050b1c), Color(0xff26164a)],
+    Color(0x335f7dff),
+    Color(0x3dc8d4ff),
+    .14,
+  ),
+  ArenaDepth(
+    '下層',
+    [Color(0xff151a4a), Color(0xff050817), Color(0xff32124a)],
+    Color(0x337a66ff),
+    Color(0x3dd0c4ff),
+    .2,
+  ),
+  ArenaDepth(
+    '深層',
+    [Color(0xff221446), Color(0xff060614), Color(0xff3e1040)],
+    Color(0x339a55ff),
+    Color(0x3de0c0ff),
+    .26,
+  ),
+  ArenaDepth(
+    '暗層',
+    [Color(0xff2e0f3c), Color(0xff070511), Color(0xff4a0e34)],
+    Color(0x33c048e0),
+    Color(0x3df0b8ff),
+    .32,
+  ),
+  ArenaDepth(
+    '侵食層',
+    [Color(0xff360b2c), Color(0xff08040c), Color(0xff4f0c26)],
+    Color(0x33e04090),
+    Color(0x3dffb0d8),
+    .38,
+  ),
+  ArenaDepth(
+    '汚染層',
+    [Color(0xff3a0a1e), Color(0xff080308), Color(0xff4a0a14)],
+    Color(0x33ff4060),
+    Color(0x3dffaab8),
+    .44,
+  ),
+  ArenaDepth(
+    '灼熱層',
+    [Color(0xff300812), Color(0xff060205), Color(0xff3d0a08)],
+    Color(0x38ff5a30),
+    Color(0x3dffb090),
+    .5,
+  ),
+  ArenaDepth(
+    '最深層',
+    [Color(0xff1e0408), Color(0xff030102), Color(0xff2a0404)],
+    Color(0x40ff3030),
+    Color(0x40ff8080),
+    .58,
+  ),
+];
+
+/// The sector look for [floor]: B1-100 → 0, B101-200 → 1, … B901-1000 → 9.
+ArenaDepth arenaDepthFor(int floor) =>
+    arenaDepths[((floor.clamp(1, maxFloor) - 1) ~/ 100).clamp(
+      0,
+      arenaDepths.length - 1,
+    )];
 
 class FloorFlash extends StatelessWidget {
   const FloorFlash(this.floor, this.life, {super.key});
