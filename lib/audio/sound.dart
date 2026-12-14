@@ -12,7 +12,8 @@ export 'sounds.dart'
         alertFor,
         alertSeconds,
         battleMusic,
-        blastsFor;
+        blastsFor,
+        vanishSeconds;
 
 /// Plays the sounds: the part that talks to the audio engine. The game
 /// uses [SoLoudSoundBackend] (sound_backend.dart); tests run without one.

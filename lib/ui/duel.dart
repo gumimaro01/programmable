@@ -90,7 +90,9 @@ class Duel extends StatelessWidget {
             top: 6,
             right: 10,
             child: Text(
-              'NODE ${floor.toString().padLeft(4, "0")}',
+              // While moving on, the floor just beaten: the next one shows
+              // on arrival.
+              'NODE ${(travel != null && defeated > 0 ? defeated : floor).toString().padLeft(4, "0")}',
               style: const TextStyle(
                 fontSize: 10,
                 letterSpacing: 1,

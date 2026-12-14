@@ -89,7 +89,7 @@ void main() {
       expect(spread, lessThan(3), reason: 'loudness in dB: $levels');
     });
 
-    test('boss blasts are longer, and the battle waits exactly that long', () {
+    test('boss blasts are longer; the battle waits until the boss is gone', () {
       double secs(Sfx s) => sfxSamples(s).length / synthRate;
       expect(secs(Sfx.midBossDown), greaterThan(secs(Sfx.enemyDown)));
       expect(secs(Sfx.bossDown), greaterThan(secs(Sfx.midBossDown)));
@@ -98,13 +98,14 @@ void main() {
         if (rank == EnemyRank.normal) {
           expect(hold, 0);
         } else {
-          // The blasts end, then a short pause before the next floor.
+          // The last blast, the boss fades away, and the ship moves on.
+          final blasts = blastsFor(rank);
           expect(
             hold,
-            closeTo(secs(downFor(rank)) + afterBlastSeconds, 0.01),
+            closeTo(blasts.last + vanishSeconds, 0.01),
             reason: '$rank',
           );
-          final blasts = blastsFor(rank);
+          expect(hold, lessThan(secs(downFor(rank))), reason: '$rank');
           expect(blasts.length, greaterThanOrEqualTo(4), reason: '$rank');
           expect(blasts.last, lessThan(secs(downFor(rank))));
         }
@@ -353,6 +354,50 @@ void main() {
       expect(sound.wanted, Bgm.breach);
       expect(find.byKey(const Key('emergency-normal')), findsNothing);
       expect(find.byKey(const Key('emergency-banner')), findsNothing);
+    });
+
+    testWidgets('a mid-boss beaten as it arrives does not show 11F early', (
+      tester,
+    ) async {
+      // 黒蝕連星 clears 8F and 9F at once; the ship moves to 10F and the
+      // mid-boss falls while its floor number is still flashing.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BattleScreen(
+            hardware: const Hardware(cpuSpeed: 4, ramGb: [24], ssdBlocks: 10),
+            files: const [
+              ProgramFile('t.prg', [BlockType.eclipse]),
+            ],
+            startFloor: 8,
+          ),
+        ),
+      );
+      var frames = 0;
+      while (!sound.played.contains(Sfx.midBossDown) && frames++ < 400) {
+        await tester.pump(const Duration(milliseconds: 50));
+        // Moving on, nothing names the next floor before arrival.
+        if (find.textContaining('FLOOR B8 /').evaluate().isNotEmpty) {
+          expect(find.text('NODE 0008'), findsOneWidget);
+          expect(find.textContaining('次:'), findsNothing);
+        }
+      }
+      expect(sound.played, contains(Sfx.midBossDown));
+      final hold = defeatHold(EnemyRank.midBoss).inMilliseconds;
+      final travel = (travelSeconds * 1000).round();
+      for (var ms = 0; ms < hold + travel - 100; ms += 50) {
+        expect(find.text('B11'), findsNothing);
+        expect(find.textContaining('FLOOR B10 /'), findsOneWidget);
+        expect(find.text('NODE 0010'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      // Arrived: 11F shows now.
+      expect(find.textContaining(RegExp(r'FLOOR B1[1-9] /')), findsOneWidget);
     });
 
     testWidgets('a destroyed mid-boss plays its blast before 11F starts', (
