@@ -4,7 +4,9 @@ import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import '../services/ad_service.dart';
+import 'opening_story.dart';
 import 'shop_screen.dart';
+import 'story_player.dart';
 import 'practice.dart';
 import 'setup_screen.dart';
 import 'guide.dart';
@@ -165,6 +167,29 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  const Divider(),
+                  _SectionTitle('ストーリー'),
+                  ListTile(
+                    key: const Key('replay-opening'),
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: const Text('オープニングを見る'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const StoryScreen(pages: storyPages),
+                      ),
+                    ),
+                  ),
+                  if (game.endingSeen)
+                    ListTile(
+                      key: const Key('replay-ending'),
+                      leading: const Icon(Icons.auto_stories_outlined),
+                      title: const Text('エンディングを見る'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const StoryScreen.ending(),
+                        ),
+                      ),
+                    ),
                   const Divider(),
                   _SectionTitle('データ'),
                   ListTile(

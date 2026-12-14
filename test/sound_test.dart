@@ -379,15 +379,22 @@ void main() {
       final hold = defeatHold(EnemyRank.midBoss).inMilliseconds;
       for (var ms = 0; ms < hold - 150; ms += 50) {
         await tester.pump(const Duration(milliseconds: 50));
-        expect(find.textContaining('FLOOR 10 /'), findsOneWidget);
+        expect(find.textContaining('FLOOR B10 /'), findsOneWidget);
         expect(hp(), startsWith('0 /'));
         expect(find.byKey(const Key('floor-flash')), findsNothing);
       }
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      expect(find.textContaining(RegExp(r'FLOOR 1[1-9] /')), findsOneWidget);
+      // The blasts are over: the music comes back and the ship moves on,
+      // still showing 10F until it arrives.
       expect(sound.wanted, Bgm.breach, reason: '${sound.played}');
+      expect(find.textContaining('FLOOR B10 /'), findsOneWidget);
+      final travel = (travelSeconds * 1000).round();
+      for (var ms = 0; ms < travel + 100; ms += 50) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.textContaining(RegExp(r'FLOOR B1[1-9] /')), findsOneWidget);
       expect(find.byKey(const Key('floor-flash')), findsOneWidget);
     });
   });

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../battle/balance.dart';
 import 'theme.dart';
 
 /// One panel (コマ) of the opening story: a picture and its narration.
@@ -12,7 +13,21 @@ class StoryPanel {
 }
 
 /// The pictures of the story, drawn with paint only (no image files).
-enum StoryScene { city, virus, depth, device, battle, dive }
+enum StoryScene {
+  city,
+  virus,
+  depth,
+  device,
+  battle,
+  dive,
+  // The ending.
+  shatter,
+  restore,
+  relight,
+  ascend,
+  dawn,
+  complete,
+}
 
 /// The story, two pages of three panels each, told before the title.
 const storyPages = <List<StoryPanel>>[
@@ -40,23 +55,49 @@ const storyPages = <List<StoryPanel>>[
   ],
 ];
 
+/// The ending, shown after B1000 is cleared: the same comic, two pages of
+/// three panels.
+const endingPages = <List<StoryPanel>>[
+  [
+    StoryPanel(StoryScene.shatter, 'B1000、最深部。君のプログラムが〈オーバーロード〉のコアを打ち砕いた。'),
+    StoryPanel(StoryScene.restore, '奪われていた中枢が解放され、赤く染まった層が、ひとつずつ青へと戻っていく。'),
+    StoryPanel(StoryScene.relight, '地上では、消えていた街の灯りが、ひとつ、またひとつと戻り始めた。'),
+  ],
+  [
+    StoryPanel(StoryScene.ascend, '長いダイブを終え、デバイスは1000層を駆け上がって地上へ帰還する。'),
+    StoryPanel(StoryScene.dawn, 'グリッドに朝が来た。だがサイバー空間の奥には、まだ見ぬコードが眠っている。'),
+    StoryPanel(
+      StoryScene.complete,
+      'ミッション完了。ありがとう、プログラマー。\n君のプログラムは、これからも進化し続ける。',
+    ),
+  ],
+];
+
 /// A page of the story as a comic page: panels stacked with gutters, each
 /// one sliding in as it is shown. [shown] panels are visible; the newest
 /// one has been up for [age] seconds.
 class StoryPage extends StatelessWidget {
   const StoryPage({
     super.key,
+    this.pages = storyPages,
+    this.keyPrefix = 'story',
     required this.page,
     required this.shown,
     required this.age,
     required this.time,
   });
+
+  /// The story this page is from ([storyPages] or [endingPages]).
+  final List<List<StoryPanel>> pages;
+
+  /// Panels are keyed `<keyPrefix>-panel-<page>-<panel>`.
+  final String keyPrefix;
   final int page, shown;
   final double age, time;
 
   @override
   Widget build(BuildContext context) {
-    final panels = storyPages[page];
+    final panels = pages[page];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -67,7 +108,7 @@ class StoryPage extends StatelessWidget {
             flex: i == 1 ? 6 : 5,
             child: i < shown
                 ? _PanelIn(
-                    key: Key('story-panel-$page-$i'),
+                    key: Key('$keyPrefix-panel-$page-$i'),
                     // Panels slide in from alternating sides.
                     fromLeft: (page * 3 + i).isEven,
                     progress: i == shown - 1
@@ -208,6 +249,18 @@ class StoryArt extends CustomPainter {
         _battle(c, s);
       case StoryScene.dive:
         _dive(c, s);
+      case StoryScene.shatter:
+        _shatter(c, s);
+      case StoryScene.restore:
+        _restore(c, s);
+      case StoryScene.relight:
+        _city(c, s, lightsOut: 1 - (age / 2.2).clamp(0.0, 1.0), virus: false);
+      case StoryScene.ascend:
+        _ascend(c, s);
+      case StoryScene.dawn:
+        _city(c, s, lightsOut: 0, virus: false, dawn: true);
+      case StoryScene.complete:
+        _complete(c, s);
     }
   }
 
@@ -229,21 +282,51 @@ class StoryArt extends CustomPainter {
   }
 
   /// A skyline joined by network lines. With [virus], a red core hangs in
-  /// the sky and the windows go dark as [lightsOut] goes 0 → 1.
+  /// the sky and the windows go dark as [lightsOut] goes 0 → 1. Without
+  /// it, [lightsOut] above 0 leaves some windows dark (the ending turns
+  /// them back on), and [dawn] lights the sky with a rising sun.
   void _city(
     Canvas c,
     Size s, {
     required double lightsOut,
     required bool virus,
+    bool dawn = false,
   }) {
     final w = s.width, h = s.height;
     _sky(
       c,
       s,
-      virus ? const Color(0xff2a0614) : const Color(0xff061a2e),
-      const Color(0xff04070d),
+      virus
+          ? const Color(0xff2a0614)
+          : dawn
+          ? const Color(0xff163a5e)
+          : const Color(0xff061a2e),
+      dawn ? const Color(0xff5a3248) : const Color(0xff04070d),
     );
     final ground = h * .62;
+    if (dawn) {
+      // The sun coming up behind the city, rays turning slowly.
+      final sun = Offset(w * .5, ground - h * .14);
+      c.drawCircle(
+        sun,
+        h * .45,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [_gold.withValues(alpha: .55), _gold.withValues(alpha: 0)],
+          ).createShader(Rect.fromCircle(center: sun, radius: h * .45)),
+      );
+      for (var k = 0; k < 10; k++) {
+        final dir = math.pi + (k + .5) * math.pi / 10 + .04 * math.sin(time);
+        c.drawLine(
+          sun + Offset.fromDirection(dir, h * .16),
+          sun + Offset.fromDirection(dir, h * .36),
+          _stroke
+            ..color = _gold.withValues(alpha: .35)
+            ..strokeWidth = 2,
+        );
+      }
+      c.drawCircle(sun, h * .12, Paint()..color = const Color(0xffffe7a8));
+    }
     final rnd = math.Random(7);
     final tops = <Offset>[];
     var x = -4.0;
@@ -262,7 +345,8 @@ class StoryArt extends CustomPainter {
       // Windows: each one turns off at its own moment as the virus spreads.
       for (var wy = rect.top + 6; wy < ground - 4; wy += 9) {
         for (var wx = rect.left + 4; wx < rect.right - 4; wx += 7) {
-          final off = virus && rnd.nextDouble() < lightsOut * 1.15;
+          final off =
+              (virus || lightsOut > 0) && rnd.nextDouble() < lightsOut * 1.15;
           if (rnd.nextDouble() < .35) continue;
           c.drawRect(
             Rect.fromLTWH(wx, wy, 3, 4),
@@ -298,6 +382,7 @@ class StoryArt extends CustomPainter {
       c.drawCircle(a, 2.4, Paint()..color = color);
     }
     if (i == 0) return;
+    if (dawn) return;
     if (!virus) {
       // A calm moon-like hub over the city.
       final hub = Offset(w * .78, h * .2);
@@ -616,6 +701,251 @@ class StoryArt extends CustomPainter {
         ..strokeWidth = 1.6,
     );
     _text(c, 'B1000', Offset(center.dx - 16, center.dy - h * .16), _gold, 11);
+  }
+
+  /// The virus core at B1000 breaking apart: shards fly out from a white
+  /// flash, rings spread, and the red fades as [age] grows.
+  void _shatter(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final k = (age / 1.6).clamp(0.0, 1.0);
+    _sky(
+      c,
+      s,
+      Color.lerp(const Color(0xff2a0614), const Color(0xff07243a), k)!,
+      const Color(0xff04070d),
+    );
+    final core = Offset(w * .62, h * .3);
+    final cr = h * .11;
+    // Rings from the blast.
+    for (var j = 0; j < 3; j++) {
+      final t = ((time * .7 + j / 3) % 1);
+      c.drawCircle(
+        core,
+        cr * (1 + 3 * t),
+        _stroke
+          ..color = Colors.white.withValues(alpha: .5 * (1 - t))
+          ..strokeWidth = 2,
+      );
+    }
+    // Shards of the spiked shell flying apart.
+    final rnd = math.Random(11);
+    for (var j = 0; j < 18; j++) {
+      final dir = j * math.pi * 2 / 18 + rnd.nextDouble() * .3;
+      final dist = cr * (.6 + 2.6 * k * (.6 + rnd.nextDouble() * .6));
+      final at = core + Offset.fromDirection(dir, dist);
+      final size = cr * (.18 + rnd.nextDouble() * .16) * (1 - .5 * k);
+      final shard = Path()
+        ..moveTo(at.dx + size, at.dy)
+        ..lineTo(at.dx - size * .6, at.dy - size * .7)
+        ..lineTo(at.dx - size * .3, at.dy + size * .8)
+        ..close();
+      c.save();
+      c.translate(at.dx, at.dy);
+      c.rotate(dir + time * (j.isEven ? 1 : -1));
+      c.translate(-at.dx, -at.dy);
+      c.drawPath(shard, Paint()..color = _red.withValues(alpha: 1 - .6 * k));
+      c.restore();
+    }
+    // The flash where the core was.
+    c.drawCircle(
+      core,
+      cr * (1.6 - .6 * k),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [Colors.white, _gold.withValues(alpha: 0)],
+        ).createShader(Rect.fromCircle(center: core, radius: cr * 1.6)),
+    );
+    // The player's ship, holding its fire, on the left.
+    final a = Offset(w * .2, h * .3 + 3 * math.sin(time * 3));
+    final ship = Path()
+      ..moveTo(a.dx + 22, a.dy)
+      ..lineTo(a.dx - 16, a.dy - 14)
+      ..lineTo(a.dx - 8, a.dy)
+      ..lineTo(a.dx - 16, a.dy + 14)
+      ..close();
+    c.drawPath(ship, Paint()..color = const Color(0xff136988));
+    c.drawPath(
+      ship,
+      _stroke
+        ..color = _cyan
+        ..strokeWidth = 1.6,
+    );
+    _text(c, 'B1000', Offset(w * .05, h * .05), _gold, 11);
+  }
+
+  /// The cross-section of cyber space again, the layers turning from red
+  /// back to blue from the bottom up as [age] grows.
+  void _restore(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    _sky(c, s, const Color(0xff07243a), const Color(0xff04101c));
+    final bottom = h * .64;
+    const labels = ['B1', 'B10', 'B100', '…', 'B1000'];
+    final n = labels.length;
+    for (var k = 0; k < n; k++) {
+      final y = h * .07 + (bottom - h * .07) * k / (n - 1);
+      final inset = w * (.05 + k * .05);
+      // Each layer flips once the wave from the bottom reaches it.
+      final reach = (age / 2.4 * n - (n - 1 - k)).clamp(0.0, 1.0);
+      final color = Color.lerp(_red, _cyan, reach)!;
+      final path = Path()
+        ..moveTo(inset, y)
+        ..lineTo(w - inset, y)
+        ..lineTo(w - inset - 8, y + 7)
+        ..lineTo(inset + 8, y + 7)
+        ..close();
+      c.drawPath(path, Paint()..color = color.withValues(alpha: .25));
+      c.drawPath(
+        path,
+        _stroke
+          ..color = color
+          ..strokeWidth = 1.2,
+      );
+      _text(c, labels[k], Offset(inset + 4, y - 14), color, 10);
+    }
+    // The freed core at the bottom glows blue; data rises from it.
+    final core = Offset(w / 2, bottom + 2);
+    c.drawCircle(
+      core,
+      h * .09,
+      Paint()
+        ..shader = RadialGradient(colors: [_cyan, _cyan.withValues(alpha: 0)])
+            .createShader(Rect.fromCircle(center: core, radius: h * .09)),
+    );
+    for (var j = 0; j < 4; j++) {
+      final t = (time * .45 + j / 4) % 1;
+      final y = bottom - (bottom - h * .07) * t;
+      final x = w / 2 + (j - 1.5) * w * .06;
+      c.drawLine(
+        Offset(x, y + 12),
+        Offset(x, y),
+        _stroke
+          ..color = Colors.white.withValues(alpha: .8 * (1 - t))
+          ..strokeWidth = 2,
+      );
+    }
+  }
+
+  /// Heading home: the ship climbs, the depth counter running back up to
+  /// B1 while light lines stream down past it.
+  void _ascend(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final k = (age / 3).clamp(0.0, 1.0);
+    _sky(
+      c,
+      s,
+      Color.lerp(const Color(0xff07243a), const Color(0xff1c5070), k)!,
+      const Color(0xff030812),
+    );
+    for (var j = 0; j < 14; j++) {
+      final x = w * ((j * 37 % 100) / 100);
+      final t = (time * (.8 + j % 3 * .3) + j * .13) % 1;
+      final y = -20 + (h * .7) * t;
+      c.drawLine(
+        Offset(x, y),
+        Offset(x, y + 16 + j % 4 * 6),
+        _stroke
+          ..color = _cyan.withValues(alpha: .45)
+          ..strokeWidth = 1,
+      );
+    }
+    final ship = Offset(w / 2, h * .36 + 3 * math.sin(time * 3));
+    // Exhaust trailing down.
+    c.drawLine(
+      ship.translate(0, 8),
+      ship.translate(0, 26 + 6 * math.sin(time * 12)),
+      _stroke
+        ..color = _gold
+        ..strokeWidth = 4,
+    );
+    final path = Path()
+      ..moveTo(ship.dx, ship.dy - 14)
+      ..lineTo(ship.dx + 14, ship.dy + 10)
+      ..lineTo(ship.dx, ship.dy + 5)
+      ..lineTo(ship.dx - 14, ship.dy + 10)
+      ..close();
+    c.drawPath(path, Paint()..color = const Color(0xff136988));
+    c.drawPath(
+      path,
+      _stroke
+        ..color = _cyan
+        ..strokeWidth = 1.6,
+    );
+    final floor = (maxFloor - (maxFloor - 1) * Curves.easeIn.transform(k))
+        .round();
+    _text(c, 'B$floor', Offset(w * .06, h * .06), _gold, 13);
+  }
+
+  /// The last panel: MISSION COMPLETE in a frame, with a slow glow.
+  void _complete(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    _sky(c, s, const Color(0xff061a2e), const Color(0xff04070d));
+    final glow = .6 + .4 * math.sin(time * 2);
+    final center = Offset(w / 2, h * .28);
+    c.drawCircle(
+      center,
+      w * .4,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            _cyan.withValues(alpha: .25 * glow),
+            _cyan.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: center, radius: w * .4)),
+    );
+    final box = Rect.fromCenter(center: center, width: w * .7, height: h * .26);
+    c.drawRect(box, Paint()..color = const Color(0xcc04121c));
+    c.drawRect(
+      box,
+      _stroke
+        ..color = _cyan
+        ..strokeWidth = 2,
+    );
+    _centerText(
+      c,
+      'MISSION COMPLETE',
+      center.translate(0, -h * .035),
+      _gold,
+      16,
+      maxWidth: box.width - 16,
+    );
+    _centerText(
+      c,
+      'B1000 CLEAR',
+      center.translate(0, h * .06),
+      _cyan,
+      11,
+      maxWidth: box.width - 16,
+    );
+  }
+
+  /// [s] centred on [center], shrunk to fit [maxWidth].
+  void _centerText(
+    Canvas c,
+    String s,
+    Offset center,
+    Color color,
+    double size, {
+    double maxWidth = double.infinity,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(
+          fontFamily: appFont,
+          fontSize: size,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 2,
+          color: color,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final k = tp.width > maxWidth ? maxWidth / tp.width : 1.0;
+    c.save();
+    c.translate(center.dx, center.dy);
+    c.scale(k);
+    tp.paint(c, Offset(-tp.width / 2, -tp.height / 2));
+    c.restore();
   }
 
   void _text(Canvas c, String s, Offset at, Color color, double size) {

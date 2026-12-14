@@ -108,7 +108,7 @@ void main() {
         }
         expect(find.byType(Practice), findsNothing);
         expect(game.needsTutorial, isFalse);
-        expect(game.gold, 3000);
+        expect(game.gold, startingGold);
         expect(game.bestFloor, 0);
         await autosave.flush();
         expect((await loadGame(store)).needsTutorial, isFalse);
