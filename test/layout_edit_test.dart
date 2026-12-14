@@ -12,6 +12,7 @@ import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
 import 'package:programmable/ui/settings_screen.dart';
+import 'package:programmable/ui/story_player.dart';
 import 'package:programmable/ui/theme.dart';
 import 'package:programmable/ui/widgets.dart' show cornerCurveGap;
 
@@ -182,6 +183,40 @@ void main() {
       await tester.tap(find.byKey(const Key('debugGoldOk')));
       await tester.pumpAndSettle();
       expect(state.gold, 123456);
+    });
+
+    testWidgets('debug mode on 設定 gives 5 of every chip and plays the ending', (
+      tester,
+    ) async {
+      final state = GameState();
+      await tester.pumpWidget(
+        GameScope(
+          state: state,
+          child: MaterialApp(
+            theme: AppPalette.of(
+              DesignTheme.terminal,
+              AccentChoice.standard,
+            ).toTheme(),
+            home: const SettingsScreen(),
+          ),
+        ),
+      );
+      final before = {for (final t in BlockType.values) t: state.ownedCount(t)};
+      final chips = find.byKey(const Key('debugAllChips'));
+      await tester.scrollUntilVisible(chips, 200);
+      await tester.pumpAndSettle();
+      await tester.tap(chips);
+      await tester.pump();
+      for (final t in BlockType.values) {
+        expect(state.ownedCount(t), before[t]! + 5);
+      }
+      final ending = find.byKey(const Key('debugPlayEnding'));
+      await tester.scrollUntilVisible(ending, 200);
+      await tester.pumpAndSettle();
+      await tester.tap(ending);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(StoryScreen), findsOneWidget);
     });
 
     for (final inset in [0.0, 34.0]) {

@@ -412,19 +412,21 @@ class _Arena extends CustomPainter {
       );
     }
     if (counter > 0) {
+      // The enemy fires back: three red rounds with short streaks fly
+      // toward the player.
       final p = Offset.lerp(b, a, 1 - counter)!;
       final color = Color.lerp(Colors.white, const Color(0xffff4e80), counter)!;
       for (int i = 0; i < 3; i++) {
-        final x = p.translate(i * 9, 0);
-        c.drawPath(
-          Path()
-            ..moveTo(x.dx + 6, x.dy - r * .5)
-            ..lineTo(x.dx, x.dy)
-            ..lineTo(x.dx + 6, x.dy + r * .5),
-          pen
-            ..color = color
-            ..strokeWidth = 2,
+        final x = p.translate(i * r * .45, (i - 1) * r * .22);
+        c.drawLine(
+          x,
+          x.translate(r * .5, 0),
+          Paint()
+            ..strokeCap = StrokeCap.round
+            ..color = color.withValues(alpha: .45)
+            ..strokeWidth = 3,
         );
+        c.drawCircle(x, r * .08, Paint()..color = color);
       }
     }
     if (hit <= 0) return;
@@ -470,16 +472,26 @@ class _Arena extends CustomPainter {
             3,
           );
         }
-      case AttackStyle.rift:
-        for (int i = -1; i <= 1; i++) {
-          final x = b.dx + i * r * .52;
+      case AttackStyle.shot:
+        // Tracer rounds: three bullets fired one after another, each with
+        // a short streak behind it, hitting the enemy in turn.
+        for (int i = 0; i < 3; i++) {
+          final k = (t * 1.5 - i * .22).clamp(0.0, 1.0);
+          if (k <= 0 || k >= 1) continue;
+          final head = Offset.lerp(start, end, k)!.translate(0, (i - 1) * 4.0);
+          final tail = Offset.lerp(
+            start,
+            end,
+            math.max(0, k - .18),
+          )!.translate(0, (i - 1) * 4.0);
           glow(
             Path()
-              ..moveTo(x - r * 1.3, b.dy + r * (1.3 - t))
-              ..quadraticBezierTo(x, b.dy, x + r * (.6 + t), b.dy - r * 1.25),
+              ..moveTo(tail.dx, tail.dy)
+              ..lineTo(head.dx, head.dy),
             const Color(0xffff72cb),
-            4 * hit,
+            3,
           );
+          c.drawCircle(head, r * .09, Paint()..color = Colors.white);
         }
       case AttackStyle.burst:
         glow(
@@ -789,7 +801,7 @@ class FloorFlash extends StatelessWidget {
   }
 }
 
-enum AttackStyle { arc, volley, rift, burst, glitch, orbit }
+enum AttackStyle { arc, volley, shot, burst, glitch, orbit }
 
 AttackStyle attackStyle(BlockType? chip, int strike) {
   if (chip?.effect == BlockEffect.virus) return AttackStyle.glitch;
@@ -803,7 +815,7 @@ AttackStyle attackStyle(BlockType? chip, int strike) {
     BlockType.jab ||
     BlockType.execute ||
     BlockType.sweepAll ||
-    BlockType.finisher => AttackStyle.rift,
+    BlockType.finisher => AttackStyle.shot,
     BlockType.rapidShot ||
     BlockType.rush ||
     BlockType.machineGun => AttackStyle.volley,
@@ -813,7 +825,7 @@ AttackStyle attackStyle(BlockType? chip, int strike) {
       AttackStyle.orbit,
       AttackStyle.volley,
       AttackStyle.arc,
-      AttackStyle.rift,
+      AttackStyle.shot,
     ][strike % 4],
   };
 }

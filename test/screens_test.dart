@@ -185,23 +185,17 @@ void main() {
     expect(state.gold, 0);
   });
 
-  testWidgets('the rare gacha is locked before 100F and spins with chips', (
+  testWidgets('the rare gacha is open from the start and spins with chips', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
-    final state = GameState(chips: 12, bestFloor: 99);
+    final state = GameState(chips: 12);
     await tester.pumpWidget(ProgrammableApp(state: state));
     await openTab(tester, 'ショップ');
-    await tester.tap(find.text('レアガチャ（B100到達で解放）'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('B100到達で解放'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('pull-chip-10')));
-    await tester.pumpAndSettle();
-    expect(state.chips, 12);
-
-    state.recordRun(100);
+    expect(find.textContaining('到達で解放'), findsNothing);
+    await tester.tap(find.text('レアガチャ'));
     await tester.pumpAndSettle();
     expect(find.text('レアガチャ'), findsOneWidget);
     expect(find.text('レアガチャの排出率'), findsOneWidget);
@@ -220,7 +214,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('広告で'), findsNothing);
-    // Bosses on the way may have dropped metal (1% each).
     final before = state.chips;
     await tester.tap(find.byKey(const Key('pull-chip-10')));
     await tester.pumpAndSettle();

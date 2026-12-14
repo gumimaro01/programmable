@@ -93,7 +93,7 @@ enum GachaKind {
       Rarity.xr: 10,
     },
     tenGuarantee: Rarity.ssr,
-    unlockFloor: 100,
+    unlockFloor: 0,
   );
 
   const GachaKind({
@@ -191,7 +191,7 @@ const int adTenPullsPerWeek = 1;
 const int dailyBonusGold = 1000;
 
 /// Gold a brand-new game starts with.
-const int startingGold = 10000;
+const int startingGold = 6000;
 
 /// Floors with a big boss.
 const int bigBossInterval = 100;
@@ -1052,12 +1052,22 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Test builds only (設定 → テスト版のみ): sets the gold directly. Never
+  /// Test builds only (設定 → デバッグモード): sets the gold directly. Never
   /// below 0.
   void setGoldForDebug(int value) {
     final next = value < 0 ? 0 : value;
     if (gold == next) return;
     gold = next;
+    notifyListeners();
+  }
+
+  /// Test builds only (設定 → デバッグモード): adds [copies] of every chip.
+  void giveAllChipsForDebug({int copies = 5}) {
+    for (final t in BlockType.values) {
+      for (int i = 0; i < copies; i++) {
+        _addOwned(t);
+      }
+    }
     notifyListeners();
   }
 

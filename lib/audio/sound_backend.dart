@@ -16,6 +16,11 @@ class SoLoudSoundBackend implements SoundBackend {
   static const Duration fadeIn = Duration(milliseconds: 1200);
   static const Duration fadeOut = Duration(milliseconds: 700);
 
+  /// Voices that may sound at once. SoLoud's default of 16 fills up in a
+  /// boss fight (hits, chips and blasts overlap), and then it silenced the
+  /// music to make room.
+  static const int maxVoices = 48;
+
   final _soloud = SoLoud.instance;
   final Map<Sfx, AudioSource> _effects = {};
   final Map<Bgm, AudioSource> _loops = {};
@@ -39,6 +44,7 @@ class SoLoudSoundBackend implements SoundBackend {
   @override
   Future<void> start() async {
     if (!_soloud.isInitialized) await _soloud.init(bufferSize: 1024);
+    _soloud.setMaxActiveVoiceCount(maxVoices);
     // All effects are a few hundred KB together; make them off the UI
     // thread, then load them into the engine.
     final wavs = await compute(_renderAllEffects, null);
@@ -85,6 +91,8 @@ class SoLoudSoundBackend implements SoundBackend {
     if (_target != track || _handleTrack == track) return;
     _fadeOutCurrent();
     final h = _soloud.play(src, volume: 0, looping: true);
+    // The music is never stopped or muted to make room for effects.
+    _soloud.setProtectVoice(h, true);
     _soloud.fadeVolume(h, _musicLevel, fadeIn);
     _handle = h;
     _handleTrack = track;
@@ -96,6 +104,7 @@ class SoLoudSoundBackend implements SoundBackend {
     _handle = null;
     _handleTrack = null;
     if (!_soloud.getIsValidVoiceHandle(h)) return;
+    _soloud.setProtectVoice(h, false);
     _soloud.fadeVolume(h, 0, fadeOut);
     _soloud.scheduleStop(h, fadeOut);
   }
