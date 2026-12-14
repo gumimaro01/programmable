@@ -548,6 +548,7 @@ class BattleEngine {
     }
     for (var i = 0; i < run.hits; i++) {
       final dmg = damageOf(run);
+      final hitFloor = floor;
       final n = run.hits > 1 ? ' (${i + 1}/${run.hits})' : '';
       events.add(
         BattleEvent(
@@ -558,6 +559,11 @@ class BattleEngine {
       );
       _hit(dmg, events, carry: b.effect == BlockEffect.pierce);
       if (state != BattleState.running) return;
+      // The hits left after a boss falls are lost, not sent to the next
+      // floor's enemy.
+      if (floor != hitFloor && rankForFloor(hitFloor) != EnemyRank.normal) {
+        return;
+      }
     }
   }
 
@@ -663,9 +669,11 @@ class BattleEngine {
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   /// Deals [damage] to the current enemy. With [carry] (貫通), damage left
-  /// over after a kill hits the next floor's enemy.
+  /// over after a kill hits the next floor's enemy, unless the kill was a
+  /// boss (mid-boss or big boss).
   void _hit(int damage, List<BattleEvent> events, {bool carry = false}) {
     _firstHitPending = false;
+    final beaten = rank;
     final over = damage - enemyHp;
     enemyHp = math.max(0, enemyHp - damage);
     if (enemyHp > 0) return;
@@ -675,9 +683,9 @@ class BattleEngine {
       return;
     }
     // Seamless: next floor starts immediately. Overkill damage is discarded
-    // unless the hit carries it.
+    // unless the hit carries it past a normal enemy.
     _enterFloor(floor + 1);
-    if (carry && over > 0) {
+    if (carry && over > 0 && beaten == EnemyRank.normal) {
       events.add(BattleEvent('貫通 → $over DMG', damage: over));
       _hit(over, events, carry: true);
     }
