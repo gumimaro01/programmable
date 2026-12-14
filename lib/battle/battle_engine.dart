@@ -430,7 +430,11 @@ class BattleEngine {
   /// Advances the battle by [dt] seconds and returns what happened, in order.
   /// Events are resolved exactly, so a big [dt] gives the same result as many
   /// small ones.
-  List<BattleEvent> tick(double dt, {void Function(BlockType)? onActivation}) {
+  List<BattleEvent> tick(
+    double dt, {
+    void Function(BlockType)? onActivation,
+    void Function(BlockType)? onAction,
+  }) {
     final events = <BattleEvent>[];
     var left = dt;
     while (left > 1e-12 && state == BattleState.running) {
@@ -458,7 +462,11 @@ class BattleEngine {
         if (result is BattleEvent) events.add(result);
         if (result is TimeBonus) _extendTime(result, events);
         if (result is ShieldCharge) _chargeShield(result, events);
-        if (result is ActionRun) _act(result, events);
+        if (result is ActionRun) {
+          // Once per cast, including loop replays, before multi-hit or DoT.
+          onAction?.call(result.block);
+          _act(result, events);
+        }
         if (state != BattleState.running) return events;
       }
 

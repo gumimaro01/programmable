@@ -48,13 +48,6 @@ void main() {
     expect(copy.fragments(Rarity.c), 0);
     expect(copy.duplicateChip(BlockType.jab), false);
   });
-  test('all six attack patterns are reachable', () {
-    final shown = {
-      for (final b in BlockType.values.where((t) => t.isAction))
-        for (int i = 0; i < 4; i++) attackStyle(b, i),
-    };
-    expect(shown, containsAll(AttackStyle.values));
-  });
   testWidgets('analysis and replication from archive', (t) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
