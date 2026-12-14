@@ -165,8 +165,10 @@ List<double> blastsFor(EnemyRank rank) => switch (rank) {
 const double midBossDownSeconds = 2.3;
 const double bossDownSeconds = 3.2;
 
-/// A quiet beat after the blasts before the next enemy comes in.
-const double afterBlastSeconds = 0.4;
+/// Seconds from a destroyed boss's last blast until it has faded away.
+/// The ship moves on right then; the debris of [Sfx.midBossDown] /
+/// [Sfx.bossDown] rings out while it travels.
+const double vanishSeconds = 0.5;
 
 /// Seconds of [Sfx.midBossAlert] / [Sfx.bossAlert].
 const double midBossAlertSeconds = 1.9;
@@ -179,15 +181,13 @@ Sfx downFor(EnemyRank rank) => switch (rank) {
   EnemyRank.boss => Sfx.bossDown,
 };
 
-/// How long the battle waits after destroying an enemy of [rank]: its
-/// blasts and their sound end, then a short pause, then the next floor.
+/// How long the battle waits after destroying an enemy of [rank]: until
+/// its blasts are over and it has faded away, then the ship moves on.
 /// Zero for normal enemies.
 Duration defeatHold(EnemyRank rank) {
-  final seconds = switch (rank) {
-    EnemyRank.normal => 0.0,
-    EnemyRank.midBoss => midBossDownSeconds + afterBlastSeconds,
-    EnemyRank.boss => bossDownSeconds + afterBlastSeconds,
-  };
+  final blasts = blastsFor(rank);
+  if (blasts.isEmpty) return Duration.zero;
+  final seconds = blasts.last + vanishSeconds;
   return Duration(milliseconds: (seconds * 1000).round());
 }
 

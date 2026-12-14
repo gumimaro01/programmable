@@ -81,7 +81,7 @@ class _BattleScreenState extends State<BattleScreen>
   int _secondsLeft = 99;
 
   /// Seconds left of the pause after a boss is destroyed: the battle waits
-  /// for its sound ([defeatHold]) before the next floor starts.
+  /// until it has blown up and faded away ([defeatHold]), then moves on.
   double _holdLeft = 0;
 
   /// How long the defeat burst of a normal enemy lasts.
@@ -128,7 +128,7 @@ class _BattleScreenState extends State<BattleScreen>
   /// shakes harder and grows fainter until the last blast has passed.
   double get _dissolve {
     if (_blasts.isEmpty) return 1;
-    return (_holdTime / (_blasts.last + 0.5)).clamp(0.0, 1.0);
+    return (_holdTime / (_blasts.last + vanishSeconds)).clamp(0.0, 1.0);
   }
 
   /// Seconds since each blast that has gone off (its ring's age).
@@ -235,6 +235,8 @@ class _BattleScreenState extends State<BattleScreen>
       _holdTime += dt;
       _hitFlash = 0;
       _burst = 0;
+      // A floor number still flashing from the boss's arrival fades out.
+      _floorLife = (_floorLife - dt / .52).clamp(0, 1);
       if (_holdLeft == 0) {
         _floor = _engine.floor;
         musicChanged();
@@ -483,7 +485,7 @@ class _BattleScreenState extends State<BattleScreen>
                           color: p.design == DesignTheme.mono ? p.ink : p.enemy,
                         ),
                         const SizedBox(height: 6),
-                        _DisruptionBar(engine: e),
+                        _DisruptionBar(engine: e, between: _between),
                         const SizedBox(height: 6),
                         Expanded(
                           child: Stack(
@@ -517,9 +519,11 @@ class _BattleScreenState extends State<BattleScreen>
                                   child: _ReceivedEffects(engine: e),
                                 ),
                               ),
+                              // Between floors it is still the beaten
+                              // floor: the next one shows on arrival.
                               if (_floorLife > 0)
                                 FloorFlash(
-                                  e.floor,
+                                  _between ? _beatenFloor : e.floor,
                                   _floorLife,
                                   key: const Key('floor-flash'),
                                 ),
@@ -680,8 +684,11 @@ class _FileLabel extends StatelessWidget {
 /// One line on the boss's disruption skills (妨害スキル) and the
 /// ファイアウォール shields: next skill, effects in force and shields held.
 class _DisruptionBar extends StatelessWidget {
-  const _DisruptionBar({required this.engine});
+  const _DisruptionBar({required this.engine, required this.between});
   final BattleEngine engine;
+
+  /// Between floors: the next boss's disruption waits until arrival.
+  final bool between;
 
   @override
   Widget build(BuildContext context) {
@@ -689,8 +696,9 @@ class _DisruptionBar extends StatelessWidget {
     final e = engine;
     String s(double v) => '${v.toStringAsFixed(1)}s';
     final parts = [
-      if (e.nextSkill case final skill?)
-        '次: ${skill.label} ${s(e.nextSkillIn!)}',
+      if (!between)
+        if (e.nextSkill case final skill?)
+          '次: ${skill.label} ${s(e.nextSkillIn!)}',
 
       'シールド ${e.shields}',
     ];
