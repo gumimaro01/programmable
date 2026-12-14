@@ -219,7 +219,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   if (adDevTools) ...[
                     const Divider(),
-                    _SectionTitle('テスト版のみ'),
+                    _SectionTitle('デバッグモード（テスト版のみ）'),
                     ListTile(
                       leading: const Icon(Icons.school_outlined),
                       title: const Text('チュートリアルを始める'),
@@ -245,6 +245,28 @@ class SettingsScreen extends StatelessWidget {
                       onChanged: game.setAdsRemoved,
                     ),
                     _DebugGold(game: game),
+                    ListTile(
+                      key: const Key('debugAllChips'),
+                      leading: const Icon(Icons.inventory_2_outlined),
+                      title: const Text('全チップを5個ずつ入手'),
+                      subtitle: const Text('すべての種類のチップを5個ずつ追加します'),
+                      onTap: () {
+                        game.giveAllChipsForDebug();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('全チップを5個ずつ追加しました')),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      key: const Key('debugPlayEnding'),
+                      leading: const Icon(Icons.movie_outlined),
+                      title: const Text('エンディングを再生'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const StoryScreen.ending(),
+                        ),
+                      ),
+                    ),
                   ],
                   const Divider(),
                   const Padding(

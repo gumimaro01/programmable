@@ -410,22 +410,22 @@ void main() {
       expect(s.inventory.length, 11);
     });
 
-    test('the rare gacha opens at 100F and only gives R or higher', () {
-      final s = emptyState(gold: 1000000, random: math.Random(3));
-      s.bestFloor = 99;
-      expect(s.mine(1, kind: GachaKind.rare), isNull);
-      expect(s.mineError(1, kind: GachaKind.rare), contains('B100'));
-      expect(s.gold, 1000000);
-      s.bestFloor = 100;
-      for (var i = 0; i < 10; i++) {
-        final got = s.mine(10, kind: GachaKind.rare)!;
-        for (final t in got) {
-          expect(rarityOf(t).index, greaterThanOrEqualTo(Rarity.r.index));
+    test(
+      'the rare gacha is open from the start and only gives R or higher',
+      () {
+        final s = emptyState(gold: 1000000, random: math.Random(3));
+        expect(s.isGachaUnlocked(GachaKind.rare), isTrue);
+        expect(s.mineError(1, kind: GachaKind.rare), isNull);
+        for (var i = 0; i < 10; i++) {
+          final got = s.mine(10, kind: GachaKind.rare)!;
+          for (final t in got) {
+            expect(rarityOf(t).index, greaterThanOrEqualTo(Rarity.r.index));
+          }
         }
-      }
-      expect(s.gold, 1000000 - 10 * 90000);
-      expect(GachaKind.rare.effectiveRates.keys, isNot(contains(Rarity.c)));
-    });
+        expect(s.gold, 1000000 - 10 * 90000);
+        expect(GachaKind.rare.effectiveRates.keys, isNot(contains(Rarity.c)));
+      },
+    );
 
     test('every 10-pull holds its guaranteed rarity', () {
       final s = emptyState(gold: 1 << 40, random: math.Random(4))
