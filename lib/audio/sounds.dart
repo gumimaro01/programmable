@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../battle/attack_cue.dart';
 import '../battle/balance.dart';
 import '../battle/blocks.dart';
 import 'synth.dart';
@@ -75,6 +76,76 @@ enum Sfx {
   timeWarn,
   victory,
   defeat,
+
+  attackNormalAttack(AttackCue.normalAttack),
+  attackJab(AttackCue.jab),
+  attackRapidShot(AttackCue.rapidShot),
+  attackDebugHit(AttackCue.debugHit),
+  attackStraight(AttackCue.straight),
+  attackDoubleTap(AttackCue.doubleTap),
+  attackMobSweep(AttackCue.mobSweep),
+  attackFinisher(AttackCue.finisher),
+  attackAmbush(AttackCue.ambush),
+  attackLink(AttackCue.link),
+  attackHeavyAttack(AttackCue.heavyAttack),
+  attackSniper(AttackCue.sniper),
+  attackExecute(AttackCue.execute),
+  attackFirstStrike(AttackCue.firstStrike),
+  attackTriple(AttackCue.triple),
+  attackBossAim(AttackCue.bossAim),
+  attackSweepAll(AttackCue.sweepAll),
+  attackBreaker(AttackCue.breaker),
+  attackLastSpurt(AttackCue.lastSpurt),
+  attackDeepStrike(AttackCue.deepStrike),
+  attackAccumulate(AttackCue.accumulate),
+  attackPierce(AttackCue.pierce),
+  attackHardHit(AttackCue.hardHit),
+  attackCombo(AttackCue.combo),
+  attackCrusher(AttackCue.crusher),
+  attackMachineGun(AttackCue.machineGun),
+  attackMegaton(AttackCue.megaton),
+  attackBossKiller(AttackCue.bossKiller),
+  attackBlitz(AttackCue.blitz),
+  attackFullPower(AttackCue.fullPower),
+  attackLastStand(AttackCue.lastStand),
+  attackParallelHit(AttackCue.parallelHit),
+  attackSolo(AttackCue.solo),
+  attackRush(AttackCue.rush),
+  attackJudgement(AttackCue.judgement),
+  attackGigaBreak(AttackCue.gigaBreak),
+  attackHunter(AttackCue.hunter),
+  attackMeteor(AttackCue.meteor),
+  attackWorm(AttackCue.worm),
+  attackDoubleStrike(AttackCue.doubleStrike),
+  attackVirus(AttackCue.virus),
+  attackTrojan(AttackCue.trojan),
+  attackLogicBomb(AttackCue.logicBomb),
+  attackBufferOverrun(AttackCue.bufferOverrun),
+  attackGuillotine(AttackCue.guillotine),
+  attackWipeOut(AttackCue.wipeOut),
+  attackDdos(AttackCue.ddos),
+  attackStackOverflow(AttackCue.stackOverflow),
+  attackDeepDive(AttackCue.deepDive),
+  attackOverflow(AttackCue.overflow),
+  attackFinale(AttackCue.finale),
+  attackTripleStrike(AttackCue.tripleStrike),
+  attackRansomware(AttackCue.ransomware),
+  attackGrandFinale(AttackCue.grandFinale),
+  attackHyperCombo(AttackCue.hyperCombo),
+  attackBossBuster(AttackCue.bossBuster),
+  attackFullBurst(AttackCue.fullBurst),
+  attackKernelPanic(AttackCue.kernelPanic),
+  attackMultiThread(AttackCue.multiThread),
+  attackZeroDay(AttackCue.zeroDay),
+  attackEclipse(AttackCue.eclipse),
+  attackSingularity(AttackCue.singularity);
+
+  const Sfx([this.cue]);
+  final AttackCue? cue;
+  static final attacks = {
+    for (final fx in values)
+      if (fx.cue != null) fx.cue!: fx,
+  };
 }
 
 /// When each explosion of a destroyed mid-boss / big boss goes off, in
@@ -186,6 +257,8 @@ enum Bgm {
 Uint8List renderSfx(Sfx s) => encodeWav(sfxSamples(s));
 
 Float32List sfxSamples(Sfx s) {
+  final cue = s.cue;
+  if (cue != null) return _attackSamples(cue);
   final (seconds, peak, draw) = _sfx[s]!;
   final t = Track(seconds);
   draw(t);
@@ -1938,5 +2011,108 @@ Float32List _overlord() {
   t.echo(beat * 0.5, feedback: 0.3, mix: 0.2, tone: 2800);
   t.reverb(mix: 0.18);
   t.master(peak: 0.64);
+  return t.data;
+}
+
+/// Short, band-limited voices leave space for boss alarms and BGM.
+Float32List _attackSamples(AttackCue cue) {
+  final t = Track(cue.seconds);
+  final f = cue.hz;
+  final n = cue.beats;
+  final length = math.min(.14, cue.beatGap * 1.45);
+  final env = Env(attack: .001, decay: length * .52, release: .018);
+  for (var i = 0; i < n; i++) {
+    final at = i * cue.beatGap;
+    final pitch = f * (1 + i * .05);
+    void tone(Wave wave, double from, double to, {double amp = .3}) => t.note(
+      at,
+      from,
+      toHz: to,
+      wave: wave,
+      hold: length,
+      amp: amp,
+      cutoff: 3600,
+      cutoffEnd: 1200,
+      env: env,
+    );
+    void hiss(double from, double to) => t.noise(
+      at,
+      hold: length,
+      cutoff: from,
+      cutoffEnd: to,
+      env: env,
+      amp: .34,
+      seed: i + 7,
+    );
+    switch (cue.voice) {
+      case Voice.laser:
+        tone(Wave.triangle, pitch * 1.6, pitch * .19);
+        tone(Wave.square, pitch, pitch * .24, amp: .1);
+      case Voice.punch:
+        t.kick(at, from: pitch, to: 65);
+        hiss(2400, 300);
+      case Voice.fire:
+        hiss(8500, 600);
+        tone(Wave.saw, pitch, 90);
+      case Voice.bits:
+        tone(Wave.square, i.isEven ? pitch : pitch * .5, pitch);
+        hiss(4200, 850);
+      case Voice.wind:
+        t.noise(
+          at,
+          hold: length,
+          cutoff: 450,
+          cutoffEnd: 7800,
+          env: Env(attack: length * .6, decay: .024),
+          amp: .6,
+        );
+        tone(Wave.sine, pitch, pitch * .3, amp: .14);
+      case Voice.blade:
+        hiss(9800, 1900);
+        t.bell(at, pitch * 1.7, decay: .065, ratio: 2.73, amp: .12);
+      case Voice.chime:
+        t.bell(at, f * const [1, 1.25, 1.5, 2, 2.5, 3, 4][i], decay: .095);
+      case Voice.lock:
+        tone(Wave.sine, pitch, pitch);
+        if (i == n - 1) {
+          t.noise(at + length, amp: .55, cutoff: 6700, cutoffEnd: 650);
+          t.kick(at + length);
+        }
+      case Voice.crash:
+        t.kick(at, from: pitch, to: 38);
+        hiss(5000, 180);
+        tone(Wave.saw, pitch, 48);
+      case Voice.rise:
+        tone(Wave.triangle, f * (i + 1), f * (i + 2));
+        if (i == n - 1) t.kick(at + length);
+      case Voice.spark:
+        tone(Wave.saw, pitch * 2, pitch * .4);
+        hiss(10000, 3600);
+      case Voice.gravity:
+        t.note(
+          at,
+          pitch * 3,
+          toHz: 46,
+          hold: .32,
+          wave: Wave.saw,
+          detune: 18,
+          cutoff: 1800,
+          cutoffEnd: 130,
+          env: _pluck,
+        );
+        t.note(at, pitch / 2, toHz: pitch * 3, hold: .27, env: _pluck);
+    }
+  }
+  final impact = cue.seconds * .46;
+  if (cue.tier >= Rarity.sr.index) t.kick(impact, from: 195, to: 51, amp: .34);
+  if (cue.tier >= Rarity.ssr.index)
+    t.noise(impact, hold: .09, cutoff: 4500, cutoffEnd: 350);
+  if (cue.tier >= Rarity.lr.index)
+    t.bell(impact, f * 1.5, amp: .09, decay: .12);
+  if (cue.tier >= Rarity.xr.index) t.kick(impact + .09, from: 106, to: 32);
+  if (cue.tier == Rarity.zr.index)
+    t.bell(impact + .11, f * 3, amp: .17, decay: .17);
+  t.master(peak: .29 + .018 * cue.tier, drive: 1.1);
+  t.fadeTail();
   return t.data;
 }

@@ -9,6 +9,8 @@ import '../battle/battle_engine.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
 import '../game/game_state.dart';
+import '../battle/attack_cue.dart';
+import 'attack_fx.dart';
 import 'duel.dart';
 import 'emergency.dart';
 import 'guide.dart';
@@ -65,7 +67,7 @@ class _BattleScreenState extends State<BattleScreen>
   late final BattleEngine _engine;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
-  int _strike = 0;
+  final _attacks = <AttackFx>[];
   double _hitFlash = 0;
   double _floorLife = 0, _pulse = 0, _counter = 0;
   int _damage = 0;
@@ -116,6 +118,7 @@ class _BattleScreenState extends State<BattleScreen>
   /// Arrived on the next floor: its number flashes and a boss alarm sounds.
   void _arrive() {
     _travelLeft = 0;
+    _attacks.clear();
     _floorLife = 1;
     _bossAppears();
   }
@@ -159,16 +162,11 @@ class _BattleScreenState extends State<BattleScreen>
     if (alarm != null) Sound.fx(alarm);
   }
 
-  /// Sounds for one tick: hits, a defeated enemy, a boss coming in, the
+  /// Sounds for one tick: a defeated enemy, a boss coming in, the
   /// boss's disruption, the last five seconds and the end of the run.
-  void _sound(List<BattleEvent> events, int floorBefore, int skillsBefore) {
+  void _sound(int floorBefore, int skillsBefore) {
     final e = _engine;
     if (e.skillsUsed > skillsBefore) Sound.fx(Sfx.disrupt);
-    final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
-    if (damage > 0) {
-      final heavy = e.enemyMaxHp > 0 && damage >= e.enemyMaxHp * 0.12;
-      Sound.fx(heavy ? Sfx.heavyHit : Sfx.hit);
-    }
     if (floorBefore != e.floor || e.state == BattleState.cleared) {
       if (e.state == BattleState.cleared) {
         Sound.fx(Sfx.enemyDown);
@@ -223,6 +221,8 @@ class _BattleScreenState extends State<BattleScreen>
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
     if (ModalRoute.of(context)?.isCurrent == false) return;
+    final seconds = now.inMicroseconds / 1e6;
+    _attacks.removeWhere((fx) => fx.progress(seconds) >= 1);
     _burst = (_burst - dt / _burstSeconds).clamp(0, 1);
     _alertTime += dt;
     if (_holding) {
@@ -271,10 +271,24 @@ class _BattleScreenState extends State<BattleScreen>
       (dt.clamp(0, 0.1)) * _speed,
       onActivation: (chip) {
         _pulse = 1;
-        Sound.fx(Sfx.chipRun);
+        _chip = chip;
+        if (!chip.isAction) Sound.fx(Sfx.chipRun);
+      },
+      onAction: (chip) {
+        final cue = AttackCue.byChip[chip]!;
+        _chip = chip;
+        Sound.fx(Sfx.attacks[cue]!);
+        // Bound overdraw even at 4x with a fast CPU.
+        if (_attacks.length >= 4) _attacks.removeAt(0);
+        _attacks.add(AttackFx(cue, seconds));
       },
     );
-    _sound(events, before, skillsBefore);
+    if (events.any(
+      (e) => e.damage > 0 && e.source?.effect == BlockEffect.virus,
+    )) {
+      Sound.fx(Sfx.hit);
+    }
+    _sound(before, skillsBefore);
     setState(() {
       _counter = _engine.skillsUsed > skillsBefore
           ? 1
@@ -292,8 +306,6 @@ class _BattleScreenState extends State<BattleScreen>
       final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
       if (damage > 0 && !_holding) {
         _damage = damage;
-        _chip = events.where((e) => e.source != null).lastOrNull?.source;
-        _strike++;
         _hitFlash = 1;
       }
     });
@@ -480,7 +492,7 @@ class _BattleScreenState extends State<BattleScreen>
                                     : _defeated,
                                 burst: _burst,
                                 shields: e.shields,
-                                strike: _strike,
+                                attacks: List.unmodifiable(_attacks),
                                 floor: _holding ? _beatenFloor : e.floor,
                                 rank: _holding
                                     ? rankForFloor(_beatenFloor)

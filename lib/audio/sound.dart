@@ -106,7 +106,11 @@ class Sound {
   void play(Sfx s, {Duration delay = Duration.zero}) {
     if (!seOn || _paused) return;
     final now = _clock();
-    final gap = minGap[s] ?? const Duration(milliseconds: 40);
+    final gap =
+        minGap[s] ??
+        (s.cue == null
+            ? const Duration(milliseconds: 40)
+            : const Duration(milliseconds: 85));
     final last = _last[s];
     if (last != null && now.difference(last) < gap) return;
     if (minor.contains(s) &&

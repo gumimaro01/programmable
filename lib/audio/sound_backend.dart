@@ -45,7 +45,7 @@ class SoLoudSoundBackend implements SoundBackend {
   Future<void> start() async {
     if (!_soloud.isInitialized) await _soloud.init(bufferSize: 1024);
     _soloud.setMaxActiveVoiceCount(maxVoices);
-    // All effects are a few hundred KB together; make them off the UI
+    // Make the effects off the UI
     // thread, then load them into the engine.
     final wavs = await compute(_renderAllEffects, null);
     for (final e in wavs.entries) {
