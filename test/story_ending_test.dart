@@ -7,6 +7,7 @@ import 'package:programmable/battle/program.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
 import 'package:programmable/ui/battle_screen.dart';
+import 'package:programmable/ui/arena_scenery.dart';
 import 'package:programmable/ui/duel.dart';
 import 'package:programmable/ui/opening_story.dart';
 import 'package:programmable/ui/result_screen.dart';
@@ -130,6 +131,23 @@ void main() {
       expect(arenaDepthFor(901), same(arenaDepths.last));
       expect(arenaDepths.length, maxFloor ~/ 100);
       expect(arenaDepths.map((d) => d.name).toSet().length, arenaDepths.length);
+    });
+
+    test('each sector has its own scenery, heading out into space', () {
+      expect(
+        arenaDepths.map((d) => d.scene).toSet().length,
+        arenaDepths.length,
+      );
+      expect(arenaDepths.first.scene, ArenaScene.city);
+      expect(arenaDepths.last.scene, ArenaScene.blackHole);
+      // The floor grid fades and is gone once out in space.
+      for (var i = 1; i < arenaDepths.length; i++) {
+        expect(
+          arenaDepths[i].gridAlpha,
+          lessThanOrEqualTo(arenaDepths[i - 1].gridAlpha),
+        );
+      }
+      expect(arenaDepths.last.gridAlpha, 0);
     });
 
     testWidgets('after a win the ship moves on before the next floor', (
