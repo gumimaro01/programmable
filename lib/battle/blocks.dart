@@ -156,7 +156,7 @@ enum BlockType {
     costGb: 1.5,
     power: 7,
     hits: 3,
-    desc: '威力7を3回。撃破した後の残りは次の階層の敵に当たる',
+    desc: '威力7を3回。撃破した後の残りは次の階層の敵に当たる（ボスは除く）',
   ),
   debugHit(
     label: 'デバッグ',
@@ -344,7 +344,7 @@ enum BlockType {
     costGb: 2.5,
     power: 34,
     effect: BlockEffect.pierce,
-    desc: '威力34。撃破して余ったダメージは次の階層の敵に当たる',
+    desc: '威力34。撃破して余ったダメージは次の階層の敵に当たる（ボスは除く）',
   ),
   hardHit(
     label: 'ハードヒット',
@@ -379,7 +379,7 @@ enum BlockType {
     costGb: 3,
     power: 5,
     hits: 8,
-    desc: '威力5を8回。撃破した後の残りは次の階層の敵に当たる',
+    desc: '威力5を8回。撃破した後の残りは次の階層の敵に当たる（ボスは除く）',
   ),
   megaton(
     label: 'メガトン',
@@ -597,7 +597,7 @@ enum BlockType {
     costGb: 4,
     power: 4,
     hits: 20,
-    desc: '威力4を20回。撃破した後の残りは次の階層の敵に当たる',
+    desc: '威力4を20回。撃破した後の残りは次の階層の敵に当たる（ボスは除く）',
   ),
   stackOverflow(
     label: 'スタックオーバーフロー',
@@ -705,7 +705,7 @@ enum BlockType {
     costGb: 6,
     power: 110,
     effect: BlockEffect.pierce,
-    desc: '威力110。撃破して余ったダメージは次の階層の敵に当たる',
+    desc: '威力110。撃破して余ったダメージは次の階層の敵に当たる（ボスは除く）',
   ),
   multiThread(
     label: 'マルチスレッド',
@@ -1110,7 +1110,7 @@ enum BlockType {
     costGb: 5,
     power: 150,
     hits: 4,
-    desc: '威力150の4連撃。撃破後の残りは次の敵へ',
+    desc: '威力150の4連撃。撃破後の残りは次の敵へ（ボスは除く）',
   ),
   singularity(
     label: '特異点崩壊',

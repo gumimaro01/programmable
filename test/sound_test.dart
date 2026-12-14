@@ -369,9 +369,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(sound.played, contains(Sfx.midBossDown));
-      // The alarm and its music stop at once; the next floor waits.
+      // The alarm stops at once; the music keeps playing through the
+      // blasts, and the next floor waits.
       expect(find.byKey(const Key('emergency-midBoss')), findsNothing);
-      expect(sound.wanted, isNull);
+      expect(sound.wanted, Bgm.guardian);
       // Until the blasts are over the screen stays on the beaten 10F boss:
       // no 11F enemy, no hits on it.
       String hp() =>
@@ -382,11 +383,12 @@ void main() {
         expect(find.textContaining('FLOOR B10 /'), findsOneWidget);
         expect(hp(), startsWith('0 /'));
         expect(find.byKey(const Key('floor-flash')), findsNothing);
+        expect(sound.wanted, Bgm.guardian);
       }
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      // The blasts are over: the music comes back and the ship moves on,
+      // The blasts are over: the normal music comes in and the ship moves on,
       // still showing 10F until it arrives.
       expect(sound.wanted, Bgm.breach, reason: '${sound.played}');
       expect(find.textContaining('FLOOR B10 /'), findsOneWidget);

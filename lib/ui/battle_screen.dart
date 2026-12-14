@@ -56,12 +56,13 @@ class BattleScreen extends StatefulWidget {
 
 class _BattleScreenState extends State<BattleScreen>
     with SingleTickerProviderStateMixin, MusicZone {
-  /// Boss floors get their own music. While a destroyed boss's sound plays
-  /// the music stops, so the blast is heard clearly.
+  /// Boss floors get their own music. It keeps playing while a destroyed
+  /// boss blows up and changes once the ship moves on.
   @override
-  Bgm? get music => _holdLeft > 0 ? null : battleMusic(rankForFloor(_floor));
+  Bgm? get music => battleMusic(rankForFloor(_floor));
 
-  /// The floor the music is for (read before the engine exists).
+  /// The floor the music is for (read before the engine exists). Stays on
+  /// a destroyed boss's floor until its blasts are over.
   late int _floor = widget.startFloor;
 
   late final BattleEngine _engine;
@@ -195,14 +196,16 @@ class _BattleScreenState extends State<BattleScreen>
           _burst = 0;
           _beatenFloor = beatenFloor;
           _beatenMaxHp = enemyHpForFloor(beatenFloor);
-        } else if (MediaQuery.disableAnimationsOf(context)) {
-          _bossAppears();
         } else {
-          // The ship moves on to the next floor before the next fight.
-          _setOff(beatenFloor);
+          if (MediaQuery.disableAnimationsOf(context)) {
+            _bossAppears();
+          } else {
+            // The ship moves on to the next floor before the next fight.
+            _setOff(beatenFloor);
+          }
+          _floor = _engine.floor;
+          musicChanged();
         }
-        _floor = _engine.floor;
-        musicChanged();
       }
       _secondsLeft = 99;
     }

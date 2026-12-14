@@ -118,6 +118,34 @@ void main() {
     expect(e.enemyHp, enemyHpForFloor(2) - 30);
   });
 
+  test('pierce does not carry overkill damage past a boss', () {
+    for (final floor in [10, 100]) {
+      final e = engine([BlockType.pierce], startFloor: floor);
+      e.enemyHp = 4;
+      final events = e.tick(0.5);
+      expect(e.floor, floor + 1);
+      expect(damages(events), [34], reason: '${floor}F');
+      expect(e.enemyHp, enemyHpForFloor(floor + 1), reason: '${floor}F');
+    }
+  });
+
+  test('multi-hit attacks stop when a boss falls', () {
+    final normal = engine([BlockType.eclipse], startFloor: 9);
+    normal.enemyHp = 4;
+    expect(damages(normal.tick(0.5)), hasLength(4));
+    expect(normal.floor, 10);
+    expect(normal.enemyHp, lessThan(enemyHpForFloor(10)));
+
+    for (final floor in [10, 100]) {
+      final e = engine([BlockType.eclipse], startFloor: floor);
+      e.enemyHp = 4;
+      final events = e.tick(0.5);
+      expect(e.floor, floor + 1);
+      expect(damages(events), hasLength(1), reason: '${floor}F');
+      expect(e.enemyHp, enemyHpForFloor(floor + 1), reason: '${floor}F');
+    }
+  });
+
   test('a plain attack does not carry overkill damage', () {
     final e = engine([BlockType.straight]);
     e.enemyHp = 4;
