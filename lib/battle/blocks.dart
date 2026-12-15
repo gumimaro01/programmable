@@ -4,9 +4,11 @@
 /// - Every block takes the same processing time (0.5s at CPU 1.0x). Attack
 ///   and special blocks never change speed by themselves.
 /// - MOD blocks (特殊) change the next attack or special block. Their power
-///   and speed bonuses are percentages that add up while MOD blocks are
-///   chained, and are used up by the next attack or special block. Example:
-///   増幅 → 増幅 → 重撃 hits with +200% power (x3).
+///   and speed bonuses are percentages that add up while different MOD
+///   blocks are chained, and are used up by the next attack or special
+///   block. Copies of the same MOD chip add up only when its description
+///   says so ([BlockType.stacks]). Example: 増幅 → 増幅 → 重撃 hits with
+///   +200% power (x3), but 集中 → 集中 → 重撃 gets +40% only once.
 /// - Speed bonuses from MOD blocks change how long that next block takes.
 ///
 /// Values come from the spec where it gives them (通常攻撃 15, 重撃 40,
@@ -955,6 +957,7 @@ enum BlockType {
     rarity: Rarity.r,
     costGb: 2,
     powerBonus: 1.0,
+    stacks: true,
     desc: '次の攻撃の威力+100%（x2）。重ねると+100%ずつ足される',
   ),
   heavyCharge(
@@ -1152,6 +1155,7 @@ enum BlockType {
     this.ticks = 0,
     this.interval = 0,
     this.cap = 0,
+    this.stacks = false,
   });
 
   final String label;
@@ -1196,6 +1200,11 @@ enum BlockType {
 
   /// Upper limit for stacking power, warm-up speed or extra time per floor.
   final double cap;
+
+  /// MOD: whether copies chained before one attack add up. Only chips whose
+  /// description says so (増幅) stack; for any other MOD chip a second copy
+  /// waiting for the same attack adds nothing.
+  final bool stacks;
 
   /// One-line effect text for the code list.
   final String desc;

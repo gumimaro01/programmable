@@ -45,7 +45,7 @@ String blockDescription(BlockType t, [int level = 0]) {
     default:
       if (t.isAction) return t.desc.replaceFirst('威力${t.power}', '威力$power');
       final bonus = _n(t.powerBonusAt(level) * 100);
-      if (t == BlockType.boost) return '次の攻撃の威力+$bonus%。重ねると+$bonus%ずつ足される';
+      if (t.stacks) return '次の攻撃の威力+$bonus%。重ねると+$bonus%ずつ足される';
       return t.desc
           .replaceFirst(RegExp(r'威力\+\d+%'), '威力+$bonus%')
           .replaceFirst(

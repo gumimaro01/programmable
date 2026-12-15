@@ -54,4 +54,15 @@ void main() {
     final ids = [for (final p in shopParts) p.id];
     expect(ids.toSet().length, ids.length);
   });
+
+  test('only MOD chips whose text says they stack are marked stacking', () {
+    for (final b in BlockType.values) {
+      expect(
+        b.stacks,
+        b.category == BlockCategory.mod && b.desc.contains('重ねると'),
+        reason: b.label,
+      );
+    }
+    expect(BlockType.boost.stacks, isTrue);
+  });
 }
