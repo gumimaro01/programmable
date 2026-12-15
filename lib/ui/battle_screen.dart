@@ -30,6 +30,15 @@ typedef RunEnd = RunReward Function(
 /// x1 (x4 goes twice as fast).
 const double travelSeconds = .8;
 
+/// Seconds the B1000 boss takes to rise into view when the ship arrives
+/// on the last floor. The battle waits until it is in place.
+const double finalEntranceSeconds = 3.6;
+
+/// Whether the battle speed is held at x1 on [floor]: the B1000 boss is
+/// fought at x1 until it has been beaten once ([bestCleared] reaches it).
+bool speedLockedOn(int floor, {required int bestCleared}) =>
+    floor == maxFloor && bestCleared < maxFloor;
+
 /// Live battle effects are driven by the engine’s chip and damage events.
 class BattleScreen extends StatefulWidget {
   const BattleScreen({
@@ -128,6 +137,10 @@ class _BattleScreenState extends State<BattleScreen>
     _travelLeft = 0;
     _attacks.clear();
     _floorLife = 1;
+    // The last boss rises in slowly before the fight starts.
+    if (_engine.floor == maxFloor && _engine.state == BattleState.running) {
+      _entranceLeft = finalEntranceSeconds;
+    }
     _bossAppears();
   }
 
@@ -147,8 +160,27 @@ class _BattleScreenState extends State<BattleScreen>
   /// Seconds since the boss on this floor appeared (for the red alert).
   double _alertTime = 0;
 
-  /// Debug fast-forward (x1 / x4).
+  /// Seconds left of the B1000 boss's slow entrance ([finalEntranceSeconds]).
+  double _entranceLeft = 0;
+
+  bool get _entering => _entranceLeft > 0;
+
+  /// The B1000 boss's entrance: 0 just arrived, 1 in place.
+  double get _entrance => 1 - _entranceLeft / finalEntranceSeconds;
+
+  /// Fast-forward the player picked (x1 / x4).
   double _speed = 1;
+
+  /// x1 is forced on B1000 until it has been cleared once. Debug runs
+  /// outside the game (no [GameScope]) are never held.
+  bool get _speedLocked {
+    final game = GameScope.maybeOf(context);
+    return game != null &&
+        speedLockedOn(_engine.floor, bestCleared: game.bestCleared);
+  }
+
+  /// The speed the battle actually runs at.
+  double get _runSpeed => _speedLocked ? 1 : _speed;
 
   @override
   void initState() {
@@ -260,10 +292,18 @@ class _BattleScreenState extends State<BattleScreen>
     }
     if (_travelling) {
       // Moving on: the battle waits until the ship reaches the next floor.
-      _travelLeft = math.max(0, _travelLeft - dt * math.sqrt(_speed));
+      _travelLeft = math.max(0, _travelLeft - dt * math.sqrt(_runSpeed));
       _hitFlash = 0;
       _floorLife = 0;
       if (_travelLeft == 0) _arrive();
+      setState(() {});
+      return;
+    }
+    if (_entering) {
+      // The B1000 boss rises in: the battle waits until it is in place.
+      _entranceLeft = math.max(0, _entranceLeft - dt);
+      _hitFlash = 0;
+      _floorLife = (_floorLife - dt / .52).clamp(0, 1);
       setState(() {});
       return;
     }
@@ -280,7 +320,7 @@ class _BattleScreenState extends State<BattleScreen>
     final skillsBefore = _engine.skillsUsed;
     _pulse = (_pulse - dt * 2.6).clamp(0, 1);
     final events = _engine.tick(
-      (dt.clamp(0, 0.1)) * _speed,
+      (dt.clamp(0, 0.1)) * _runSpeed,
       onActivation: (chip) {
         _pulse = 1;
         _chip = chip;
@@ -519,6 +559,7 @@ class _BattleScreenState extends State<BattleScreen>
                                 dissolve: _holding ? _dissolve : null,
                                 ripples: _holding ? _ripples : const [],
                                 travel: _travelling ? _travel : null,
+                                entrance: _entering ? _entrance : null,
                               ),
                               Align(
                                 alignment: const Alignment(-1, .78),
@@ -561,10 +602,19 @@ class _BattleScreenState extends State<BattleScreen>
                     children: [
                       Expanded(
                         child: OutlinedButton(
+                          key: const Key('battle-speed'),
                           style: secondaryButton(),
-                          onPressed: () =>
-                              setState(() => _speed = _speed == 1 ? 4 : 1),
-                          child: Text('速度 x${_speed.toStringAsFixed(0)}'),
+                          // B1000 is fought at x1 until it is cleared once.
+                          onPressed: _speedLocked
+                              ? null
+                              : () => setState(
+                                  () => _speed = _speed == 1 ? 4 : 1,
+                                ),
+                          child: Text(
+                            _speedLocked
+                                ? '速度 x1（固定）'
+                                : '速度 x${_speed.toStringAsFixed(0)}',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
