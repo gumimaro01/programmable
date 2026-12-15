@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:programmable/battle/balance.dart';
 import 'package:programmable/battle/battle_engine.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/battle/hardware.dart';
@@ -278,6 +279,43 @@ void main() {
       s.recordRun(5);
       expect(s.gold, goldForRun(1, 11) + goldForRun(1, 4));
       expect(s.bestFloor, 12);
+    });
+
+    test('cleared floors can drop chips into the inventory', () {
+      final s = emptyState(random: math.Random(7));
+      final r = s.recordRun(1001, floorsCleared: 1000);
+      expect(r.drops, isNotEmpty);
+      for (final t in r.drops) {
+        expect(s.ownedCount(t), greaterThan(0));
+        expect(s.discovered(t), isTrue);
+      }
+      expect(s.inventory.length, r.drops.length);
+      // A run that clears nothing drops nothing.
+      expect(emptyState().recordRun(1).drops, isEmpty);
+    });
+
+    test('battle drops are rarer than the normal gacha', () {
+      final normal = GachaKind.normal.rates;
+      final total = battleDropRates.values.fold(0, (a, b) => a + b);
+      expect(total, 1000);
+      expect(battleDropRates[Rarity.xr], isNull);
+      for (final r in [Rarity.r, Rarity.sr, Rarity.ssr, Rarity.lr]) {
+        expect(battleDropRates[r]!, lessThan(normal[r]!), reason: r.label);
+      }
+      // A chip per cleared floor is worth far less than its gold buys:
+      // about 9 chips from a full 1000F run, against 60 normal pulls.
+      final expected = [
+        for (var f = 1; f <= 1000; f++) battleChipDropChance[rankForFloor(f)]!,
+      ].fold(0.0, (a, b) => a + b);
+      expect(expected, lessThan(goldForRun(1, 1000) / gachaSinglePrice / 5));
+    });
+
+    test('battle drops follow the drop rates over many floors', () {
+      final s = emptyState(random: math.Random(11));
+      final drops = [for (var i = 0; i < 200; i++) ...s.rollChipDrops(1, 1000)];
+      expect(drops.any((t) => t.rarity == Rarity.xr || t.secret), isFalse);
+      final c = drops.where((t) => t.rarity == Rarity.c).length;
+      expect(c / drops.length, closeTo(0.62, 0.05));
     });
 
     test('gold grows with the floor and pays more for bosses', () {
