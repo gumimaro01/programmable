@@ -46,21 +46,22 @@ Hardware bestHardware() {
 }
 
 const build = [
-  BlockType.fullThrottle,
+  BlockType.compile,
+  BlockType.inlineExpand,
+  BlockType.duplex,
+  BlockType.cache,
+  BlockType.pipeline,
   BlockType.heavyCharge,
-  BlockType.pipeline,
-  BlockType.pipeline,
-  BlockType.pipeline,
-  BlockType.heavyCharge,
-  BlockType.pipeline,
-  BlockType.backtrack,
   BlockType.megaton,
-  BlockType.pipeline,
+  BlockType.doubleStrike,
+  BlockType.minify,
+  BlockType.split,
   BlockType.firewall,
-  BlockType.pipeline,
-  BlockType.heavyCharge,
-  BlockType.loop,
-  BlockType.pipeline,
+  BlockType.threadSplit,
+  BlockType.fullThrottle,
+  BlockType.powerUp,
+  BlockType.underclock,
+  BlockType.precise,
 ];
 ProgramFile leveled(String name, List<BlockType> blocks, int level) =>
     ProgramFile(name, blocks, levels: List.filled(blocks.length, level));

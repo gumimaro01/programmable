@@ -6,11 +6,13 @@ import '../audio/sound.dart';
 import 'guide.dart';
 
 import '../battle/battle_engine.dart';
+import '../battle/blocks.dart';
 import '../battle/hardware.dart';
 import '../battle/program.dart';
 import '../game/game_state.dart';
 import 'ad_reward.dart';
 import 'battle_screen.dart';
+import 'chip_card.dart';
 import 'widgets.dart';
 
 /// 08 リザルト screen. Debug runs show no reward.
@@ -24,6 +26,7 @@ class ResultScreen extends StatefulWidget {
     this.startFloor = 1,
     this.goldEarned,
     this.chipsEarned,
+    this.chipDrops = const [],
     this.onRunEnd,
   });
 
@@ -38,6 +41,9 @@ class ResultScreen extends StatefulWidget {
 
   /// Chips from first big boss clears; shown only when above zero.
   final int? chipsEarned;
+
+  /// Code chips that dropped in this run, already in the inventory.
+  final List<BlockType> chipDrops;
   final RunEnd? onRunEnd;
 
   @override
@@ -56,7 +62,9 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
   void initState() {
     super.initState();
     // After the battle's end sound has had its moment.
-    if ((widget.goldEarned ?? 0) > 0 || (widget.chipsEarned ?? 0) > 0) {
+    if ((widget.goldEarned ?? 0) > 0 ||
+        (widget.chipsEarned ?? 0) > 0 ||
+        widget.chipDrops.isNotEmpty) {
       Sound.instance.play(Sfx.reward, delay: const Duration(milliseconds: 900));
     }
   }
@@ -68,7 +76,11 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok || _doubled) return;
-    game.claimDoubleReward((gold: widget.goldEarned!, chips: 0));
+    game.claimDoubleReward((
+      gold: widget.goldEarned!,
+      chips: 0,
+      drops: const [],
+    ));
     Sound.fx(Sfx.reward);
     setState(() => _doubled = true);
   }
@@ -178,6 +190,42 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                       const Spacer(),
                       PriceLabel(chipsEarned!, metal: true, reward: true),
                     ],
+                  ),
+                ),
+              ],
+              if (widget.chipDrops.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                // Scrolls when many chips dropped on a short screen.
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Panel(
+                      key: const Key('chipDrops'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'チップドロップ ×${widget.chipDrops.length}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 6,
+                            children: [
+                              for (final t in widget.chipDrops)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ChipBadge(t, rank: true),
+                                    const SizedBox(width: 4),
+                                    Text(t.label),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],

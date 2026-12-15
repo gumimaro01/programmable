@@ -97,6 +97,68 @@ void main() {
       expect(damages(e.tick(1.5)), [120]);
     });
 
+    test('only chips that say so stack: three 集中 give +40% once', () {
+      final e = engine([
+        BlockType.focus,
+        BlockType.focus,
+        BlockType.focus,
+        BlockType.heavyAttack,
+      ]);
+      // 40 x 1.4 = 56, not 40 x 2.2 = 88.
+      expect(damages(e.tick(2.0)), [56]);
+    });
+
+    test('a repeated non-stacking chip does not add speed or hits', () {
+      final e = engine([
+        BlockType.chain,
+        BlockType.chain,
+        BlockType.normalAttack,
+      ]);
+      // 連鎖 twice still gives one extra hit: 2 hits, not 3.
+      expect(damages(e.tick(1.5)), [15, 15]);
+    });
+
+    test('different non-stacking chips still add up', () {
+      final e = engine([
+        BlockType.focus,
+        BlockType.precise,
+        BlockType.heavyAttack,
+      ]);
+      // +40% and +80%: 40 x 2.2 = 88.
+      expect(damages(e.tick(1.5)), [88]);
+    });
+
+    test('a non-stacking chip applies again after the attack uses it', () {
+      final e = engine([
+        BlockType.focus,
+        BlockType.heavyAttack,
+        BlockType.focus,
+        BlockType.heavyAttack,
+      ]);
+      expect(damages(e.tick(2.0)), [56, 56]);
+    });
+
+    test('loop of a non-stacking chip adds nothing', () {
+      final e = engine([
+        BlockType.focus,
+        BlockType.loop,
+        BlockType.heavyAttack,
+      ]);
+      expect(damages(e.tick(1.5)), [56]);
+    });
+
+    test('stacking chips and non-stacking chips mix', () {
+      final e = engine([
+        BlockType.boost,
+        BlockType.focus,
+        BlockType.boost,
+        BlockType.focus,
+        BlockType.heavyAttack,
+      ]);
+      // +100% +40% +100% (second 集中 ignored): 40 x 3.4 = 136.
+      expect(damages(e.tick(2.5)), [136]);
+    });
+
     test('loop re-runs the previous block', () {
       final e = engine([BlockType.heavyAttack, BlockType.loop]);
       expect(damages(e.tick(0.5)), [40]);

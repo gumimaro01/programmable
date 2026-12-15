@@ -182,6 +182,27 @@ const double bossMetalDropChance = 0.01;
 /// Metal from one boss drop.
 const int bossMetalDrop = 1;
 
+/// Chance that clearing a floor in battle drops a chip, by enemy rank.
+/// Kept well below what the same floors' gold buys at the normal gacha
+/// (one pull is 2,000 gold). PLACEHOLDER.
+const Map<EnemyRank, double> battleChipDropChance = {
+  EnemyRank.normal: 0.005,
+  EnemyRank.midBoss: 0.03,
+  EnemyRank.boss: 0.15,
+};
+
+/// Rarity of a chip dropped in battle, per mille. Lower than the normal
+/// gacha at every rank above UC (R 9% vs 13%, SR 3% vs 7%, SSR 0.9% vs
+/// 3.5%, LR 0.1% vs 1.2%), and XR never drops. PLACEHOLDER.
+const Map<Rarity, int> battleDropRates = {
+  Rarity.c: 620,
+  Rarity.uc: 250,
+  Rarity.r: 90,
+  Rarity.sr: 30,
+  Rarity.ssr: 9,
+  Rarity.lr: 1,
+};
+
 /// Free normal gacha pulls from ads: 1-pulls per day, 10-pulls per week
 /// (spec on Notion, 5.3 / 5.5).
 const int adSinglePullsPerDay = 3;
@@ -220,7 +241,10 @@ int goldForRun(int startFloor, int floorsCleared) {
 }
 
 /// What a finished run paid out.
-typedef RunReward = ({int gold, int chips});
+///
+/// [chips] is metal (the rare gacha currency); [drops] are code chips that
+/// dropped in battle and were added to the inventory.
+typedef RunReward = ({int gold, int chips, List<BlockType> drops});
 
 /// Version of the save format written by [GameState.toJson]. Bump it when
 /// the format changes and teach [GameState.restore] to read older versions.
@@ -939,9 +963,26 @@ class GameState extends ChangeNotifier {
     gold += reward;
     bestFloor = math.max(bestFloor, floorReached);
     final chips = rollBossDrops(startFloor, cleared);
+    final drops = rollChipDrops(startFloor, cleared);
     if (cleared > bestCleared) bestCleared = cleared;
     notifyListeners();
-    return (gold: reward, chips: chips);
+    return (gold: reward, chips: chips, drops: drops);
+  }
+
+  /// Rolls a chip drop for every floor cleared in a run that started on
+  /// [startFloor] and fully cleared every floor up to [floorsCleared]
+  /// ([battleChipDropChance], rarity by [battleDropRates]), and adds the
+  /// chips to the inventory. Returns them in the order they dropped.
+  List<BlockType> rollChipDrops(int startFloor, int floorsCleared) {
+    final drops = <BlockType>[];
+    for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
+      final chance = battleChipDropChance[rankForFloor(f)]!;
+      if (_random.nextDouble() >= chance) continue;
+      final t = _rollBlock(GachaKind._normalize(battleDropRates));
+      _addOwned(t);
+      drops.add(t);
+    }
+    return drops;
   }
 
   /// Rolls a metal drop for every boss beaten in a run that started on

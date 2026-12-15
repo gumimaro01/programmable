@@ -345,6 +345,7 @@ class _BattleScreenState extends State<BattleScreen>
         startFloor: widget.startFloor,
         goldEarned: reward?.gold,
         chipsEarned: reward?.chips,
+        chipDrops: reward?.drops ?? const [],
         onRunEnd: widget.onRunEnd,
       ),
     );

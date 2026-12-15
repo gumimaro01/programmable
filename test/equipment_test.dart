@@ -35,21 +35,21 @@ void main() {
   });
 
   test('fusion descriptions scale only the battle values', () {
-    expect(blockDescription(BlockType.normalAttack, 1), '威力17の基本攻撃');
-    expect(blockDescription(BlockType.virus, 1), contains('13ダメージを5回'));
-    expect(blockDescription(BlockType.boost, 2), contains('威力+120%'));
+    expect(blockDescription(BlockType.normalAttack, 1), '威力19の基本攻撃');
+    expect(blockDescription(BlockType.virus, 1), contains('15ダメージを5回'));
+    expect(blockDescription(BlockType.boost, 2), contains('威力+150%'));
     expect(
       blockDescription(BlockType.compress, 1),
-      contains('処理速度+44%、威力-20%'),
+      contains('処理速度+50%、威力-20%'),
     );
-    expect(blockDescription(BlockType.firewall, 5), contains('最大3'));
+    expect(blockDescription(BlockType.firewall, 5), contains('最大4'));
     expect(
       blockDescription(BlockType.timeExtend, 1),
-      contains('+2.2秒（1階層で最大+6.6秒）'),
+      contains('+2.5秒（1階層で最大+7.5秒）'),
     );
-    expect(blockDescription(BlockType.deepStrike, 1), contains('B1000で53'));
+    expect(blockDescription(BlockType.deepStrike, 1), contains('B1000で55'));
     expect(blockDescription(BlockType.loop, 10), BlockType.loop.desc);
-    expect(blockDescription(BlockType.combo, 1), contains('威力+13'));
+    expect(blockDescription(BlockType.combo, 1), contains('威力+15'));
     for (final b in BlockType.values.where((b) => b.isAction)) {
       for (var level = 1; level <= 10; level++) {
         final power = b.powerAt(level);
@@ -74,7 +74,7 @@ void main() {
     final button = find.byKey(const Key('fuse-chip'));
     await t.tap(button);
     await t.pumpAndSettle();
-    expect(find.text('威力17の基本攻撃'), findsOneWidget);
+    expect(find.text('威力19の基本攻撃'), findsOneWidget);
     expect(find.textContaining('効果数値'), findsNothing);
     expect(find.textContaining('使用中'), findsNothing);
     expect(

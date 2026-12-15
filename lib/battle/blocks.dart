@@ -4,9 +4,11 @@
 /// - Every block takes the same processing time (0.5s at CPU 1.0x). Attack
 ///   and special blocks never change speed by themselves.
 /// - MOD blocks (特殊) change the next attack or special block. Their power
-///   and speed bonuses are percentages that add up while MOD blocks are
-///   chained, and are used up by the next attack or special block. Example:
-///   増幅 → 増幅 → 重撃 hits with +200% power (x3).
+///   and speed bonuses are percentages that add up while different MOD
+///   blocks are chained, and are used up by the next attack or special
+///   block. Copies of the same MOD chip add up only when its description
+///   says so ([BlockType.stacks]). Example: 増幅 → 増幅 → 重撃 hits with
+///   +200% power (x3), but 集中 → 集中 → 重撃 gets +40% only once.
 /// - Speed bonuses from MOD blocks change how long that next block takes.
 ///
 /// Values come from the spec where it gives them (通常攻撃 15, 重撃 40,
@@ -955,6 +957,7 @@ enum BlockType {
     rarity: Rarity.r,
     costGb: 2,
     powerBonus: 1.0,
+    stacks: true,
     desc: '次の攻撃の威力+100%（x2）。重ねると+100%ずつ足される',
   ),
   heavyCharge(
@@ -1152,6 +1155,7 @@ enum BlockType {
     this.ticks = 0,
     this.interval = 0,
     this.cap = 0,
+    this.stacks = false,
   });
 
   final String label;
@@ -1197,6 +1201,11 @@ enum BlockType {
   /// Upper limit for stacking power, warm-up speed or extra time per floor.
   final double cap;
 
+  /// MOD: whether copies chained before one attack add up. Only chips whose
+  /// description says so (増幅) stack; for any other MOD chip a second copy
+  /// waiting for the same attack adds nothing.
+  final bool stacks;
+
   /// One-line effect text for the code list.
   final String desc;
 
@@ -1241,11 +1250,12 @@ const double warmUpMax = 0.50;
 const int maxBlockLevel = 10;
 
 /// Each +1 raises a block's effect numbers by this share of the base value,
-/// so +10 doubles them.
-const double levelStep = 0.1;
+/// so +10 gives x3.5. Raised from 0.1 when only 増幅 kept stacking copies,
+/// so that a fused SSR build still clears 1000F (test/floor_curve_test.dart).
+const double levelStep = 0.25;
 
 /// Multiplier for the effect numbers of a block at fusion [level]:
-/// 1 + 0.1 x level (+0: x1.0, +5: x1.5, +10: x2.0).
+/// 1 + 0.25 x level (+0: x1.0, +5: x2.25, +10: x3.5).
 double levelFactor(int level) => 1 + levelStep * level.clamp(0, maxBlockLevel);
 
 /// A block's effect numbers at a fusion level.
