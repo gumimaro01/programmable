@@ -54,6 +54,9 @@ class Duel extends StatelessWidget {
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
 
+    final sector = arenaDepthFor(
+      travel != null && travel! < .5 && defeated > 0 ? defeated : floor,
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Stack(
@@ -77,6 +80,35 @@ class Duel extends StatelessWidget {
               dissolve,
               still ? const [] : ripples,
               still ? null : travel,
+            ),
+          ),
+          Positioned(
+            left: 80,
+            right: 80,
+            top: 4,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xcc020818),
+                    border: Border(bottom: BorderSide(color: sector.light)),
+                  ),
+                  child: Text(
+                    '${(sector.scene.index + 1).toString().padLeft(2, "0")}  /  ${sector.name}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1,
+                      color: sector.light,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           const Positioned(
@@ -157,77 +189,11 @@ class _Arena extends CustomPainter {
   void paint(Canvas c, Size s) {
     if (s.isEmpty) return;
     final w = s.width, h = s.height, mid = h * .52;
-    final bounds = Offset.zero & s;
-    // Moving on: the floor grid slides 6 lanes left (whole lanes, so it
-    // lines up again on arrival) and the streaks move two widths.
     final going = travel == null
         ? 0.0
         : Curves.easeInOut.transform(travel!.clamp(0.0, 1.0));
-    // Into a new sector, the colours change and the scenery cross-fades on
-    // the way.
-    final from = arenaDepthFor(defeated), to = arenaDepthFor(floor);
-    final crossing = travel != null && defeated > 0 && !identical(from, to);
-    final depth = crossing ? ArenaDepth.lerp(from, to, going) : to;
-    c.drawRect(
-      bounds,
-      Paint()..shader = LinearGradient(colors: depth.sky).createShader(bounds),
-    );
-    if (crossing) {
-      paintScenery(c, s, from.scene, time, opacity: 1 - going);
-      paintScenery(c, s, to.scene, time, opacity: going);
-    } else {
-      paintScenery(c, s, to.scene, time);
-    }
-    final lanes = going * _travelLanes;
+    paintDive(c, s, floor, travel == null ? 0 : defeated, time, going);
     final pen = Paint()..style = PaintingStyle.stroke;
-    // The floor grid fades out as the dive leaves the ground behind.
-    if (depth.gridAlpha > 0) {
-      pen
-        ..color = depth.grid.withValues(alpha: depth.grid.a * depth.gridAlpha)
-        ..strokeWidth = 1;
-      for (int i = -12; i <= 12 + _travelLanes; i++) {
-        final lane = i - lanes;
-        c.drawLine(
-          Offset(w / 2 + lane * w / 22, h * .55),
-          Offset(w / 2 + lane * w / 6, h),
-          pen,
-        );
-      }
-      for (int i = 0; i < 9; i++) {
-        final y = h * (.55 + .45 * math.pow((i + time * .85) % 9 / 9, 2));
-        c.drawLine(Offset(0, y), Offset(w, y), pen);
-      }
-    }
-    // While moving, the streaks stretch into speed lines.
-    final stretch = travel == null ? 0.0 : math.sin(going * math.pi) * w * .12;
-    for (int i = 0; i < 46; i++) {
-      final v = Offset(
-        (i * 71 + time * (8 + i % 4 * 7) - going * w * 2) % w,
-        (i * 43.0) % h,
-      );
-      c.drawLine(
-        v,
-        v.translate(2 + i % 6 * 1.0 + stretch, 0),
-        pen
-          ..color = depth.streak
-          ..strokeWidth = 1,
-      );
-    }
-    // Deeper sectors close in: a darker edge the further down.
-    if (depth.vignette > 0) {
-      c.drawRect(
-        bounds,
-        Paint()
-          ..shader = RadialGradient(
-            radius: .9,
-            colors: [
-              Colors.black.withValues(alpha: 0),
-              Colors.black.withValues(alpha: depth.vignette),
-            ],
-            stops: const [.55, 1],
-          ).createShader(bounds),
-      );
-    }
     final r = math.min(w * .109, h * .22);
     // The ship surges ahead while moving on, then settles back.
     final surge = math.sin(going * math.pi);
@@ -525,157 +491,6 @@ class _Arena extends CustomPainter {
       old.travel != travel ||
       old.palette != palette;
 }
-
-/// Lanes the floor grid slides by while moving on to the next floor.
-const _travelLanes = 6;
-
-/// The look of one sector of 100 floors in the battle arena.
-class ArenaDepth {
-  const ArenaDepth(
-    this.name,
-    this.scene,
-    this.sky,
-    this.grid,
-    this.streak,
-    this.vignette, {
-    this.gridAlpha = 1,
-  });
-
-  /// The sector's name, for docs and tests.
-  final String name;
-
-  /// What is drawn behind the fight.
-  final ArenaScene scene;
-
-  /// Background gradient, left to right.
-  final List<Color> sky;
-  final Color grid, streak;
-
-  /// How dark the edges get (0 = none).
-  final double vignette;
-
-  /// How much of the floor grid shows (0 = none, out in space).
-  final double gridAlpha;
-
-  /// Between [a] and [b], [t] of the way.
-  static ArenaDepth lerp(ArenaDepth a, ArenaDepth b, double t) {
-    if (identical(a, b)) return a;
-    return ArenaDepth(
-      t < .5 ? a.name : b.name,
-      t < .5 ? a.scene : b.scene,
-      [
-        for (var i = 0; i < a.sky.length; i++)
-          Color.lerp(a.sky[i], b.sky[i], t)!,
-      ],
-      Color.lerp(a.grid, b.grid, t)!,
-      Color.lerp(a.streak, b.streak, t)!,
-      a.vignette + (b.vignette - a.vignette) * t,
-      gridAlpha: a.gridAlpha + (b.gridAlpha - a.gridAlpha) * t,
-    );
-  }
-}
-
-/// Every 100 floors the dive climbs further from the data city into space
-/// (B1-100 is the first sector, B901-1000 the last): the city, its towers,
-/// the sky's edge, orbit, the moon, an asteroid belt, a nebula, a galaxy and
-/// finally a black hole.
-const arenaDepths = <ArenaDepth>[
-  ArenaDepth(
-    '電脳都市',
-    ArenaScene.city,
-    [Color(0xff092c40), Color(0xff070d1f), Color(0xff301632)],
-    Color(0x3348beff),
-    Colors.white24,
-    0,
-  ),
-  ArenaDepth(
-    '高層区画',
-    ArenaScene.highrise,
-    [Color(0xff0a2046), Color(0xff050a1c), Color(0xff1c1840)],
-    Color(0x334a9cff),
-    Color(0x3dd8ecff),
-    .08,
-  ),
-  ArenaDepth(
-    '成層圏',
-    ArenaScene.stratosphere,
-    [Color(0xff0c1a44), Color(0xff050818), Color(0xff1a1238)],
-    Color(0x3370c8ff),
-    Color(0x3dd8ecff),
-    .12,
-    gridAlpha: .6,
-  ),
-  ArenaDepth(
-    '宇宙の縁',
-    ArenaScene.edgeOfSpace,
-    [Color(0xff081432), Color(0xff03050f), Color(0xff120c2a)],
-    Color(0x3370c8ff),
-    Color(0x3dffffff),
-    .16,
-    gridAlpha: .3,
-  ),
-  ArenaDepth(
-    '衛星軌道',
-    ArenaScene.orbit,
-    [Color(0xff060c24), Color(0xff02030a), Color(0xff0e0a22)],
-    Color(0x3370c8ff),
-    Color(0x3dffffff),
-    .2,
-    gridAlpha: .12,
-  ),
-  ArenaDepth(
-    '月面',
-    ArenaScene.moon,
-    [Color(0xff070a1a), Color(0xff020308), Color(0xff0c0a1a)],
-    Color(0x33c8c8ff),
-    Color(0x33ffffff),
-    .24,
-    gridAlpha: 0,
-  ),
-  ArenaDepth(
-    '小惑星帯',
-    ArenaScene.asteroids,
-    [Color(0xff140c1e), Color(0xff030206), Color(0xff1a0e16)],
-    Color(0x33ffc080),
-    Color(0x3dffe0c0),
-    .28,
-    gridAlpha: 0,
-  ),
-  ArenaDepth(
-    '星雲',
-    ArenaScene.nebula,
-    [Color(0xff1c0a2e), Color(0xff050310), Color(0xff0a1430)],
-    Color(0x33ff80d0),
-    Color(0x3dffc0f0),
-    .3,
-    gridAlpha: 0,
-  ),
-  ArenaDepth(
-    '銀河核',
-    ArenaScene.galaxy,
-    [Color(0xff100a26), Color(0xff030208), Color(0xff1a1030)],
-    Color(0x33b49cff),
-    Color(0x3de0d8ff),
-    .34,
-    gridAlpha: 0,
-  ),
-  ArenaDepth(
-    '事象の地平',
-    ArenaScene.blackHole,
-    [Color(0xff1a0606), Color(0xff010001), Color(0xff200408)],
-    Color(0x40ff3030),
-    Color(0x40ffb080),
-    .45,
-    gridAlpha: 0,
-  ),
-];
-
-/// The sector look for [floor]: B1-100 → 0, B101-200 → 1, … B901-1000 → 9.
-ArenaDepth arenaDepthFor(int floor) =>
-    arenaDepths[((floor.clamp(1, maxFloor) - 1) ~/ 100).clamp(
-      0,
-      arenaDepths.length - 1,
-    )];
 
 class FloorFlash extends StatelessWidget {
   const FloorFlash(this.floor, this.life, {super.key});

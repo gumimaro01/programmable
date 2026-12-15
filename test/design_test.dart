@@ -122,6 +122,11 @@ void main() {
       await tester.tap(find.byKey(const Key('battle-block-0-1')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      // Allow the boost and heavy attack to run while inspecting the chip.
+      for (var i = 0; i < 21; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('FLOOR B2 / B1000'), findsOneWidget);
       final detail = find.byKey(const Key('block-detail'));
       expect(detail, findsOneWidget);
       expect(
