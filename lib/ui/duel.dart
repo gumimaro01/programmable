@@ -10,6 +10,9 @@ import 'cyber_space.dart';
 import 'enemy_painter.dart';
 import 'theme.dart';
 
+/// How much bigger the B1000 boss is drawn than the other bosses.
+const double finalBossScale = 1.32;
+
 /// Transient effects use real time so fast-forward does not skip the hit.
 class Duel extends StatelessWidget {
   const Duel({
@@ -29,7 +32,13 @@ class Duel extends StatelessWidget {
     this.dissolve,
     this.ripples = const [],
     this.travel,
+    this.entrance,
   });
+
+  /// The B1000 boss rising in after the ship arrives: 0 just arrived, 1 in
+  /// place; null otherwise. It grows out of the dark, shaking, and wakes
+  /// with a gold shockwave.
+  final double? entrance;
 
   /// Moving on to the next floor after a win: 0 just set off, 1 arrived;
   /// null otherwise. The scenery streams to the left, the ship surges
@@ -80,6 +89,7 @@ class Duel extends StatelessWidget {
               dissolve,
               still ? const [] : ripples,
               still ? null : travel,
+              still ? null : entrance,
             ),
           ),
           Positioned(
@@ -173,9 +183,11 @@ class _Arena extends CustomPainter {
     this.dissolve,
     this.ripples,
     this.travel,
+    this.entrance,
   );
   final AppPalette palette;
   final double? travel;
+  final double? entrance;
   final double? dissolve;
   final List<double> ripples;
   final int defeated;
@@ -201,37 +213,72 @@ class _Arena extends CustomPainter {
       w * .2 + surge * r * .6,
       mid + math.sin(time * 3) * r * .09,
     );
-    final b = Offset(w * .8, mid + math.cos(time * 2) * r * .09);
+    // The B1000 boss is bigger, so it stands a little further in.
+    final big = floor == maxFloor;
+    final b = Offset(w * (big ? .77 : .8), mid + math.cos(time * 2) * r * .09);
+    // Its entrance: it rises out of the dark over the first 80%, then
+    // wakes with a gold shockwave.
+    final rise = entrance == null
+        ? 1.0
+        : Curves.easeInOutCubic.transform((entrance! / .8).clamp(0.0, 1.0));
+    final rising = entrance != null;
     // The next enemy comes in from the right in the second half.
     final arrive = travel == null
         ? 1.0
         : Curves.easeOutCubic.transform(((travel! - .35) / .65).clamp(0, 1));
     final enemyShift = (1 - arrive) * w * .6;
-    void halo(Offset center, Color color, double angle) {
+    void halo(
+      Offset center,
+      Color color,
+      double angle, {
+      double size = 1,
+      double alpha = 1,
+    }) {
+      if (size <= 0 || alpha <= 0) return;
       c.drawCircle(
         center,
-        r * 1.72,
+        r * 1.72 * size,
         Paint()
-          ..shader = RadialGradient(
-            colors: [color.withValues(alpha: .42), color.withValues(alpha: 0)],
-          ).createShader(Rect.fromCircle(center: center, radius: r * 1.72)),
+          ..shader =
+              RadialGradient(
+                colors: [
+                  color.withValues(alpha: .42 * alpha),
+                  color.withValues(alpha: 0),
+                ],
+              ).createShader(
+                Rect.fromCircle(center: center, radius: r * 1.72 * size),
+              ),
       );
       for (int j = 0; j < 4; j++) {
         c.drawArc(
-          Rect.fromCircle(center: center, radius: r * 1.25),
+          Rect.fromCircle(center: center, radius: r * 1.25 * size),
           angle + j * math.pi / 2,
           1.06,
           false,
           pen
-            ..color = color.withValues(alpha: .55)
+            ..color = color.withValues(alpha: .55 * alpha)
             ..strokeWidth = 1.4,
         );
       }
     }
 
+    if (rising) {
+      // The arena dims while the last boss rises in.
+      c.drawRect(
+        Offset.zero & s,
+        Paint()..color = Colors.black.withValues(alpha: .5 * (1 - rise * .8)),
+      );
+    }
+
     halo(a, aqua, time);
     if (dissolve == null && (burst == 0 || defeated != floor)) {
-      halo(b.translate(enemyShift, 0), const Color(0xffff4777), -time);
+      halo(
+        b.translate(enemyShift, 0),
+        big ? const Color(0xffffb347) : const Color(0xffff4777),
+        big ? -time * .6 : -time,
+        size: big ? finalBossScale * (.35 + .65 * rise) : 1,
+        alpha: rise,
+      );
     }
     c.save();
     c.translate(a.dx - hit * r * .15, a.dy);
@@ -290,7 +337,7 @@ class _Arena extends CustomPainter {
       if (scale <= 0) return;
       c.save();
       c.translate(b.dx + shift, b.dy);
-      c.scale(scale);
+      c.scale(scale * (node == maxFloor ? finalBossScale : 1));
       c.translate(-side / 2, -side / 2);
       EnemyPainter(
         time: time,
@@ -305,6 +352,8 @@ class _Arena extends CustomPainter {
     final fading = dissolve;
     if (fading != null) {
       _fadeOut(c, b, r, fading, () => enemy(floor, rank, 1, 0));
+    } else if (rising) {
+      _rise(c, s, b, r, entrance!, rise, () => enemy(floor, rank, 1, 0));
     } else if (burst == 0) {
       enemy(floor, rank, 1, hit, shift: enemyShift);
     } else {
@@ -419,6 +468,77 @@ class _Arena extends CustomPainter {
     }
   }
 
+  /// The B1000 boss rising in, drawn by [draw] at [center]: it grows from
+  /// far away out of the dark ([rise] 0 → 1) while the screen shakes and
+  /// gold rings pulse from it, then a shockwave and a flash as it wakes
+  /// ([k] past .8).
+  void _rise(
+    Canvas c,
+    Size s,
+    Offset center,
+    double r,
+    double k,
+    double rise,
+    void Function() draw,
+  ) {
+    const gold = Color(0xffffce68);
+    final pen = Paint()..style = PaintingStyle.stroke;
+    // Slow rings pulse out of the boss as it comes in.
+    for (var i = 0; i < 4; i++) {
+      final age = (k * 4 - i * .7) % 1;
+      if (k * 4 < i * .7 || k > .8) continue;
+      c.drawCircle(
+        center,
+        r * finalBossScale * (.4 + age * 1.6),
+        pen
+          ..color = gold.withValues(alpha: (1 - age) * .5)
+          ..strokeWidth = 2,
+      );
+    }
+    final shake = r * .06 * (1 - rise) + (k > .8 ? r * .05 * (1 - k) / .2 : 0);
+    final dx = shake * math.sin(time * 67);
+    final dy = shake * .7 * math.cos(time * 51);
+    final dark = 1 - Curves.easeIn.transform(rise);
+    c.save();
+    c.translate(center.dx + dx, center.dy + dy);
+    // Grows from far away: a third of its size, sinking up from below.
+    final grow = .34 + .66 * rise;
+    c.scale(grow);
+    c.translate(-center.dx, -center.dy + r * .8 * (1 - rise));
+    c.saveLayer(
+      null,
+      Paint()
+        ..color = Colors.white.withValues(alpha: (k / .25).clamp(0.0, 1.0))
+        ..colorFilter = ColorFilter.mode(
+          Colors.black.withValues(alpha: .85 * dark),
+          BlendMode.srcATop,
+        ),
+    );
+    draw();
+    c.restore();
+    c.restore();
+    if (k > .8) {
+      // It wakes: a gold shockwave and a white flash over the arena.
+      final wake = (k - .8) / .2;
+      final grow = Curves.easeOut.transform(wake);
+      for (var ring = 0; ring < 2; ring++) {
+        c.drawCircle(
+          center,
+          r * finalBossScale * (.6 + grow * 2.2) * (1 - ring * .3),
+          pen
+            ..color = (ring == 0 ? gold : Colors.white).withValues(
+              alpha: (1 - wake) * .9,
+            )
+            ..strokeWidth = 5 * (1 - wake) + 1,
+        );
+      }
+      c.drawRect(
+        Offset.zero & s,
+        Paint()..color = Colors.white.withValues(alpha: .35 * (1 - wake)),
+      );
+    }
+  }
+
   /// The destroyed boss: drawn by [draw] at [center], shaking harder and
   /// fading out as [k] goes 0 → 1, while rings spread from around it like
   /// explosions ([ripples]).
@@ -489,6 +609,7 @@ class _Arena extends CustomPainter {
       old.pulse != pulse ||
       old.counter != counter ||
       old.travel != travel ||
+      old.entrance != entrance ||
       old.palette != palette;
 }
 
