@@ -13,6 +13,7 @@ import '../battle/attack_cue.dart';
 import 'attack_fx.dart';
 import 'duel.dart';
 import 'emergency.dart';
+import 'enemy_attack_fx.dart';
 import 'guide.dart';
 import '../battle/blocks.dart';
 import 'result_screen.dart';
@@ -81,6 +82,11 @@ class _BattleScreenState extends State<BattleScreen>
   final _attacks = <AttackFx>[];
   double _hitFlash = 0;
   double _floorLife = 0, _pulse = 0, _counter = 0;
+
+  /// The skill behind the boss's latest attack, and whether a shield
+  /// took it.
+  DisruptSkill? _counterSkill;
+  bool _counterBlocked = false;
   int _damage = 0;
   BlockType? _chip;
   bool _finished = false;
@@ -318,6 +324,8 @@ class _BattleScreenState extends State<BattleScreen>
     // Cap a single frame so a paused app does not skip whole floors.
     final before = _engine.floor;
     final skillsBefore = _engine.skillsUsed;
+    final skillNext = _engine.nextSkill;
+    final shieldsBefore = _engine.shields;
     _pulse = (_pulse - dt * 2.6).clamp(0, 1);
     final events = _engine.tick(
       (dt.clamp(0, 0.1)) * _runSpeed,
@@ -342,9 +350,17 @@ class _BattleScreenState extends State<BattleScreen>
     }
     _sound(before, skillsBefore);
     setState(() {
-      _counter = _engine.skillsUsed > skillsBefore
-          ? 1
-          : (_counter - dt * 2.5).clamp(0, 1);
+      if (_engine.skillsUsed > skillsBefore) {
+        _counter = 1;
+        _counterSkill = skillNext;
+        _counterBlocked =
+            before == _engine.floor && _engine.shields < shieldsBefore;
+      } else {
+        _counter =
+            (_counter -
+                    dt / enemyAttackSeconds(enemyAttackTierFor(_engine.floor)))
+                .clamp(0, 1);
+      }
       if ((before != _engine.floor || _engine.state == BattleState.cleared) &&
           !_holding &&
           !MediaQuery.disableAnimationsOf(context)) {
@@ -556,6 +572,8 @@ class _BattleScreenState extends State<BattleScreen>
                                 chip: _chip,
                                 pulse: _pulse,
                                 counter: _counter,
+                                counterSkill: _counterSkill,
+                                counterBlocked: _counterBlocked,
                                 dissolve: _holding ? _dissolve : null,
                                 ripples: _holding ? _ripples : const [],
                                 travel: _travelling ? _travel : null,

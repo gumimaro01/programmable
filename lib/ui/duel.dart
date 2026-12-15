@@ -7,6 +7,7 @@ import '../battle/blocks.dart';
 import 'arena_scenery.dart';
 import 'attack_fx.dart';
 import 'cyber_space.dart';
+import 'enemy_attack_fx.dart';
 import 'enemy_painter.dart';
 import 'theme.dart';
 
@@ -29,6 +30,8 @@ class Duel extends StatelessWidget {
     required this.chip,
     required this.pulse,
     required this.counter,
+    this.counterSkill,
+    this.counterBlocked = false,
     this.dissolve,
     this.ripples = const [],
     this.travel,
@@ -59,6 +62,11 @@ class Duel extends StatelessWidget {
   final EnemyRank rank;
   final BlockType? chip;
   final double time, hit, pulse, counter;
+
+  /// The skill behind the boss's attack ([counter]), which sets its colour
+  /// and what it leaves on the ship, and whether a shield took it.
+  final DisruptSkill? counterSkill;
+  final bool counterBlocked;
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
@@ -81,6 +89,8 @@ class Duel extends StatelessWidget {
               still ? 0 : hit,
               still ? 0 : pulse,
               still ? 0 : counter,
+              counterSkill,
+              counterBlocked,
               chip,
               shields,
               still ? const [] : attacks,
@@ -175,6 +185,8 @@ class _Arena extends CustomPainter {
     this.hit,
     this.pulse,
     this.counter,
+    this.counterSkill,
+    this.counterBlocked,
     this.chip,
     this.shields,
     this.attacks,
@@ -196,6 +208,8 @@ class _Arena extends CustomPainter {
   final List<AttackFx> attacks;
   final EnemyRank rank;
   final double time, hit, pulse, counter;
+  final DisruptSkill? counterSkill;
+  final bool counterBlocked;
   final BlockType? chip;
   @override
   void paint(Canvas c, Size s) {
@@ -207,6 +221,23 @@ class _Arena extends CustomPainter {
     paintDive(c, s, floor, travel == null ? 0 : defeated, time, going);
     final pen = Paint()..style = PaintingStyle.stroke;
     final r = math.min(w * .109, h * .22);
+    // The boss's attack, built here so its blow can shake the arena.
+    final tier = enemyAttackTierFor(floor);
+    EnemyAttackFx? blow(Offset from, Offset to) => counter > 0
+        ? EnemyAttackFx(
+            canvas: c,
+            size: s,
+            from: from,
+            to: to,
+            r: r,
+            k: 1 - counter,
+            tier: tier,
+            time: time,
+            skill: counterSkill,
+            blocked: counterBlocked,
+            shieldRadius: r * 1.44,
+          )
+        : null;
     // The ship surges ahead while moving on, then settles back.
     final surge = math.sin(going * math.pi);
     final a = Offset(
@@ -227,6 +258,9 @@ class _Arena extends CustomPainter {
         ? 1.0
         : Curves.easeOutCubic.transform(((travel! - .35) / .65).clamp(0, 1));
     final enemyShift = (1 - arrive) * w * .6;
+    final quake = blow(b.translate(-r, 0), Offset(w * .2, mid))?.shake;
+    c.save();
+    if (quake != null) c.translate(quake.dx, quake.dy);
     void halo(
       Offset center,
       Color color,
@@ -445,27 +479,13 @@ class _Arena extends CustomPainter {
           ..strokeWidth = 2,
       );
     }
-    if (counter > 0) {
-      // The enemy fires back: three red rounds with short streaks fly
-      // toward the player.
-      final p = Offset.lerp(b, a, 1 - counter)!;
-      final color = Color.lerp(Colors.white, const Color(0xffff4e80), counter)!;
-      for (int i = 0; i < 3; i++) {
-        final x = p.translate(i * r * .45, (i - 1) * r * .22);
-        c.drawLine(
-          x,
-          x.translate(r * .5, 0),
-          Paint()
-            ..strokeCap = StrokeCap.round
-            ..color = color.withValues(alpha: .45)
-            ..strokeWidth = 3,
-        );
-        c.drawCircle(x, r * .08, Paint()..color = color);
-      }
-    }
     for (final fx in attacks) {
       fx.paint(c, a.translate(r * .8, 0), b, r, time);
     }
+    // The boss fires back from its front, over everything else.
+    final muzzle = b.translate(-r * (big ? 1.25 : .95), 0);
+    blow(muzzle, a)?.paint();
+    c.restore();
   }
 
   /// The B1000 boss rising in, drawn by [draw] at [center]: it grows from
@@ -608,6 +628,8 @@ class _Arena extends CustomPainter {
       old.hit != hit ||
       old.pulse != pulse ||
       old.counter != counter ||
+      old.counterSkill != counterSkill ||
+      old.counterBlocked != counterBlocked ||
       old.travel != travel ||
       old.entrance != entrance ||
       old.palette != palette;
