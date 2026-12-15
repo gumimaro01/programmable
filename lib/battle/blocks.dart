@@ -1250,11 +1250,12 @@ const double warmUpMax = 0.50;
 const int maxBlockLevel = 10;
 
 /// Each +1 raises a block's effect numbers by this share of the base value,
-/// so +10 doubles them.
-const double levelStep = 0.1;
+/// so +10 gives x3.5. Raised from 0.1 when only 増幅 kept stacking copies,
+/// so that a fused SSR build still clears 1000F (test/floor_curve_test.dart).
+const double levelStep = 0.25;
 
 /// Multiplier for the effect numbers of a block at fusion [level]:
-/// 1 + 0.1 x level (+0: x1.0, +5: x1.5, +10: x2.0).
+/// 1 + 0.25 x level (+0: x1.0, +5: x2.25, +10: x3.5).
 double levelFactor(int level) => 1 + levelStep * level.clamp(0, maxBlockLevel);
 
 /// A block's effect numbers at a fusion level.

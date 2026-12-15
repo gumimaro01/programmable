@@ -55,40 +55,40 @@ void main() {
   });
 
   group('fusion numbers', () {
-    test('+0 is x1.0, +5 is x1.5, +10 is x2.0, and it stops at +10', () {
+    test('+0 is x1.0, +5 is x2.25, +10 is x3.5, and it stops at +10', () {
       expect(levelFactor(0), 1.0);
-      expect(levelFactor(5), 1.5);
-      expect(levelFactor(10), 2.0);
-      expect(levelFactor(15), 2.0);
+      expect(levelFactor(5), 2.25);
+      expect(levelFactor(10), 3.5);
+      expect(levelFactor(15), 3.5);
     });
 
     test('power and positive MOD bonuses grow; penalties stay', () {
-      expect(BlockType.heavyAttack.powerAt(10), 80);
-      expect(BlockType.normalAttack.powerAt(3), 20); // 15 x 1.3 = 19.5
-      expect(BlockType.boost.powerBonusAt(10), closeTo(2.0, 1e-9));
-      expect(BlockType.overdrive.powerBonusAt(10), closeTo(3.0, 1e-9));
+      expect(BlockType.heavyAttack.powerAt(10), 140);
+      expect(BlockType.normalAttack.powerAt(3), 26); // 15 x 1.75 = 26.25
+      expect(BlockType.boost.powerBonusAt(10), closeTo(3.5, 1e-9));
+      expect(BlockType.overdrive.powerBonusAt(10), closeTo(5.25, 1e-9));
       expect(BlockType.overdrive.speedBonusAt(10), -0.2);
       expect(BlockType.compress.powerBonusAt(10), -0.2);
-      expect(BlockType.timeExtend.perUnitAt(10), 4);
-      expect(BlockType.timeExtend.capAt(10), 12);
+      expect(BlockType.timeExtend.perUnitAt(10), 7);
+      expect(BlockType.timeExtend.capAt(10), 21);
       // Floors per +1 is not an effect strength, so it stays.
       expect(BlockType.deepStrike.perUnitAt(10), BlockType.deepStrike.perUnit);
     });
 
-    test('a +10 attack hits twice as hard in battle', () {
+    test('a +10 attack hits 3.5 times as hard in battle', () {
       final e = engine([BlockType.normalAttack], [10]);
-      expect(damages(e.tick(0.5)), [30]);
+      expect(damages(e.tick(0.5)), [53]); // 15 x 3.5 = 52.5
     });
 
-    test('a +10 MOD gives its bonus twice over', () {
-      // 増幅 +10: +200%, so 通常攻撃 +0 hits for 15 x 3.
+    test('a +10 MOD gives its bonus 3.5 times over', () {
+      // 増幅 +10: +350%, so 通常攻撃 +0 hits for 15 x 4.5 = 67.5.
       final e = engine([BlockType.boost, BlockType.normalAttack], [10, 0]);
-      expect(damages(e.tick(1.0)), [45]);
+      expect(damages(e.tick(1.0)), [68]);
     });
 
     test('a loop re-runs its target at the target level', () {
       final e = engine([BlockType.normalAttack, BlockType.loop], [10, 0]);
-      expect(damages(e.tick(1.0)), [30, 30]);
+      expect(damages(e.tick(1.0)), [53, 53]);
     });
   });
 

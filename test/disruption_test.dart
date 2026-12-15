@@ -144,11 +144,12 @@ void main() {
       expect(has(events, 'シールドは最大'), isTrue);
     });
 
-    test('fusion raises the shield cap at +5 and +10', () {
+    test('fusion raises the shield cap from +2 on', () {
       expect(BlockType.firewall.shieldCapAt(0), 2);
-      expect(BlockType.firewall.shieldCapAt(4), 2);
-      expect(BlockType.firewall.shieldCapAt(5), 3);
-      expect(BlockType.firewall.shieldCapAt(10), 4);
+      expect(BlockType.firewall.shieldCapAt(1), 2);
+      expect(BlockType.firewall.shieldCapAt(2), 3);
+      expect(BlockType.firewall.shieldCapAt(5), 4);
+      expect(BlockType.firewall.shieldCapAt(10), 7);
     });
 
     test('a shield blocks a skill completely', () {
