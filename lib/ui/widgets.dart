@@ -636,29 +636,6 @@ class BlockCard extends StatelessWidget {
   }
 }
 
-/// Bottom sheet with what a block does (tapped in battle and elsewhere).
-Future<void> showBlockDetail(
-  BuildContext context,
-  BlockType type, {
-  int level = 0,
-  String? note,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => SingleChildScrollView(
-      child: CurveSafeArea(
-        child: Padding(
-          key: const Key('block-detail'),
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: BlockDetailBody(type: type, level: level, note: note),
-        ),
-      ),
-    ),
-  );
-}
-
 /// Name, rarity, cost and effect text of a block.
 class BlockDetailBody extends StatelessWidget {
   const BlockDetailBody({

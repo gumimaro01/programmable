@@ -349,6 +349,11 @@ void main() {
       expect(find.text('EMERGENCY'), findsOneWidget);
     });
 
+    testWidgets('B1000 alone uses the final core theme', (tester) async {
+      await start(tester, 1000);
+      expect(sound.wanted, Bgm.finalCore);
+    });
+
     testWidgets('normal floors have no alarm', (tester) async {
       await start(tester, 11);
       expect(sound.wanted, Bgm.breach);

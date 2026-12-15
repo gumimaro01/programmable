@@ -59,7 +59,8 @@ class _BattleScreenState extends State<BattleScreen>
   /// Boss floors get their own music. It keeps playing while a destroyed
   /// boss blows up and changes once the ship moves on.
   @override
-  Bgm? get music => battleMusic(rankForFloor(_floor));
+  Bgm? get music =>
+      _floor == maxFloor ? Bgm.finalCore : battleMusic(rankForFloor(_floor));
 
   /// The floor the music is for (read before the engine exists). Stays on
   /// a destroyed boss's floor until its blasts are over.
@@ -74,6 +75,12 @@ class _BattleScreenState extends State<BattleScreen>
   int _damage = 0;
   BlockType? _chip;
   bool _finished = false;
+  // The inspector belongs to the battle route. It cannot intercept the
+  // result/ending navigation, and only actual routes pause the ticker.
+  (ProgramRunner, int)? _detail;
+
+  void _closeDetail() => setState(() => _detail = null);
+
   double _burst = 0;
   int _defeated = 0;
 
@@ -531,7 +538,11 @@ class _BattleScreenState extends State<BattleScreen>
                           ),
                         ),
 
-                        _BlockStrip(runners: e.runners),
+                        _BlockStrip(
+                          runners: e.runners,
+                          onInspect: (runner, index) =>
+                              setState(() => _detail = (runner, index)),
+                        ),
                       ],
                     ),
                   ),
@@ -571,6 +582,42 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
               ],
             ),
+            if (_detail case (final runner, final index)) ...[
+              ModalBarrier(
+                color: Colors.transparent,
+                onDismiss: _closeDetail,
+                semanticsLabel: MaterialLocalizations.of(context)
+                    .modalBarrierDismissLabel,
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: PopScope<void>(
+                  canPop: false,
+                  onPopInvokedWithResult: (didPop, result) {
+                    if (!didPop) _closeDetail();
+                  },
+                  child: FractionallySizedBox(
+                    heightFactor: .54,
+                    alignment: Alignment.bottomCenter,
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: SingleChildScrollView(
+                        key: const Key('block-detail'),
+                        padding: const EdgeInsets.all(12),
+                        child: BlockDetailBody(
+                          type: runner.file.blocks[index],
+                          level: runner.file.levelAt(index),
+                          onClose: _closeDetail,
+                          note: runner.corrupted.contains(index)
+                              ? 'データ破損中：威力が下がっています'
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             if (!_between)
               EmergencyAlert(
                 rank: e.rank,
@@ -593,7 +640,8 @@ class _BattleScreenState extends State<BattleScreen>
 /// The blocks of every running file in one row the player slides
 /// sideways. The running block is lit; tap a block for what it does.
 class _BlockStrip extends StatelessWidget {
-  const _BlockStrip({required this.runners});
+  const _BlockStrip({required this.runners, required this.onInspect});
+  final void Function(ProgramRunner, int) onInspect;
   final List<ProgramRunner> runners;
 
   @override
@@ -623,14 +671,7 @@ class _BlockStrip extends StatelessWidget {
                     progress: i == runners[r].index
                         ? runners[r].progress
                         : null,
-                    onTap: () => showBlockDetail(
-                      context,
-                      runners[r].file.blocks[i],
-                      level: runners[r].file.levelAt(i),
-                      note: runners[r].corrupted.contains(i)
-                          ? 'データ破損中：威力が下がっています'
-                          : null,
-                    ),
+                    onTap: () => onInspect(runners[r], i),
                   ),
                 ),
               ),

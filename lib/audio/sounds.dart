@@ -247,6 +247,9 @@ enum Bgm {
 
   /// Big boss floors: heavy detuned bass, siren-like lead, tom rolls.
   overlord,
+
+  /// B1000 only.
+  finalCore,
 }
 
 // ---------------------------------------------------------------------------
@@ -1255,6 +1258,7 @@ Float32List bgmSamples(Bgm b) => _level(switch (b) {
   Bgm.breach => _breach(),
   Bgm.guardian => _guardian(),
   Bgm.overlord => _overlord(),
+  Bgm.finalCore => _finalCore(),
 });
 
 /// Brings every loop to the same loudness ([rmsDb]), so switching screens
@@ -2114,5 +2118,124 @@ Float32List _attackSamples(AttackCue cue) {
     t.bell(impact + .11, f * 3, amp: .17, decay: .17);
   t.master(peak: .29 + .018 * cue.tier, drive: 1.1);
   t.fadeTail();
+  return t.data;
+}
+
+/// B1000 — Final Core. 160 BPM, D minor, 16 bars. The bell call returns
+/// in double time over a high counter-melody in the second eight bars.
+Float32List _finalCore() {
+  const beat = 60 / 160;
+  final t = Track(64 * beat, loop: true);
+  const harmony = [
+    [38, 53, 57, 62, 64],
+    [34, 53, 58, 62, 65],
+    [31, 50, 55, 58, 65],
+    [33, 52, 57, 61, 64],
+    [38, 53, 57, 62, 69],
+    [36, 52, 55, 60, 67],
+    [34, 53, 58, 62, 65],
+    [33, 52, 55, 61, 64],
+  ];
+  const melody = [
+    [74, 81, 77, 76],
+    [74, 77, 82, 81],
+    [79, 77, 74, 70],
+    [73, 76, 81, 85],
+    [86, 81, 77, 74],
+    [76, 79, 84, 82],
+    [81, 77, 74, 70],
+    [73, 76, 69, 73],
+  ];
+  for (int bar = 0; bar < 16; bar++) {
+    final chord = harmony[bar % 8], theme = melody[bar % 8];
+    final at = bar * 4 * beat;
+    final lift = bar >= 8;
+    _pad(
+      t,
+      at,
+      beat * 3.65,
+      chord.sublist(1),
+      amp: .049,
+      cutoff: lift ? 2200 : 1200,
+    );
+    t.bell(at, midiHz(theme.first - 12), amp: .21, decay: .52, ratio: 2.01);
+    for (final step in (lift ? const [0, 3, 6, 8, 10, 14] : const [0, 6, 10])) {
+      t.kick(at + step * beat / 4, amp: .54, from: 158, to: 40);
+    }
+    for (final step in (lift ? const [4, 12] : const [8])) {
+      final pos = at + step * beat / 4;
+      t.noise(
+        pos,
+        amp: .26,
+        cutoff: 6600,
+        cutoffEnd: 950,
+        env: const Env(decay: .085, release: .12),
+      );
+      t.note(pos, 216, toHz: 119, amp: .24, env: const Env(decay: .042));
+    }
+    for (int i = 0; i < 16; i++) {
+      final pos = at + i * beat / 4;
+      if (i.isOdd) _hat(t, pos, amp: i % 4 == 3 ? .065 : .036, seed: i + bar);
+      if (i % 4 != 1) {
+        t.note(
+          pos,
+          midiHz(chord.first + (i % 4 == 3 ? 12 : 0)),
+          wave: Wave.saw,
+          hold: .062,
+          amp: .23,
+          cutoff: 850,
+          cutoffEnd: 150,
+          env: _pluck,
+        );
+      }
+      if (lift || i.isEven) {
+        final note = chord[const [1, 2, 3, 4, 3, 2, 4, 2][i % 8]];
+        t.note(
+          pos,
+          midiHz(note + 12),
+          wave: Wave.triangle,
+          amp: .085,
+          hold: .06,
+          env: _blip,
+        );
+      }
+    }
+    for (int i = 0; i < 4; i++) {
+      final pos = at + i * beat;
+      t.bell(pos, midiHz(theme[i]), decay: .18, amp: .14, ratio: 2.005);
+      if (lift) {
+        t.note(
+          pos,
+          midiHz(theme[i]),
+          hold: beat * .82,
+          amp: .106,
+          wave: Wave.saw,
+          detune: 10,
+          cutoff: 2900,
+          vibrato: .004,
+          env: const Env(attack: .018, sustain: .65, release: .09),
+        );
+        t.bell(
+          pos + beat * .5,
+          midiHz(theme[(i + 1) % 4] + 12),
+          amp: .065,
+          decay: .09,
+        );
+      }
+    }
+    if (bar % 4 == 3) {
+      for (int i = 0; i < 6; i++) {
+        t.kick(
+          at + (2.5 + i * .25) * beat,
+          amp: .24,
+          from: 280 - i * 22.0,
+          to: 95 - i * 6.0,
+        );
+      }
+    }
+  }
+  t.echo(beat * .75, feedback: .24, mix: .15, tone: 2800);
+  t.reverb(mix: .21);
+  t.master(peak: .68);
   return t.data;
 }

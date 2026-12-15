@@ -1,557 +1,449 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
+import 'dart:ui';
 
-import 'package:flutter/material.dart';
-
-/// What lies behind the battle arena in one sector of 100 floors. The dive
-/// leaves the data city and heads out into space: each sector is one step
-/// further from the ground.
+/// Each 100-floor sector has its own silhouette, material and light.
 enum ArenaScene {
-  /// Data towers on the horizon.
-  city,
-
-  /// Taller towers, the first stars above.
-  highrise,
-
-  /// A glowing horizon and thin clouds; the towers are gone.
-  stratosphere,
-
-  /// A planet's curve below, its atmosphere glowing.
-  edgeOfSpace,
-
-  /// The planet far below, a moon in the sky.
-  orbit,
-
-  /// A grey cratered ground, the planet small in the sky.
-  moon,
-
-  /// Rocks drifting past.
-  asteroids,
-
-  /// Coloured gas clouds.
-  nebula,
-
-  /// A spiral galaxy turning.
-  galaxy,
-
-  /// A black hole with a burning disk.
-  blackHole,
+  gateway,
+  matrix,
+  relay,
+  archive,
+  firewall,
+  helix,
+  prism,
+  quarantine,
+  abyss,
+  core,
 }
 
-/// Horizon height, as a share of the arena height (the floor grid starts
-/// here).
-const _horizon = .55;
-
-/// A fixed pseudo random number in 0..1 for [i] and [salt].
-double _rnd(int i, int salt) {
-  var x = (i * 374761393 + salt * 668265263) & 0x7fffffff;
-  x = ((x ^ (x >> 13)) * 1274126177) & 0x7fffffff;
-  return (x ^ (x >> 16)) / 0x7fffffff;
+class ArenaDepth {
+  const ArenaDepth(this.name, this.scene, this.base, this.light, this.trace);
+  final String name;
+  final ArenaScene scene;
+  final Color base, light, trace;
 }
 
-/// Paints [scene] over the sky, [opacity] of the way in (for the cross fade
-/// into a new sector). [time] in seconds drives the slow drift and twinkle.
-void paintScenery(
-  Canvas c,
-  Size s,
-  ArenaScene scene,
-  double time, {
-  double opacity = 1,
-}) {
-  if (opacity <= 0) return;
-  final bounds = Offset.zero & s;
-  final layered = opacity < 1;
-  if (layered) {
-    c.saveLayer(
-      bounds,
-      Paint()..color = Colors.white.withValues(alpha: opacity),
-    );
-  }
-  switch (scene) {
-    case ArenaScene.city:
-      _city(c, s, time, tall: false);
-    case ArenaScene.highrise:
-      _stars(c, s, 28, time, bottom: .35);
-      _city(c, s, time, tall: true);
-    case ArenaScene.stratosphere:
-      _stratosphere(c, s, time);
-    case ArenaScene.edgeOfSpace:
-      _stars(c, s, 80, time, bottom: .6);
-      _planet(c, s, top: .6, radius: 1.3, glow: 1);
-    case ArenaScene.orbit:
-      _stars(c, s, 110, time);
-      _moonDisk(c, Offset(s.width * .7, s.height * .2), s.height * .075);
-      _planet(c, s, top: .8, radius: .75, glow: .7);
-    case ArenaScene.moon:
-      _stars(c, s, 120, time);
-      _earth(c, Offset(s.width * .5, s.height * .2), s.height * .085);
-      _moonGround(c, s);
-    case ArenaScene.asteroids:
-      _stars(c, s, 130, time);
-      _asteroids(c, s, time);
-    case ArenaScene.nebula:
-      _nebula(c, s, time);
-      _stars(c, s, 140, time);
-    case ArenaScene.galaxy:
-      _stars(c, s, 170, time);
-      _galaxy(c, s, time);
-    case ArenaScene.blackHole:
-      _stars(c, s, 150, time);
-      _blackHole(c, s, time);
-  }
-  if (layered) c.restore();
-}
+const arenaDepths = [
+  ArenaDepth(
+    '接続ゲート',
+    ArenaScene.gateway,
+    Color(0xff041331),
+    Color(0xff20caff),
+    Color(0xff647bff),
+  ),
+  ArenaDepth(
+    '演算回廊',
+    ArenaScene.matrix,
+    Color(0xff011e1b),
+    Color(0xff00f4a1),
+    Color(0xffa2ff66),
+  ),
+  ArenaDepth(
+    '転送ハブ',
+    ArenaScene.relay,
+    Color(0xff250f3d),
+    Color(0xffba7aff),
+    Color(0xffff66d8),
+  ),
+  ArenaDepth(
+    '記憶庫',
+    ArenaScene.archive,
+    Color(0xff072344),
+    Color(0xffa9f7ff),
+    Color(0xff228aff),
+  ),
+  ArenaDepth(
+    '防壁層',
+    ArenaScene.firewall,
+    Color(0xff331009),
+    Color(0xffff962c),
+    Color(0xffff4031),
+  ),
+  ArenaDepth(
+    '螺旋回路',
+    ArenaScene.helix,
+    Color(0xff051037),
+    Color(0xff37ffeb),
+    Color(0xff995cff),
+  ),
+  ArenaDepth(
+    '暗号結晶',
+    ArenaScene.prism,
+    Color(0xff340e32),
+    Color(0xffff76cf),
+    Color(0xffffc084),
+  ),
+  ArenaDepth(
+    '隔離領域',
+    ArenaScene.quarantine,
+    Color(0xff1a2006),
+    Color(0xffceff40),
+    Color(0xffffb51f),
+  ),
+  ArenaDepth(
+    '深淵',
+    ArenaScene.abyss,
+    Color(0xff080622),
+    Color(0xff777aff),
+    Color(0xffd0bdff),
+  ),
+  ArenaDepth(
+    '最深核',
+    ArenaScene.core,
+    Color(0xff290211),
+    Color(0xffff234a),
+    Color(0xffffb558),
+  ),
+];
 
-/// [count] twinkling stars between [top] and [bottom] (shares of height).
-void _stars(
-  Canvas c,
-  Size s,
-  int count,
-  double time, {
-  double top = 0,
-  double bottom = 1,
-}) {
-  // Three brightness groups, each twinkling on its own beat.
-  final groups = [<Offset>[], <Offset>[], <Offset>[]];
-  for (var i = 0; i < count; i++) {
-    groups[i % 3].add(
-      Offset(
-        _rnd(i, 1) * s.width,
-        s.height * (top + (bottom - top) * _rnd(i, 2)),
-      ),
-    );
-  }
-  final pen = Paint()
-    ..strokeCap = StrokeCap.round
-    ..color = Colors.white;
-  for (var g = 0; g < 3; g++) {
-    final glint = .5 + .5 * math.sin(time * (1.3 + g * .7) + g * 2);
-    pen
-      ..strokeWidth = 1.0 + g * .6
-      ..color = Color.lerp(
-        Colors.white,
-        const Color(0xffbfe4ff),
-        g / 2,
-      )!.withValues(alpha: .35 + .45 * glint);
-    c.drawPoints(ui.PointMode.points, groups[g], pen);
-  }
-}
+ArenaDepth arenaDepthFor(int floor) =>
+    arenaDepths[((floor - 1) ~/ 100).clamp(0, arenaDepths.length - 1)];
 
-/// A row of data towers along the horizon, lit windows blinking.
-void _city(Canvas c, Size s, double time, {required bool tall}) {
-  final w = s.width, h = s.height, base = h * _horizon;
-  // Glow behind the skyline.
-  final band = Rect.fromLTRB(0, base - h * (tall ? .3 : .18), w, base);
-  c.drawRect(
-    band,
-    Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          const Color(0xff36e0ff).withValues(alpha: 0),
-          const Color(0xff36e0ff).withValues(alpha: tall ? .22 : .16),
-        ],
-      ).createShader(band),
+const _tau = math.pi * 2;
+
+/// A portal expands from the vanishing point on a sector change. Both
+/// layers share the same travel phase so the new chamber meets the old one.
+void paintDive(
+  Canvas canvas,
+  Size size,
+  int floor,
+  int defeated,
+  double time,
+  double travel,
+) {
+  final next = arenaDepthFor(floor), old = arenaDepthFor(defeated);
+  final crossing = defeated > 0 && next != old && travel < 1;
+  final radius = size.shortestSide * .5;
+  if (radius <= 0) return;
+  canvas.save();
+  canvas.clipRect(Offset.zero & size);
+  canvas.translate(size.width / 2, size.height * .5);
+  canvas.scale(radius);
+  final bounds = Rect.fromCenter(
+    center: Offset.zero,
+    width: size.width / radius,
+    height: size.height / radius,
   );
-  const n = 16;
-  final slot = w / n;
-  final body = Paint()
-    ..color = tall ? const Color(0xff0b1430) : const Color(0xff0a1a34);
-  final edge = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1
-    ..color = const Color(0x6654ffdf);
-  final light = Paint()..color = const Color(0xaaffe28a);
-  for (var i = 0; i < n; i++) {
-    final tw = slot * (.55 + .35 * _rnd(i, 3));
-    final th = h * (tall ? .1 + .22 * _rnd(i, 4) : .05 + .11 * _rnd(i, 4));
-    final x = i * slot + (slot - tw) * _rnd(i, 5);
-    final r = Rect.fromLTWH(x, base - th, tw, th);
-    c.drawRect(r, body);
-    c.drawLine(r.topLeft, r.topRight, edge);
-    // Antenna on some of the tall ones.
-    if (tall && _rnd(i, 6) > .6) {
-      c.drawLine(r.topCenter, r.topCenter.translate(0, -h * .04), edge);
-      final on = math.sin(time * 3 + i) > 0;
-      if (on) {
-        c.drawCircle(
-          r.topCenter.translate(0, -h * .04),
-          1.6,
-          Paint()..color = const Color(0xffff5a7a),
-        );
-      }
-    }
-    // Windows.
-    final rows = (th / (h * .025)).floor();
-    for (var y = 0; y < rows; y++) {
-      for (var xI = 0; xI < 2; xI++) {
-        final k = i * 31 + y * 7 + xI;
-        if (_rnd(k, 7) < .55) continue;
-        // A few blink.
-        if (_rnd(k, 8) > .9 && math.sin(time * 1.7 + k) < 0) continue;
-        c.drawRect(
-          Rect.fromLTWH(
-            r.left + tw * (.2 + xI * .4),
-            r.top + h * (.012 + y * .025),
-            tw * .2,
-            h * .008,
+  if (crossing) {
+    _Chamber(canvas, bounds, old, time, travel).paint();
+    final aperture = _polygon(
+      bounds.bottomRight.distance * travel * 1.1,
+      8,
+      math.pi / 8,
+    );
+    canvas.save();
+    canvas.clipPath(aperture);
+    _Chamber(canvas, bounds, next, time, travel).paint();
+    canvas.restore();
+    for (final width in [.14, .04, .009]) {
+      canvas.drawPath(
+        aperture,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = next.light.withValues(
+            alpha: width > .1
+                ? .16
+                : width > .02
+                ? .52
+                : .95,
           ),
-          light,
+      );
+    }
+  } else {
+    _Chamber(canvas, bounds, next, time, travel).paint();
+  }
+  canvas.restore();
+}
+
+Path _polygon(double radius, int sides, double angle) => Path()
+  ..addPolygon([
+    for (int i = 0; i < sides; i++)
+      Offset.fromDirection(angle + i * _tau / sides, radius),
+  ], true);
+
+class _Chamber {
+  _Chamber(this.c, this.bounds, this.depth, this.time, this.travel);
+  final Canvas c;
+  final Rect bounds;
+  final ArenaDepth depth;
+  final double time, travel;
+  final pen = Paint()..style = PaintingStyle.stroke;
+  final fill = Paint();
+  Color get light => depth.light;
+  Color get trace => depth.trace;
+  double get reach => bounds.bottomRight.distance;
+  double get speed => math.sin(travel * math.pi);
+  double get phase => time * (.22 + .025 * depth.scene.index) + travel * 3;
+
+  Paint stroke(Color color, double a, [double w = .007]) => pen
+    ..color = color.withValues(alpha: a)
+    ..strokeWidth = w;
+  void line(Offset p, Offset q, Color color, double a, [double w = .007]) =>
+      c.drawLine(p, q, stroke(color, a, w));
+  void panel(Rect r, Color color, double a) =>
+      c.drawRect(r, fill..color = color.withValues(alpha: a));
+  void gate(
+    int sides,
+    double radius,
+    double spin,
+    double alpha, {
+    Color? color,
+  }) {
+    final path = _polygon(radius, sides, spin);
+    final tint = color ?? light;
+    c.drawPath(path, stroke(tint, alpha * .13, .065 * radius));
+    c.drawPath(path, stroke(tint, alpha, .004 + .009 * radius));
+  }
+
+  void arcs(
+    double radius,
+    int count,
+    double spin,
+    Color color,
+    double alpha,
+    double width,
+  ) {
+    final box = Rect.fromCircle(center: Offset.zero, radius: radius);
+    for (int i = 0; i < count; i++) {
+      c.drawArc(
+        box,
+        spin + i * _tau / count,
+        _tau * .72 / count,
+        false,
+        stroke(color, alpha, width),
+      );
+    }
+  }
+
+  void paint() {
+    final bg = Paint()
+      ..shader = Gradient.radial(
+        Offset.zero,
+        reach,
+        [
+          const Color(0xff010312),
+          depth.base,
+          Color.lerp(depth.base, light, .22)!,
+          depth.base,
+        ],
+        const [0, .26, .69, 1],
+      );
+    c.drawRect(bounds, bg);
+    // Foreshortened wiring and travelling packets. Whole phase steps
+    // ensure a seamless return to idle at the end of each flight.
+    for (int i = 0; i < 40; i++) {
+      final v = Offset.fromDirection(i * _tau / 40);
+      final tint = i % 3 == 0 ? trace : light;
+      final u = ((i * 37 % 41) / 41 + phase * (i.isEven ? 1 : 2) / 3) % 1;
+      final radius = .10 + u * u * reach;
+      if (i.isEven) line(v * .14, v * reach, tint, .13, .004);
+      line(
+        v * radius,
+        v * (radius + .015 + u * (.055 + speed * .61)),
+        tint,
+        .24 + .45 * u,
+        .003 + u * .009,
+      );
+    }
+    switch (depth.scene) {
+      case ArenaScene.gateway:
+        for (int i = 0; i < 8; i++) {
+          c.rotate(_tau / 8);
+          for (final sign in [-1, 1]) {
+            line(
+              Offset(.25, sign * .025),
+              Offset(reach, sign * .19),
+              trace,
+              .48,
+              .011,
+            );
+          }
+        }
+      case ArenaScene.matrix:
+        // Falling columns of discrete address bits.
+        for (int i = -12; i <= 12; i++) {
+          final x = i * bounds.right / 12;
+          for (int j = 0; j < 12; j++) {
+            final y =
+                ((j * .14 + i * 1.37 + time * (.28 + i.abs() % 4 * .08)) %
+                    2.6) -
+                1.3;
+            final w = (i * 7 + j * 3) % 5 == 0 ? .041 : .012;
+            panel(
+              Rect.fromLTWH(x, y, w, .063),
+              j == 11 ? trace : light,
+              .055 + j * .024,
+            );
+          }
+        }
+      case ArenaScene.relay:
+        for (int i = 0; i < 3; i++) {
+          arcs(
+            .52 + i * .24,
+            3 + i,
+            time * (i.isEven ? .48 : -.31),
+            i == 1 ? trace : light,
+            .49,
+            .042,
+          );
+        }
+        for (int i = 0; i < 60; i++) {
+          final v = Offset.fromDirection(i * _tau / 60);
+          line(v * .84, v * (i % 5 == 0 ? .94 : .88), light, .47);
+        }
+      case ArenaScene.archive:
+        for (int i = -8; i <= 8; i++) {
+          final x = i * bounds.right / 8;
+          final h = .15 + .51 * (.5 + .5 * math.sin(i * 37 + time * .58));
+          for (final side in [-1, 1]) {
+            final y = side * (bounds.bottom - h * .5);
+            panel(
+              Rect.fromCenter(
+                center: Offset(x, y),
+                width: bounds.right * .105,
+                height: h,
+              ),
+              trace,
+              .27,
+            );
+            for (int k = 0; k < 5; k++) {
+              final top = side * (bounds.bottom - h + k * .028);
+              line(
+                Offset(x - .044, top),
+                Offset(x + .044, top),
+                light,
+                k == 0 ? .8 : .25,
+                .012,
+              );
+            }
+          }
+        }
+      case ArenaScene.firewall:
+        for (final sign in [-1, 1]) {
+          for (int i = -10; i <= 10; i++) {
+            final x = bounds.right * i * .11;
+            line(
+              Offset(x, sign * .96),
+              Offset(x + .095, sign * .77),
+              light,
+              .48,
+              .055,
+            );
+          }
+          line(
+            Offset(bounds.left, sign * .71),
+            Offset(bounds.right, sign * .71),
+            trace,
+            .65,
+            .016,
+          );
+        }
+      case ArenaScene.helix:
+        for (int i = 0; i < 26; i++) {
+          final k = (i + phase % 1) / 26;
+          final p = Offset.fromDirection(
+            k * 5 - time * .37,
+            .14 + k * k * reach,
+          );
+          line(p, -p, light, .12, .01);
+          for (final sign in [-1, 1]) {
+            c.drawCircle(
+              p * sign.toDouble(),
+              .009 + k * .032,
+              fill..color = (sign == 1 ? light : trace).withValues(alpha: .75),
+            );
+          }
+        }
+      case ArenaScene.prism:
+        for (int i = 0; i < 12; i++) {
+          final v = Offset.fromDirection(_tau * i / 12 + time * .04);
+          final p = Offset(-v.dy, v.dx);
+          final edge = v * (.42 + .20 * math.cos(i * 17 + time * .62));
+          c.drawPath(
+            Path()..addPolygon([edge, v * 1.25 + p * .21, v * reach], true),
+            fill..color = (i.isEven ? light : trace).withValues(alpha: .17),
+          );
+          line(edge, v * 1.25 + p * .21, light, .54, .009);
+        }
+      case ArenaScene.quarantine:
+        for (int row = -5; row <= 5; row++) {
+          for (int j = -5; j <= 5; j++) {
+            final p = Offset((j + (!row.isEven ? .5 : 0)) * .38, row * .33);
+            if (p.distance < .55 || !bounds.inflate(.2).contains(p)) continue;
+            c.drawPath(
+              _polygon(.205, 6, math.pi / 6).shift(p),
+              stroke(light, .16, .008),
+            );
+            if ((row * 5 + j) % 7 == 0)
+              c.drawPath(
+                _polygon(.19, 6, math.pi / 6).shift(p),
+                fill
+                  ..color = trace.withValues(
+                    alpha: .15 + .09 * math.sin(time * 2 + j),
+                  ),
+              );
+          }
+        }
+      case ArenaScene.abyss:
+        for (int i = 0; i < 18; i++) {
+          final r = .21 + i * .065;
+          arcs(
+            r,
+            2,
+            math.log(r) * 2 - time * .24,
+            i % 4 == 0 ? trace : light,
+            .24,
+            .019,
+          );
+        }
+        c.drawCircle(Offset.zero, .255, fill..color = const Color(0xff010111));
+        arcs(.27, 1, time, trace, .94, .016);
+      case ArenaScene.core:
+        for (int i = 0; i < 12; i++) {
+          c.rotate(math.pi / 6);
+          line(const Offset(.46, 0), Offset(reach, 0), light, .22, .071);
+          line(const Offset(.48, 0), const Offset(.96, 0), trace, .52, .012);
+          panel(const Rect.fromLTWH(.62, -.04, .18, .08), light, .56);
+        }
+        arcs(.43, 6, -time * .34, trace, .86, .022);
+        gate(4, .34, 0, .95);
+        gate(4, .24, 0, .75, color: trace);
+        c.drawCircle(
+          Offset.zero,
+          .09 + .018 * math.sin(time * 4),
+          fill..color = light,
         );
+    }
+    final sides = const [8, 4, 0, 4, 6, 0, 3, 6, 0, 4][depth.scene.index];
+    for (int i = 0; i < 7; i++) {
+      final z = (i + phase % 1) / 7;
+      final r = .105 + z * z * (reach + .08);
+      final a = .68 * math.sin(z * math.pi);
+      if (sides == 0) {
+        arcs(r, 8, time * .12, light, a * .57, .011);
+      } else {
+        final spin = switch (depth.scene) {
+          ArenaScene.prism => z * 2 + time * .12,
+          ArenaScene.core => 0.0,
+          _ => math.pi / sides,
+        };
+        gate(sides, r, spin, a);
       }
     }
+    // Keep the combat lane quiet while leaving the ceiling and floor lit.
+    final shade = Paint()
+      ..shader = Gradient.linear(
+        bounds.topCenter,
+        bounds.bottomCenter,
+        [
+          const Color(0x50000310),
+          const Color(0x00000310),
+          const Color(0x98000310),
+          const Color(0x00000310),
+          const Color(0x50000310),
+        ],
+        const [0, .18, .52, .82, 1],
+      );
+    c.drawRect(bounds, shade);
   }
-}
-
-/// A bright horizon band, stars above, thin clouds drifting.
-void _stratosphere(Canvas c, Size s, double time) {
-  final w = s.width, h = s.height, base = h * _horizon;
-  _stars(c, s, 55, time, bottom: .4);
-  final band = Rect.fromLTRB(0, base - h * .35, w, base + h * .05);
-  c.drawRect(
-    band,
-    Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0x00ff9a5a), Color(0x40ff9a5a), Color(0x8070d8ff)],
-        stops: [0, .7, 1],
-      ).createShader(band),
-  );
-  final cloud = Paint()
-    ..color = const Color(0x2ee8f4ff)
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-  for (var i = 0; i < 7; i++) {
-    final cw = w * (.18 + .2 * _rnd(i, 9));
-    final x = (_rnd(i, 10) * (w + cw) - time * (4 + i % 3 * 3)) % (w + cw) - cw;
-    final y = base - h * (.03 + .2 * _rnd(i, 11));
-    c.drawOval(Rect.fromLTWH(x, y, cw, h * .018), cloud);
-  }
-}
-
-/// A planet's curve whose top is at [top] (share of height); [radius] is a
-/// share of the width; [glow] scales its atmosphere.
-void _planet(
-  Canvas c,
-  Size s, {
-  required double top,
-  required double radius,
-  required double glow,
-}) {
-  final w = s.width, h = s.height;
-  final r = w * radius;
-  final center = Offset(w * .5, h * top + r);
-  final disk = Rect.fromCircle(center: center, radius: r);
-  c.drawCircle(
-    center,
-    r + h * .02,
-    Paint()
-      ..color = const Color(0xff4ec8ff).withValues(alpha: .55 * glow)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * .04),
-  );
-  c.drawCircle(
-    center,
-    r,
-    Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(0, -1),
-        radius: .35,
-        colors: const [Color(0xff2a7fc0), Color(0xff0c2a55), Color(0xff050d1e)],
-        stops: const [0, .5, 1],
-      ).createShader(disk),
-  );
-  // Light bands of cloud across the face.
-  c.save();
-  c.clipPath(Path()..addOval(disk));
-  final cloud = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = h * .01
-    ..color = const Color(0x22ffffff);
-  for (var i = 0; i < 3; i++) {
-    c.drawCircle(center, r - h * (.04 + i * .05), cloud);
-  }
-  c.restore();
-  c.drawCircle(
-    center,
-    r,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = const Color(0xffa8ecff).withValues(alpha: .8 * glow),
-  );
-}
-
-/// A small grey moon with craters, lit from the left.
-void _moonDisk(Canvas c, Offset at, double r) {
-  final disk = Rect.fromCircle(center: at, radius: r);
-  c.drawCircle(
-    at,
-    r,
-    Paint()
-      ..shader = const RadialGradient(
-        center: Alignment(-.4, -.4),
-        colors: [Color(0xffe8e6dd), Color(0xff8a8a92), Color(0xff3a3a44)],
-        stops: [0, .6, 1],
-      ).createShader(disk),
-  );
-  final crater = Paint()..color = const Color(0x40303040);
-  c.drawCircle(at.translate(-r * .3, -r * .1), r * .22, crater);
-  c.drawCircle(at.translate(r * .25, r * .3), r * .16, crater);
-  c.drawCircle(at.translate(r * .2, -r * .4), r * .1, crater);
-}
-
-/// The home planet seen from far away: blue, with a glowing rim.
-void _earth(Canvas c, Offset at, double r) {
-  final disk = Rect.fromCircle(center: at, radius: r);
-  c.drawCircle(
-    at,
-    r * 1.25,
-    Paint()
-      ..color = const Color(0x664ec8ff)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .4),
-  );
-  c.drawCircle(
-    at,
-    r,
-    Paint()
-      ..shader = const RadialGradient(
-        center: Alignment(-.35, -.35),
-        colors: [Color(0xff7fd8ff), Color(0xff1f6fb8), Color(0xff071a36)],
-        stops: [0, .55, 1],
-      ).createShader(disk),
-  );
-  c.save();
-  c.clipPath(Path()..addOval(disk));
-  final land = Paint()..color = const Color(0x8848c08a);
-  c.drawOval(
-    Rect.fromCenter(
-      center: at.translate(-r * .25, -r * .1),
-      width: r * .8,
-      height: r * .5,
-    ),
-    land,
-  );
-  c.drawOval(
-    Rect.fromCenter(
-      center: at.translate(r * .35, r * .35),
-      width: r * .6,
-      height: r * .35,
-    ),
-    land,
-  );
-  c.restore();
-}
-
-/// A grey cratered ground taking the place of the floor grid.
-void _moonGround(Canvas c, Size s) {
-  final w = s.width, h = s.height, base = h * (_horizon + .04);
-  final ground = Path()..moveTo(0, base);
-  for (var i = 0; i <= 8; i++) {
-    ground.lineTo(w * i / 8, base + h * .02 * (_rnd(i, 12) - .5));
-  }
-  ground
-    ..lineTo(w, h)
-    ..lineTo(0, h)
-    ..close();
-  final area = Rect.fromLTRB(0, base - h * .02, w, h);
-  c.drawPath(
-    ground,
-    Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xff6a6c78), Color(0xff2c2d36), Color(0xff121218)],
-        stops: [0, .35, 1],
-      ).createShader(area),
-  );
-  // Craters, flatter near the horizon.
-  final shade = Paint()..color = const Color(0x55101018);
-  final rim = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1
-    ..color = const Color(0x40c8c8d8);
-  for (var i = 0; i < 9; i++) {
-    final y = base + (h - base) * (.15 + .8 * _rnd(i, 13));
-    final depth = (y - base) / (h - base);
-    final cw = w * (.04 + .08 * _rnd(i, 14)) * (.5 + depth);
-    final oval = Rect.fromCenter(
-      center: Offset(w * _rnd(i, 15), y),
-      width: cw,
-      height: cw * (.18 + .2 * depth),
-    );
-    c.drawOval(oval, shade);
-    c.drawArc(oval, math.pi, math.pi, false, rim);
-  }
-}
-
-/// Lumpy rocks drifting slowly left, turning as they go.
-void _asteroids(Canvas c, Size s, double time) {
-  final w = s.width, h = s.height;
-  final body = Paint()..color = const Color(0xff3e3742);
-  final lit = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.2
-    ..color = const Color(0x99d8c0a8);
-  for (var i = 0; i < 14; i++) {
-    final r = h * (.012 + .045 * math.pow(_rnd(i, 16), 2));
-    final speed = 6 + 14 * _rnd(i, 17);
-    final x = (_rnd(i, 18) * (w + 4 * r) - time * speed) % (w + 4 * r) - 2 * r;
-    final y = h * (.05 + .9 * _rnd(i, 19));
-    final spin = time * (_rnd(i, 20) - .5) * .8 + i;
-    final rock = Path();
-    const corners = 7;
-    for (var k = 0; k < corners; k++) {
-      final a = spin + k * 2 * math.pi / corners;
-      final d = r * (.7 + .3 * _rnd(i * 10 + k, 21));
-      final p = Offset(x + math.cos(a) * d, y + math.sin(a) * d);
-      k == 0 ? rock.moveTo(p.dx, p.dy) : rock.lineTo(p.dx, p.dy);
-    }
-    rock.close();
-    c.drawPath(rock, body);
-    // Light from the upper left: only that side of the outline.
-    c.save();
-    c.clipRect(Rect.fromLTRB(x - r, y - r, x + r * .3, y + r * .3));
-    c.drawPath(rock, lit);
-    c.restore();
-  }
-}
-
-/// Soft coloured clouds slowly breathing.
-void _nebula(Canvas c, Size s, double time) {
-  final w = s.width, h = s.height;
-  const colors = [
-    Color(0xffff3fa8),
-    Color(0xff3fd8ff),
-    Color(0xff9a4bff),
-    Color(0xffff8a3f),
-    Color(0xff5a6bff),
-  ];
-  for (var i = 0; i < colors.length; i++) {
-    final at = Offset(
-      w * (.1 + .8 * _rnd(i, 22)) + math.sin(time * .2 + i) * w * .02,
-      h * (.1 + .6 * _rnd(i, 23)),
-    );
-    final r = h * (.35 + .25 * _rnd(i, 24));
-    final breathe = .8 + .2 * math.sin(time * .5 + i * 1.7);
-    c.drawCircle(
-      at,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            colors[i].withValues(alpha: .38 * breathe),
-            colors[i].withValues(alpha: .12 * breathe),
-            colors[i].withValues(alpha: 0),
-          ],
-          stops: const [0, .5, 1],
-        ).createShader(Rect.fromCircle(center: at, radius: r)),
-    );
-  }
-}
-
-/// A tilted spiral galaxy turning slowly behind the fight.
-void _galaxy(Canvas c, Size s, double time) {
-  final w = s.width, h = s.height;
-  final at = Offset(w * .5, h * .3);
-  final size = math.min(w * .32, h * .5);
-  c.drawOval(
-    Rect.fromCenter(center: at, width: size * 2.2, height: size * .9),
-    Paint()
-      ..shader = RadialGradient(
-        colors: const [Color(0x66b49cff), Color(0x00b49cff)],
-      ).createShader(Rect.fromCircle(center: at, radius: size * 1.1)),
-  );
-  // Two arms of dots along a log spiral, squashed for the tilt.
-  final turn = time * .06;
-  final dots = [<Offset>[], <Offset>[]];
-  for (var arm = 0; arm < 2; arm++) {
-    for (var i = 0; i < 70; i++) {
-      final t = i / 70;
-      final a = turn + arm * math.pi + t * 3.4 * math.pi;
-      final d =
-          size * (.08 + .92 * t) + size * .08 * (_rnd(i + arm * 99, 25) - .5);
-      final p = Offset(math.cos(a) * d, math.sin(a) * d);
-      dots[i % 2].add(at + Offset(p.dx * 1.05, p.dy * .42 - p.dx * .08));
-    }
-  }
-  c.drawPoints(
-    ui.PointMode.points,
-    dots[0],
-    Paint()
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2.2
-      ..color = const Color(0xaad0c4ff),
-  );
-  c.drawPoints(
-    ui.PointMode.points,
-    dots[1],
-    Paint()
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 1.4
-      ..color = const Color(0xccfff0d8),
-  );
-  c.drawOval(
-    Rect.fromCenter(center: at, width: size * .45, height: size * .22),
-    Paint()
-      ..color = const Color(0xfffff2d0)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, size * .08),
-  );
-}
-
-/// A black hole: a burning disk around a dark centre, its light bent over
-/// the top.
-void _blackHole(Canvas c, Size s, double time) {
-  final w = s.width, h = s.height;
-  final at = Offset(w * .5, h * .3);
-  final r = math.min(w * .07, h * .12);
-  // Outer glow.
-  c.drawCircle(
-    at,
-    r * 4,
-    Paint()
-      ..shader = RadialGradient(
-        colors: const [Color(0x66ff5a1e), Color(0x22a01040), Color(0x00a01040)],
-        stops: const [0, .45, 1],
-      ).createShader(Rect.fromCircle(center: at, radius: r * 4)),
-  );
-  final disk = Rect.fromCenter(center: at, width: r * 6, height: r * 1.3);
-  final burn = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = r * .3
-    ..shader = SweepGradient(
-      transform: GradientRotation(time * .8),
-      colors: const [
-        Color(0xffffe0a0),
-        Color(0xffff6a20),
-        Color(0xffa01030),
-        Color(0xffff6a20),
-        Color(0xffffe0a0),
-      ],
-    ).createShader(disk);
-  // Back half of the disk, then the light bent over the top.
-  c.drawArc(disk, math.pi, math.pi, false, burn);
-  c.drawArc(
-    Rect.fromCircle(center: at, radius: r * 1.35),
-    math.pi * 1.05,
-    math.pi * .9,
-    false,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = r * .25
-      ..color = const Color(0xccffa050)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .12),
-  );
-  // The dark centre and its thin bright ring.
-  c.drawCircle(at, r, Paint()..color = Colors.black);
-  c.drawCircle(
-    at,
-    r * 1.04,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = const Color(0xffffe8c0),
-  );
-  // Front half of the disk over the centre.
-  c.drawArc(disk, 0, math.pi, false, burn);
 }
