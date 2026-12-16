@@ -208,7 +208,7 @@ void main() {
       await tester.tap(chips);
       await tester.pump();
       for (final t in BlockType.values) {
-        expect(state.ownedCount(t), before[t]! + 5);
+        expect(state.ownedCount(t), before[t]! + 20);
       }
       final ending = find.byKey(const Key('debugPlayEnding'));
       await tester.scrollUntilVisible(ending, 200);

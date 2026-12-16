@@ -248,12 +248,12 @@ class SettingsScreen extends StatelessWidget {
                     ListTile(
                       key: const Key('debugAllChips'),
                       leading: const Icon(Icons.inventory_2_outlined),
-                      title: const Text('全チップを5個ずつ入手'),
-                      subtitle: const Text('すべての種類のチップを5個ずつ追加します'),
+                      title: const Text('全チップを20個ずつ入手'),
+                      subtitle: const Text('すべての種類のチップを20個ずつ追加します'),
                       onTap: () {
                         game.giveAllChipsForDebug();
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('全チップを5個ずつ追加しました')),
+                          const SnackBar(content: Text('全チップを20個ずつ追加しました')),
                         );
                       },
                     ),
