@@ -1103,7 +1103,7 @@ class GameState extends ChangeNotifier {
   }
 
   /// Test builds only (設定 → デバッグモード): adds [copies] of every chip.
-  void giveAllChipsForDebug({int copies = 5}) {
+  void giveAllChipsForDebug({int copies = 20}) {
     for (final t in BlockType.values) {
       for (int i = 0; i < copies; i++) {
         _addOwned(t);
