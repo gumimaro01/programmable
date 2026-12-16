@@ -31,7 +31,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Intel image: the arm64 one (macos-26) often waits for a free runner.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
