@@ -9,6 +9,7 @@ import 'attack_fx.dart';
 import 'cyber_space.dart';
 import 'enemy_attack_fx.dart';
 import 'enemy_painter.dart';
+import 'finale.dart';
 import 'theme.dart';
 
 /// How much bigger the B1000 boss is drawn than the other bosses.
@@ -36,7 +37,14 @@ class Duel extends StatelessWidget {
     this.ripples = const [],
     this.travel,
     this.entrance,
+    this.finale,
   });
+
+  /// Seconds since the B1000 boss was destroyed, while the finale plays
+  /// ([finaleSeconds]); null otherwise. The boss fades out slowly, the
+  /// control core it held is left glowing, the ship flies up to it and
+  /// draws it in. The battle screen whites out over the end.
+  final double? finale;
 
   /// The B1000 boss rising in after the ship arrives: 0 just arrived, 1 in
   /// place; null otherwise. It grows out of the dark, shaking, and wakes
@@ -100,6 +108,7 @@ class Duel extends StatelessWidget {
               still ? const [] : ripples,
               still ? null : travel,
               still ? null : entrance,
+              still ? null : finale,
             ),
           ),
           Positioned(
@@ -153,6 +162,24 @@ class Duel extends StatelessWidget {
               ),
             ),
           ),
+          if (finale case final t? when finaleRecover(t) > .5)
+            Align(
+              alignment: const Alignment(0, .72),
+              child: Opacity(
+                opacity: ((finaleRecover(t) - .5) / .2).clamp(0.0, 1.0),
+                child: const Text(
+                  '中枢制御核  回収',
+                  key: Key('core-recovered'),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    letterSpacing: 4,
+                    fontWeight: FontWeight.bold,
+                    shadows: [Shadow(color: coreGold, blurRadius: 12)],
+                  ),
+                ),
+              ),
+            ),
           if (hit > 0)
             Align(
               alignment: Alignment(.68, still ? -.54 : -.4 - (1 - hit) * .39),
@@ -196,8 +223,10 @@ class _Arena extends CustomPainter {
     this.ripples,
     this.travel,
     this.entrance,
+    this.finale,
   );
   final AppPalette palette;
+  final double? finale;
   final double? travel;
   final double? entrance;
   final double? dissolve;
@@ -240,13 +269,19 @@ class _Arena extends CustomPainter {
         : null;
     // The ship surges ahead while moving on, then settles back.
     final surge = math.sin(going * math.pi);
-    final a = Offset(
-      w * .2 + surge * r * .6,
-      mid + math.sin(time * 3) * r * .09,
-    );
+    var a = Offset(w * .2 + surge * r * .6, mid + math.sin(time * 3) * r * .09);
     // The B1000 boss is bigger, so it stands a little further in.
     final big = floor == maxFloor;
     final b = Offset(w * (big ? .77 : .8), mid + math.cos(time * 2) * r * .09);
+    // The finale: once the boss has faded, the ship flies up to the core
+    // it left behind.
+    final t = finale;
+    final move = t == null ? 0.0 : finaleMove(t);
+    if (t != null) {
+      final dock = Offset(b.dx - r * 2.3, mid + math.sin(time * 3) * r * .09);
+      a = Offset.lerp(a, dock, Curves.easeInOutCubic.transform(move))!;
+    }
+    final thrust = t == null ? surge : math.sin(move * math.pi);
     // Its entrance: it rises out of the dark over the first 80%, then
     // wakes with a gold shockwave.
     final rise = entrance == null
@@ -345,7 +380,7 @@ class _Arena extends CustomPainter {
       ], const Color(0xff102b50));
       c.drawLine(
         const Offset(-28, 11),
-        Offset(-43 - math.max(pulse, surge) * 16, 11),
+        Offset(-43 - math.max(pulse, thrust) * 16, 11),
         pen
           ..color = sky
           ..strokeWidth = 3,
@@ -386,6 +421,23 @@ class _Arena extends CustomPainter {
     final fading = dissolve;
     if (fading != null) {
       _fadeOut(c, b, r, fading, () => enemy(floor, rank, 1, 0));
+      if (t != null) {
+        // The control core shows through as the boss fades, until the
+        // ship draws it in.
+        final recover = finaleRecover(t);
+        if (recover == 0) {
+          paintControlCore(
+            c,
+            b,
+            r,
+            time,
+            alpha: ((finaleFade(t) - .45) / .45).clamp(0.0, 1.0),
+            scale: .6 + .4 * finaleFade(t),
+          );
+        } else {
+          paintRecovery(c, b, a.translate(r * .7, 0), r, time, recover);
+        }
+      }
     } else if (rising) {
       _rise(c, s, b, r, entrance!, rise, () => enemy(floor, rank, 1, 0));
     } else if (burst == 0) {
@@ -632,6 +684,7 @@ class _Arena extends CustomPainter {
       old.counterBlocked != counterBlocked ||
       old.travel != travel ||
       old.entrance != entrance ||
+      old.finale != finale ||
       old.palette != palette;
 }
 

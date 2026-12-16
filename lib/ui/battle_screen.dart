@@ -14,6 +14,7 @@ import 'attack_fx.dart';
 import 'duel.dart';
 import 'emergency.dart';
 import 'enemy_attack_fx.dart';
+import 'finale.dart';
 import 'guide.dart';
 import '../battle/blocks.dart';
 import 'result_screen.dart';
@@ -69,8 +70,11 @@ class _BattleScreenState extends State<BattleScreen>
   /// Boss floors get their own music. It keeps playing while a destroyed
   /// boss blows up and changes once the ship moves on.
   @override
-  Bgm? get music =>
-      _floor == maxFloor ? Bgm.finalCore : battleMusic(rankForFloor(_floor));
+  Bgm? get music => _finale != null
+      ? null
+      : _floor == maxFloor
+      ? Bgm.finalCore
+      : battleMusic(rankForFloor(_floor));
 
   /// The floor the music is for (read before the engine exists). Stays on
   /// a destroyed boss's floor until its blasts are over.
@@ -163,6 +167,28 @@ class _BattleScreenState extends State<BattleScreen>
       if (_holdTime >= b) _holdTime - b,
   ];
 
+  /// Seconds since the B1000 boss was destroyed while its finale plays
+  /// ([finaleSeconds]), null otherwise. The run ends once it is over.
+  double? _finale;
+
+  /// Starts the finale after the killing blow on B1000.
+  void _startFinale() {
+    _finale = 0;
+    _blasts = finaleBlasts;
+    _attacks.clear();
+    _hitFlash = 0;
+    _burst = 0;
+    _counter = 0;
+    _floorLife = 0;
+    musicChanged();
+  }
+
+  /// Seconds since each finale blast that has gone off (its ring's age).
+  List<double> get _finaleRipples => [
+    for (final b in _blasts)
+      if (_finale! >= b) _finale! - b,
+  ];
+
   /// Seconds since the boss on this floor appeared (for the red alert).
   double _alertTime = 0;
 
@@ -214,7 +240,14 @@ class _BattleScreenState extends State<BattleScreen>
     final e = _engine;
     if (e.skillsUsed > skillsBefore) Sound.fx(Sfx.disrupt);
     if (floorBefore != e.floor || e.state == BattleState.cleared) {
-      if (e.state == BattleState.cleared) {
+      if (e.state == BattleState.cleared &&
+          e.floor == maxFloor &&
+          !MediaQuery.disableAnimationsOf(context)) {
+        // The last boss goes slowly: it blows up and fades, then the ship
+        // takes back the control core.
+        Sound.fx(Sfx.bossDown);
+        _startFinale();
+      } else if (e.state == BattleState.cleared) {
         Sound.fx(Sfx.enemyDown);
         Sound.fx(Sfx.victory);
       } else {
@@ -273,6 +306,19 @@ class _BattleScreenState extends State<BattleScreen>
     _attacks.removeWhere((fx) => fx.progress(seconds) >= 1);
     _burst = (_burst - dt / _burstSeconds).clamp(0, 1);
     _alertTime += dt;
+    if (_finale case final before?) {
+      final now = before + dt;
+      _finale = now;
+      // The core is taken in: the win sounds.
+      final taken = finaleRecoverStart + finaleRecoverSeconds * .8;
+      if (before < taken && now >= taken) Sound.fx(Sfx.victory);
+      if (now >= finaleSeconds) {
+        _finish();
+      } else {
+        setState(() {});
+      }
+      return;
+    }
     if (_holding) {
       // A boss was just destroyed: the battle stands still while it blows
       // up, then the next floor comes in.
@@ -363,6 +409,7 @@ class _BattleScreenState extends State<BattleScreen>
       }
       if ((before != _engine.floor || _engine.state == BattleState.cleared) &&
           !_holding &&
+          _finale == null &&
           !MediaQuery.disableAnimationsOf(context)) {
         _defeated = before;
         _burst = 1;
@@ -372,12 +419,13 @@ class _BattleScreenState extends State<BattleScreen>
           : (_floorLife - dt / .52).clamp(0, 1);
       _hitFlash = (_hitFlash - dt * 3.3).clamp(0, 1);
       final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
-      if (damage > 0 && !_holding) {
+      if (damage > 0 && !_holding && _finale == null) {
         _damage = damage;
         _hitFlash = 1;
       }
     });
     if (_engine.state != BattleState.running &&
+        _finale == null &&
         !(_engine.state == BattleState.cleared && _burst > 0)) {
       _finish();
     }
@@ -414,17 +462,31 @@ class _BattleScreenState extends State<BattleScreen>
         game != null &&
         !game.endingSeen) {
       game.markEndingSeen();
+      final ending = StoryScreen.ending(
+        onDone: (context) => Navigator.of(context).pushReplacement(result),
+      );
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => StoryScreen.ending(
-            onDone: (context) => Navigator.of(context).pushReplacement(result),
-          ),
-        ),
+        _finale == null
+            ? MaterialPageRoute<void>(builder: (_) => ending)
+            : _fromWhite(ending),
       );
       return;
     }
-    Navigator.of(context).pushReplacement(result);
+    Navigator.of(context).pushReplacement(
+      _finale == null ? result : _fromWhite(result.builder(context)),
+    );
   }
+
+  /// After the finale's whiteout, the next screen comes in slowly out of
+  /// the white.
+  static Route<void> _fromWhite(Widget page) => PageRouteBuilder<void>(
+    transitionDuration: const Duration(milliseconds: 1200),
+    pageBuilder: (_, _, _) => page,
+    transitionsBuilder: (_, a, _, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
+      child: child,
+    ),
+  );
 
   @override
   void dispose() {
@@ -436,7 +498,7 @@ class _BattleScreenState extends State<BattleScreen>
   Widget build(BuildContext context) {
     final p = context.pal;
     final e = _engine;
-    return Scaffold(
+    final screen = Scaffold(
       body: SafeArea(
         child: Stack(
           fit: StackFit.expand,
@@ -574,8 +636,17 @@ class _BattleScreenState extends State<BattleScreen>
                                 counter: _counter,
                                 counterSkill: _counterSkill,
                                 counterBlocked: _counterBlocked,
-                                dissolve: _holding ? _dissolve : null,
-                                ripples: _holding ? _ripples : const [],
+                                dissolve: _finale != null
+                                    ? finaleFade(_finale!)
+                                    : _holding
+                                    ? _dissolve
+                                    : null,
+                                ripples: _finale != null
+                                    ? _finaleRipples
+                                    : _holding
+                                    ? _ripples
+                                    : const [],
+                                finale: _finale,
                                 travel: _travelling ? _travel : null,
                                 entrance: _entering ? _entrance : null,
                               ),
@@ -687,7 +758,7 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
               ),
             ],
-            if (!_between)
+            if (!_between && _finale == null)
               EmergencyAlert(
                 rank: e.rank,
                 elapsed: _alertTime,
@@ -697,6 +768,22 @@ class _BattleScreenState extends State<BattleScreen>
         ),
       ),
     );
+    // The finale whites out the whole screen, edge to edge, into the
+    // ending; nothing can be tapped while it plays.
+    if (_finale case final t?) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          AbsorbPointer(child: screen),
+          if (finaleWhite(t) > 0)
+            ColoredBox(
+              key: const Key('finale-whiteout'),
+              color: Colors.white.withValues(alpha: finaleWhite(t)),
+            ),
+        ],
+      );
+    }
+    return screen;
   }
 
   static String _formatTimer(double s) {
