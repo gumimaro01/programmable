@@ -1,0 +1,83 @@
+name: iOS build (TestFlight)
+
+# Manual run (Actions tab > "iOS build (TestFlight)" > Run workflow):
+#   builds a signed IPA and uploads it to TestFlight.
+# Pull requests that touch the iOS project: an unsigned build only, to check
+#   that the app still compiles for iOS. Nothing is signed or uploaded.
+#
+# Secrets used by the manual run (Settings > Secrets and variables > Actions):
+#   APPLE_TEAM_ID   Team ID from developer.apple.com > Membership details
+#   ASC_KEY_ID      App Store Connect API key ID (role: Admin)
+#   ASC_ISSUER_ID   Issuer ID shown above the API key list
+#   ASC_KEY_P8      Whole text of the downloaded AuthKey_XXXX.p8 file
+# Optional, passed to the app as --dart-define (left out = feature off):
+#   FIREBASE_PROJECT_ID, FIREBASE_API_KEY, REVENUECAT_IOS_API_KEY
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ios/**
+      - pubspec.yaml
+      - pubspec.lock
+      - .github/workflows/ios-testflight.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - run: flutter --version && xcodebuild -version
+      - run: flutter pub get
+
+      - name: Unsigned build (check only)
+        if: github.event_name != 'workflow_dispatch'
+        run: flutter build ios --release --no-codesign
+
+      - name: Check signing secrets
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=0
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is not set (Settings > Secrets and variables > Actions)"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Build and upload to TestFlight
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ios
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          REVENUECAT_IOS_API_KEY: ${{ secrets.REVENUECAT_IOS_API_KEY }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_HIDE_CHANGELOG: "1"
+        run: fastlane beta
+
