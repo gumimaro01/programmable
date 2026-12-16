@@ -81,10 +81,3 @@ jobs:
           FASTLANE_HIDE_CHANGELOG: "1"
         run: fastlane beta
 
-      - name: Keep the IPA
-        if: github.event_name == 'workflow_dispatch' && success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-ipa
-          path: build/ios/ipa/*.ipa
-          retention-days: 7
