@@ -9,6 +9,7 @@ import 'package:programmable/main.dart';
 import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/arena_scenery.dart';
 import 'package:programmable/ui/duel.dart';
+import 'package:programmable/ui/finale.dart';
 import 'package:programmable/ui/opening_story.dart';
 import 'package:programmable/ui/result_screen.dart';
 import 'package:programmable/ui/story_player.dart';
@@ -120,6 +121,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ResultScreen), findsOneWidget);
       expect(find.text('全階層踏破'), findsOneWidget);
+    });
+
+    testWidgets('B1000 boss fades, the ship takes the core, then white', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      final state = GameState();
+      await tester.pumpWidget(
+        GameScope(
+          state: state,
+          child: MaterialApp(
+            home: BattleScreen(
+              hardware: const Hardware(
+                cpuSpeed: 100000,
+                ramGb: [24],
+                ssdBlocks: 10,
+              ),
+              files: const [
+                ProgramFile('t.prg', [BlockType.gigaBreak]),
+              ],
+              startFloor: maxFloor,
+              onRunEnd: state.recordRun,
+            ),
+          ),
+        ),
+      );
+      Duel duel() => tester.widget<Duel>(find.byType(Duel));
+      for (var i = 0; i < 600 && duel().finale == null; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      // Beaten: the boss fades out slowly instead of the ending at once.
+      expect(duel().finale, isNotNull);
+      expect(duel().dissolve, lessThan(.1));
+      await tester.pump(const Duration(seconds: 2));
+      expect(duel().dissolve, inInclusiveRange(.3, .7));
+      expect(find.byType(StoryScreen), findsNothing);
+      expect(find.byKey(const Key('core-recovered')), findsNothing);
+      // The ship flies to the core and draws it in.
+      while (duel().finale! < finaleRecoverStart + finaleRecoverSeconds * .8) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+      }
+      expect(duel().dissolve, 1);
+      expect(find.byKey(const Key('core-recovered')), findsOneWidget);
+      expect(find.byKey(const Key('finale-whiteout')), findsNothing);
+      // Then the screen whites out into the ending.
+      while (duel().finale! < finaleWhiteStart + finaleWhiteSeconds) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(const Key('finale-whiteout')), findsOneWidget);
+      expect(find.byType(StoryScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byType(StoryScreen), findsOneWidget);
+      expect(state.endingSeen, isTrue);
     });
   });
 
