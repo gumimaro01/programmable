@@ -6,6 +6,7 @@ import 'package:programmable/game/save_store.dart';
 import 'package:programmable/game/parts.dart';
 import 'package:programmable/ui/practice.dart';
 import 'package:programmable/ui/guide.dart';
+import 'package:programmable/ui/cyber_space.dart';
 
 void main() {
   testWidgets('battle guide pauses the clock and explains the active effect', (
@@ -18,6 +19,9 @@ void main() {
     ); // Keep 10F alive until its first skill.
     await t.pumpWidget(ProgrammableApp(state: game));
     await t.tap(find.byKey(const Key('dive')));
+    // The battle clock starts once the dive into cyberspace has played.
+    await t.pump();
+    await t.pump(diveDuration);
     for (var i = 0; i < 44; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }

@@ -168,7 +168,9 @@ class HomeScreen extends StatelessWidget {
                               PracticeScope.done(context, 'dive');
                               Sound.fx(Sfx.dive);
                               Navigator.of(context).push(
-                                MaterialPageRoute(
+                                diveRoute(
+                                  context,
+                                  floor: startFloor,
                                   builder: (_) => BattleScreen(
                                     hardware: game.runHardware,
                                     files: runFiles,

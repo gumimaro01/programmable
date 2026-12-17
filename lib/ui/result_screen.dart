@@ -13,6 +13,7 @@ import '../game/game_state.dart';
 import 'ad_reward.dart';
 import 'battle_screen.dart';
 import 'chip_card.dart';
+import 'cyber_space.dart';
 import 'widgets.dart';
 
 /// 08 リザルト screen. Debug runs show no reward.
@@ -233,16 +234,21 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
               FilledButton(
                 style: primaryButton(),
                 key: const Key('retry'),
-                onPressed: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(
-                    builder: (_) => BattleScreen(
-                      hardware: widget.hardware,
-                      files: widget.files,
-                      startFloor: widget.startFloor,
-                      onRunEnd: widget.onRunEnd,
+                onPressed: () {
+                  Sound.fx(Sfx.dive);
+                  Navigator.of(context).pushReplacement(
+                    diveRoute(
+                      context,
+                      floor: widget.startFloor,
+                      builder: (_) => BattleScreen(
+                        hardware: widget.hardware,
+                        files: widget.files,
+                        startFloor: widget.startFloor,
+                        onRunEnd: widget.onRunEnd,
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
                 child: const Text('もう一度'),
               ),
               const SizedBox(height: 12),

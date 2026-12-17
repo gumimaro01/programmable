@@ -956,24 +956,67 @@ final Map<Sfx, _Def> _sfx = {
       t.reverb(mix: 0.45, size: 1);
     },
   ),
+  // Dive into cyberspace, in step with diveRoute (1.25 s): a login
+  // handshake, a long fall with data chattering past ever faster, and the
+  // break-through at 1.0 s.
   Sfx.dive: (
-    1.1,
-    0.55,
+    2.2,
+    0.6,
     (t) {
-      _whoosh(t, 0, 0.55, amp: 0.3, from: 300, to: 9000);
+      // Handshake: three rising chirps.
+      for (final (i, n) in [79, 84, 91].indexed) {
+        t.note(
+          i * 0.055,
+          midiHz(n),
+          hold: 0.03,
+          amp: 0.12,
+          wave: Wave.square,
+          cutoff: 5000,
+          env: _blip,
+        );
+      }
+      // The fall: rising air and a saw climbing with the filter opening.
+      _whoosh(t, 0.12, 0.88, amp: 0.3, from: 250, to: 11000);
       t.note(
-        0,
-        220,
-        toHz: 1760,
-        hold: 0.5,
-        amp: 0.15,
+        0.12,
+        110,
+        toHz: 1320,
+        hold: 0.86,
+        amp: 0.13,
         wave: Wave.saw,
-        cutoff: 800,
-        cutoffEnd: 6000,
-        env: const Env(attack: 0.35, decay: 1, sustain: 1, release: 0.05),
+        detune: 8,
+        cutoff: 500,
+        cutoffEnd: 7000,
+        env: const Env(attack: 0.6, decay: 1, sustain: 1, release: 0.04),
       );
-      t.kick(0.55, amp: 0.7, from: 140, to: 35);
-      t.bell(0.55, midiHz(72), amp: 0.15, decay: 0.4, ratio: 3.5);
+      // Data rushing past: blips that crowd closer as the fall speeds up.
+      final r = math.Random(11);
+      for (var at = 0.2; at < 0.98; at += 0.075 - 0.055 * (at - 0.2) / 0.78) {
+        t.note(
+          at,
+          900 + r.nextDouble() * 2600,
+          hold: 0.008,
+          amp: 0.06,
+          wave: Wave.square,
+          cutoff: 6000,
+          env: _blip,
+        );
+      }
+      // Break-through: a deep hit, a bright burst and a ringing chord.
+      t.kick(1.0, amp: 0.75, from: 160, to: 32);
+      t.noise(
+        1.0,
+        hold: 0.04,
+        amp: 0.3,
+        cutoff: 9000,
+        cutoffEnd: 800,
+        env: const Env(attack: 0.001, decay: 0.25, release: 0.25),
+      );
+      for (final n in [72, 79, 84, 88]) {
+        t.bell(1.0, midiHz(n), amp: 0.08, decay: 0.55, ratio: 2);
+      }
+      _sparkle(t, 1.02, 0.4, 8, seed: 23, amp: 0.05);
+      t.reverb(mix: 0.35, size: 1);
     },
   ),
   Sfx.hit: (

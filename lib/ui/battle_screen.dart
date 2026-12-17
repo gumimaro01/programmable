@@ -301,7 +301,10 @@ class _BattleScreenState extends State<BattleScreen>
   void _onTick(Duration now) {
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
-    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final route = ModalRoute.of(context);
+    if (route?.isCurrent == false) return;
+    // The clock waits while the dive into cyberspace is still playing.
+    if (route?.animation?.isCompleted == false) return;
     final seconds = now.inMicroseconds / 1e6;
     _attacks.removeWhere((fx) => fx.progress(seconds) >= 1);
     _burst = (_burst - dt / _burstSeconds).clamp(0, 1);
