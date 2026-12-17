@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'ad_service.dart';
@@ -20,19 +21,21 @@ class AppServices {
   /// The services for a release build. Data transfer talks to Firebase
   /// only when `FIREBASE_PROJECT_ID` and `FIREBASE_API_KEY` are given with
   /// `--dart-define` (see [FirebaseConfig]), and ad removal goes through
-  /// RevenueCat only when its key is given (see [RevenueCatConfig]). Ads
-  /// use AdMob on Android and iOS, with test ads unless built with
-  /// `--dart-define=ADMOB_PRODUCTION=true` (see [AdMobConfig]), and the
-  /// stub on the web build.
+  /// RevenueCat only when its key is given (see [RevenueCatConfig]); without
+  /// it nothing can be bought on Android and iOS. Ads
+  /// use AdMob on Android and iOS (production units in release builds, see
+  /// [AdMobConfig]), and the stub on the web build.
   factory AppServices.fromEnvironment() {
     final firebase = FirebaseConfig.fromEnvironment();
     final revenueCat = RevenueCatConfig.fromEnvironment();
     final adMob = AdMobConfig.forPlatform();
     return AppServices(
       ads: adMob == null ? StubAdService() : AdMobAdService(adMob),
-      purchases: revenueCat == null
+      purchases: revenueCat != null
+          ? RevenueCatPurchaseService(revenueCat)
+          : kIsWeb
           ? StubPurchaseService()
-          : RevenueCatPurchaseService(revenueCat),
+          : UnavailablePurchaseService(),
       transfer: firebase == null
           ? LocalTransferService()
           : FirestoreTransferService(firebase),

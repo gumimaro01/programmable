@@ -19,7 +19,8 @@ import 'purchase_service.dart';
 /// TODO(owner): in RevenueCat, add the App Store and Google Play apps, a
 /// non-consumable product for ad removal in both stores, and an entitlement
 /// that the product unlocks. Then build with the public SDK key of each
-/// platform. Without a key the app uses [StubPurchaseService].
+/// platform. Without a key nothing can be bought on Android and iOS
+/// ([UnavailablePurchaseService]).
 class RevenueCatConfig {
   const RevenueCatConfig({
     required this.apiKey,

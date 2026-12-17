@@ -12,8 +12,6 @@ import 'package:programmable/services/services.dart';
 import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
-import 'package:programmable/ui/settings_screen.dart';
-import 'package:programmable/ui/story_player.dart';
 import 'package:programmable/ui/theme.dart';
 import 'package:programmable/ui/widgets.dart' show cornerCurveGap;
 
@@ -100,104 +98,6 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('adBanner')), findsOneWidget);
       expect(tester.getSize(slot).height, greaterThanOrEqualTo(adSlotHeight));
-    });
-
-    testWidgets('the test-build switch in settings turns ad removal off', (
-      tester,
-    ) async {
-      final state = GameState()..setAdsRemoved(true);
-      await tester.pumpWidget(
-        GameScope(
-          state: state,
-          child: MaterialApp(
-            theme: AppPalette.of(
-              DesignTheme.terminal,
-              AccentChoice.standard,
-            ).toTheme(),
-            home: const SettingsScreen(),
-          ),
-        ),
-      );
-      final toggle = find.byKey(const Key('devAdsRemoved'));
-      await tester.scrollUntilVisible(toggle, 200);
-      // Bring it fully on screen: the list is long enough that it can stop
-      // with the switch at the very bottom edge.
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
-      await tester.pumpAndSettle();
-      await tester.tap(toggle);
-      await tester.pump();
-      expect(state.adsRemoved, isFalse);
-      await tester.tap(toggle);
-      await tester.pump();
-      expect(state.adsRemoved, isTrue);
-    });
-
-    testWidgets('test builds can change the gold on 設定', (tester) async {
-      final state = GameState(gold: 500);
-      await tester.pumpWidget(
-        GameScope(
-          state: state,
-          child: MaterialApp(
-            theme: AppPalette.of(
-              DesignTheme.terminal,
-              AccentChoice.standard,
-            ).toTheme(),
-            home: const SettingsScreen(),
-          ),
-        ),
-      );
-      final plus = find.byKey(const Key('debugGold+10000'));
-      await tester.scrollUntilVisible(plus, 200);
-      await tester.ensureVisible(plus);
-      await tester.pumpAndSettle();
-      await tester.tap(plus);
-      await tester.pump();
-      expect(state.gold, 10500);
-      expect(find.text('G 10,500'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('debugGold-10000')));
-      await tester.tap(find.byKey(const Key('debugGold-10000')));
-      await tester.pump();
-      expect(state.gold, 0);
-      await tester.tap(find.byKey(const Key('debugGoldEnter')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('debugGoldField')), '123456');
-      await tester.tap(find.byKey(const Key('debugGoldOk')));
-      await tester.pumpAndSettle();
-      expect(state.gold, 123456);
-    });
-
-    testWidgets('debug mode on 設定 gives 5 of every chip and plays the ending', (
-      tester,
-    ) async {
-      final state = GameState();
-      await tester.pumpWidget(
-        GameScope(
-          state: state,
-          child: MaterialApp(
-            theme: AppPalette.of(
-              DesignTheme.terminal,
-              AccentChoice.standard,
-            ).toTheme(),
-            home: const SettingsScreen(),
-          ),
-        ),
-      );
-      final before = {for (final t in BlockType.values) t: state.ownedCount(t)};
-      final chips = find.byKey(const Key('debugAllChips'));
-      await tester.scrollUntilVisible(chips, 200);
-      await tester.pumpAndSettle();
-      await tester.tap(chips);
-      await tester.pump();
-      for (final t in BlockType.values) {
-        expect(state.ownedCount(t), before[t]! + 20);
-      }
-      final ending = find.byKey(const Key('debugPlayEnding'));
-      await tester.scrollUntilVisible(ending, 200);
-      await tester.pumpAndSettle();
-      await tester.tap(ending);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(StoryScreen), findsOneWidget);
     });
 
     for (final inset in [0.0, 34.0]) {

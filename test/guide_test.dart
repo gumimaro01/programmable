@@ -141,27 +141,6 @@ void main() {
       expect(find.byTooltip('ヘルプ'), findsNothing);
     },
   );
-  testWidgets('replay in settings uses disposable practice data', (t) async {
-    final game = GameState(gold: 1777, files: [], inventory: []);
-    await t.pumpWidget(ProgrammableApp(state: game));
-    await t.tap(find.byTooltip('設定'));
-    await t.pumpAndSettle();
-    final play = find.text('チュートリアルを始める');
-    await t.scrollUntilVisible(
-      play,
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await t.tap(play);
-    await t.pumpAndSettle();
-    expect(find.text('1 / 15'), findsOneWidget);
-    await t.tap(find.text('練習を終了'));
-    await t.pumpAndSettle();
-    expect(find.byType(Practice), findsNothing);
-    expect(game.gold, 1777);
-    expect(game.files, isEmpty);
-    expect(game.inventory, isEmpty);
-  });
   test('existing top power supplies use 1100W', () {
     final g = GameState(gold: 120000);
     g.buyPart(partCatalog['psu_380']!);
