@@ -7,6 +7,7 @@ import 'package:programmable/battle/program.dart';
 import 'package:programmable/game/catalog.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
+import 'package:programmable/services/ad_service.dart' show adSlotHeight;
 import 'package:programmable/services/services.dart';
 import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/home_shell.dart';
@@ -60,65 +61,45 @@ void main() {
   });
 
   group('ad slot', () {
-    for (final removed in [false, true]) {
-      testWidgets('keeps its space in the theme colour (removed: $removed)', (
-        tester,
-      ) async {
-        phone(tester);
-        final state = GameState()..setAdsRemoved(removed);
-        await tester.pumpWidget(ProgrammableApp(state: state));
-        final slot = find.byKey(const Key('adSlot'));
-        expect(slot, findsOneWidget);
-        expect(tester.getSize(slot).height, greaterThanOrEqualTo(adSlotHeight));
-        final box = tester.widget<ColoredBox>(slot);
-        expect(box.color, AppPalette.of(state.design, state.accent).navBar);
-        expect(
-          find.byKey(const Key('adBanner')),
-          removed ? findsNothing : findsOneWidget,
-        );
-        // The tab bar sits right above the slot either way.
-        expect(
-          tester.getBottomLeft(find.byType(NavigationBar)).dy,
-          tester.getTopLeft(slot).dy,
-        );
-      });
-    }
+    testWidgets('keeps its space in the theme colour while ads show', (
+      tester,
+    ) async {
+      phone(tester);
+      final state = GameState();
+      await tester.pumpWidget(ProgrammableApp(state: state));
+      final slot = find.byKey(const Key('adSlot'));
+      expect(slot, findsOneWidget);
+      expect(tester.getSize(slot).height, greaterThanOrEqualTo(adSlotHeight));
+      final box = tester.widget<ColoredBox>(slot);
+      expect(box.color, AppPalette.of(state.design, state.accent).navBar);
+      expect(find.byKey(const Key('adBanner')), findsOneWidget);
+      // The tab bar sits right above the slot.
+      expect(
+        tester.getBottomLeft(find.byType(NavigationBar)).dy,
+        tester.getTopLeft(slot).dy,
+      );
+    });
 
-    testWidgets('test builds outline the empty slot after ad removal', (
+    testWidgets('after ad removal the slot and its frame are gone', (
       tester,
     ) async {
       phone(tester);
       final state = GameState()..setAdsRemoved(true);
       await tester.pumpWidget(ProgrammableApp(state: state));
-      final outline = find.byKey(const Key('adSlotOutline'));
-      expect(outline, findsOneWidget);
-      expect(find.text('広告枠（広告除去中・テスト版のみ表示）'), findsOneWidget);
-      final slot = tester.getRect(find.byKey(const Key('adSlot')));
-      expect(slot.contains(tester.getCenter(outline)), isTrue);
+      final slot = find.byKey(const Key('adSlot'));
+      expect(find.byKey(const Key('adBanner')), findsNothing);
+      expect(find.textContaining('広告枠'), findsNothing);
+      // No safe-area inset on this phone, so nothing is left under the tab bar.
+      expect(tester.getSize(slot).height, 0);
+      expect(
+        tester.getBottomLeft(find.byType(NavigationBar)).dy,
+        tester.getTopLeft(slot).dy,
+      );
 
       state.setAdsRemoved(false);
       await tester.pump();
-      expect(outline, findsNothing);
       expect(find.byKey(const Key('adBanner')), findsOneWidget);
-    });
-
-    testWidgets('production builds leave the empty slot blank', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppPalette.of(
-            DesignTheme.terminal,
-            AccentChoice.standard,
-          ).toTheme(),
-          home: const Scaffold(
-            bottomNavigationBar: AdSlot(showAd: false, devOutline: false),
-          ),
-        ),
-      );
-      expect(find.byKey(const Key('adSlotOutline')), findsNothing);
-      expect(
-        tester.getSize(find.byKey(const Key('adSlot'))).height,
-        greaterThanOrEqualTo(adSlotHeight),
-      );
+      expect(tester.getSize(slot).height, greaterThanOrEqualTo(adSlotHeight));
     });
 
     testWidgets('the test-build switch in settings turns ad removal off', (
@@ -343,6 +324,43 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('slot-7')), findsOneWidget);
     });
+
+    for (final ssd in [4, 8]) {
+      testWidgets('owned chips sit in rows and columns (SSD $ssd)', (
+        tester,
+      ) async {
+        // An iPhone 15 sized screen, under a banner ad.
+        tester.view.physicalSize = const Size(1179, 2556);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        final state = GameState(
+          hardware: Hardware(ssdBlocks: ssd),
+          inventory: withSpares,
+        );
+        final f = state.createFile();
+        await openEditor(tester, state, f);
+        final chips = find.descendant(
+          of: find.byKey(const Key('owned-blocks')),
+          matching: find.byWidgetPredicate(
+            (w) => w is Draggable && '${w.key}'.contains('owned-'),
+          ),
+        );
+        final rects = [
+          for (final e in chips.evaluate())
+            tester.getRect(find.byWidget(e.widget)),
+        ];
+        expect(
+          {for (final r in rects) r.top.round()}.length,
+          greaterThanOrEqualTo(2),
+        );
+        expect({for (final r in rects) r.left.round()}.length, greaterThan(1));
+        // A chip stays a chip, not a bar across the whole screen.
+        for (final r in rects) {
+          expect(r.width, lessThan(200));
+          expect(r.height, lessThan(60));
+        }
+      });
+    }
 
     testWidgets('tapping a block shows its effect; tapping outside hides it', (
       tester,
