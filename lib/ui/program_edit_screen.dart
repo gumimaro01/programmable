@@ -200,7 +200,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                     children: [
                       ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxHeight: math.max(0.0, box.maxHeight - 130),
+                          maxHeight: math.max(0.0, box.maxHeight - 160),
                         ),
                         child: DeviceCase(
                           child: Padding(
@@ -793,6 +793,7 @@ class _OwnedPanel extends StatelessWidget {
   final ValueChanged<CardKind> onAdd;
 
   static const double _chipHeight = 44;
+  static const double _chipWidth = 170;
   static const double _gap = 8;
 
   @override
@@ -841,23 +842,45 @@ class _OwnedPanel extends StatelessWidget {
                   )
                 : LayoutBuilder(
                     builder: (context, box) {
-                      // As many rows of chips as fit; the list scrolls
-                      // sideways.
-                      final rows = math.max(
+                      // Chips keep a fixed size and sit in a grid: as many
+                      // side by side as the width holds, and only as many
+                      // rows as the chips need or the height fits. More
+                      // chips than that scroll sideways.
+                      final fitRows = math.max(
                         1,
                         ((box.maxHeight + _gap) / (_chipHeight + _gap)).floor(),
                       );
-                      return GridView.count(
-                        key: const Key('owned-blocks'),
-                        scrollDirection: Axis.horizontal,
-                        crossAxisCount: rows,
-                        mainAxisSpacing: _gap,
-                        crossAxisSpacing: _gap,
-                        childAspectRatio: _chipHeight / 170,
-                        children: [
-                          // Each fusion level is its own card.
-                          for (final c in kinds) _draggable(context, c),
-                        ],
+                      final columns = math.max(
+                        1,
+                        ((box.maxWidth + _gap) / (_chipWidth + _gap)).floor(),
+                      );
+                      final rows = math.min(
+                        fitRows,
+                        (kinds.length / columns).ceil(),
+                      );
+                      return Align(
+                        alignment: Alignment.topLeft,
+                        child: SizedBox(
+                          height: math.min(
+                            box.maxHeight,
+                            rows * _chipHeight + (rows - 1) * _gap,
+                          ),
+                          child: GridView(
+                            key: const Key('owned-blocks'),
+                            scrollDirection: Axis.horizontal,
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: rows,
+                                  mainAxisSpacing: _gap,
+                                  crossAxisSpacing: _gap,
+                                  mainAxisExtent: _chipWidth,
+                                ),
+                            children: [
+                              // Each fusion level is its own card.
+                              for (final c in kinds) _draggable(context, c),
+                            ],
+                          ),
+                        ),
                       );
                     },
                   ),

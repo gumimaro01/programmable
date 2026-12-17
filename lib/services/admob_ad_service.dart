@@ -140,8 +140,8 @@ class AdMobAdService implements AdService {
       _AdMobBanner(key: const Key('adBanner'), service: this);
 }
 
-/// Adaptive banner as wide as the screen. Takes no space until an ad
-/// loads, and none if it fails.
+/// Adaptive banner as wide as the screen and at most [adSlotHeight] tall.
+/// Takes no space until an ad loads, and none if it fails.
 class _AdMobBanner extends StatefulWidget {
   const _AdMobBanner({super.key, required this.service});
   final AdMobAdService service;
@@ -162,18 +162,20 @@ class _AdMobBannerState extends State<_AdMobBanner> {
     final width = MediaQuery.sizeOf(context).width.truncate();
     if (width != _width) {
       _width = width;
-      _load(width, MediaQuery.orientationOf(context));
+      _load(width);
     }
   }
 
-  Future<void> _load(int width, Orientation orientation) async {
+  Future<void> _load(int width) async {
     await widget.service.start();
-    final size =
-        await AdSize.getLargeAnchoredAdaptiveBannerAdSizeWithOrientation(
-          orientation,
-          width,
-        );
-    if (!mounted || size == null) return;
+    // An adaptive banner capped at the slot height. The large anchored
+    // adaptive size lets Google serve banners about twice as tall, which
+    // left little room for the screen above it.
+    final size = AdSize.getInlineAdaptiveBannerAdSize(
+      width,
+      adSlotHeight.toInt(),
+    );
+    if (!mounted) return;
     await _ad?.dispose();
     final ad = BannerAd(
       adUnitId: widget.service.config.units.banner,

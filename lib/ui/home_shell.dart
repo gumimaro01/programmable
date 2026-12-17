@@ -147,19 +147,14 @@ class BannerFrame extends StatelessWidget {
   );
 }
 
-/// Height kept under the tab bar for the banner ad, whether or not one is
-/// showing. A taller ad makes the slot grow to fit it.
-const double adSlotHeight = 60;
-
 /// The space under the tab bar, in the tab bar's colour, with the banner ad
 /// centred on it and [cornerCurveGap] of extra space below it on phones with
-/// rounded screen corners. With ads removed the space stays empty; in test builds
-/// ([devOutline]) it is outlined and labelled so its place and height can
-/// still be checked.
+/// rounded screen corners. The slot keeps at least [adSlotHeight] while ads
+/// show. Once ads are removed only the safe-area space stays, so the screen
+/// looks as it does for a player who bought ad removal.
 class AdSlot extends StatelessWidget {
-  const AdSlot({super.key, required this.showAd, this.devOutline = adDevTools});
+  const AdSlot({super.key, required this.showAd});
   final bool showAd;
-  final bool devOutline;
 
   @override
   Widget build(BuildContext context) {
@@ -171,41 +166,18 @@ class AdSlot extends StatelessWidget {
       // screen corners.
       child: CurveSafeArea(
         top: false,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: adSlotHeight),
-          child: showAd
-              // heightFactor keeps the slot from filling the screen when a
-              // Scaffold gives it loose constraints (bottomNavigationBar).
-              ? Center(
+        child: showAd
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: adSlotHeight),
+                // heightFactor keeps the slot from filling the screen when a
+                // Scaffold gives it loose constraints (bottomNavigationBar).
+                child: Center(
                   heightFactor: 1,
                   child: ServicesScope.of(context).ads.banner(context),
-                )
-              : devOutline
-              ? _AdSlotOutline(color: p.muted)
-              : const SizedBox.shrink(),
-        ),
+                ),
+              )
+            : const SizedBox(width: double.infinity),
       ),
     );
   }
-}
-
-/// Test builds only: marks the empty ad slot after ad removal.
-class _AdSlotOutline extends StatelessWidget {
-  const _AdSlotOutline({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    key: const Key('adSlotOutline'),
-    height: adSlotHeight - 4,
-    margin: const EdgeInsets.all(2),
-    decoration: BoxDecoration(
-      border: Border.all(color: color.withValues(alpha: 0.6)),
-    ),
-    alignment: Alignment.center,
-    child: Text(
-      '広告枠（広告除去中・テスト版のみ表示）',
-      style: TextStyle(fontSize: Fs.caption, color: color),
-    ),
-  );
 }
