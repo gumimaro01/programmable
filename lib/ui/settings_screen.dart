@@ -3,12 +3,9 @@ import 'package:flutter/material.dart';
 import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
-import '../services/ad_service.dart';
 import 'opening_story.dart';
 import 'shop_screen.dart';
 import 'story_player.dart';
-import 'practice.dart';
-import 'setup_screen.dart';
 import 'guide.dart';
 import 'transfer_screens.dart';
 import 'widgets.dart';
@@ -16,30 +13,6 @@ import 'widgets.dart';
 /// 設定 (spec on Notion, 6.1): sound, design, data.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
-
-  static Future<void> _confirmReset(
-    BuildContext context,
-    GameState game,
-  ) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('セーブデータを消去'),
-        content: const Text('所持品・ゴールド・到達階・ファイルがすべて初期状態に戻ります。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('キャンセル'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('消去する'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) game.reset();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -217,57 +190,6 @@ class SettingsScreen extends StatelessWidget {
                     subtitle: const Text('広告除去を同じストアアカウントから戻す'),
                     onTap: () => ShopScreen.restorePurchases(context, game),
                   ),
-                  if (adDevTools) ...[
-                    const Divider(),
-                    _SectionTitle('デバッグモード（テスト版のみ）'),
-                    ListTile(
-                      leading: const Icon(Icons.school_outlined),
-                      title: const Text('チュートリアルを始める'),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const Practice()),
-                      ),
-                    ),
-                    ListTile(
-                      title: const Text('デバッグ実行'),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const SetupScreen()),
-                      ),
-                    ),
-                    ListTile(
-                      title: const Text('セーブデータを消去（テスト用）'),
-                      onTap: () => _confirmReset(context, game),
-                    ),
-                    SwitchListTile(
-                      key: const Key('devAdsRemoved'),
-                      title: const Text('広告除去'),
-                      subtitle: const Text('オフで広告バーが戻ります。ストアの購入状態は変わりません'),
-                      value: game.adsRemoved,
-                      onChanged: game.setAdsRemoved,
-                    ),
-                    _DebugGold(game: game),
-                    ListTile(
-                      key: const Key('debugAllChips'),
-                      leading: const Icon(Icons.inventory_2_outlined),
-                      title: const Text('全チップを20個ずつ入手'),
-                      subtitle: const Text('すべての種類のチップを20個ずつ追加します'),
-                      onTap: () {
-                        game.giveAllChipsForDebug();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('全チップを20個ずつ追加しました')),
-                        );
-                      },
-                    ),
-                    ListTile(
-                      key: const Key('debugPlayEnding'),
-                      leading: const Icon(Icons.movie_outlined),
-                      title: const Text('エンディングを再生'),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const StoryScreen.ending(),
-                        ),
-                      ),
-                    ),
-                  ],
                   const Divider(),
                   const Padding(
                     padding: EdgeInsets.all(16),
@@ -462,113 +384,6 @@ class _AccentOption extends StatelessWidget {
             Text(accent.label, style: const TextStyle(fontSize: Fs.caption)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Test builds only: shows the gold and changes it for debugging.
-class _DebugGold extends StatelessWidget {
-  const _DebugGold({required this.game});
-  final GameState game;
-
-  Future<void> _enter(BuildContext context) async {
-    final controller = TextEditingController(text: '${game.gold}');
-    final value = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('ゴールドを入力'),
-        content: TextField(
-          key: const Key('debugGoldField'),
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(suffixText: 'G'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('キャンセル'),
-          ),
-          TextButton(
-            key: const Key('debugGoldOk'),
-            onPressed: () => Navigator.pop(
-              ctx,
-              int.tryParse(controller.text.replaceAll(',', '').trim()),
-            ),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-    if (value != null) game.setGoldForDebug(value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    Widget step(String label, int delta) => OutlinedButton(
-      key: Key('debugGold$label'),
-      style: OutlinedButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-      ),
-      onPressed: () => game.setGoldForDebug(game.gold + delta),
-      child: Text(label, style: const TextStyle(fontSize: Fs.caption)),
-    );
-    return Padding(
-      key: const Key('debugGold'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Text('ゴールド（デバッグ）'),
-              const Spacer(),
-              Text(
-                goldText(game.gold),
-                key: const Key('debugGoldValue'),
-                style: TextStyle(color: p.accent, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              step('-10000', -10000),
-              step('+10000', 10000),
-              step('+100000', 100000),
-              step('+1000000', 1000000),
-              OutlinedButton(
-                key: const Key('debugGoldZero'),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                onPressed: () => game.setGoldForDebug(0),
-                child: const Text(
-                  '0にする',
-                  style: TextStyle(fontSize: Fs.caption),
-                ),
-              ),
-              OutlinedButton(
-                key: const Key('debugGoldEnter'),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                onPressed: () => _enter(context),
-                child: const Text(
-                  '数値を入力',
-                  style: TextStyle(fontSize: Fs.caption),
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

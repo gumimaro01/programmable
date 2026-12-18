@@ -2,13 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/game/parts.dart';
 import 'package:programmable/game/save_store.dart';
-import 'package:programmable/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Saves [s] through JSON text and loads it into a fresh state.
@@ -149,33 +147,6 @@ void main() {
       await store.clear();
       expect(await store.read(), isNull);
     });
-  });
-
-  testWidgets('home screen reset asks first, then resets', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.5;
-    addTearDown(tester.view.reset);
-    final state = GameState(gold: 1234)..recordRun(9);
-    await tester.pumpWidget(ProgrammableApp(state: state));
-    await tester.tap(find.byTooltip('設定'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('セーブデータを消去（テスト用）'),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('セーブデータを消去（テスト用）'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('キャンセル'));
-    await tester.pumpAndSettle();
-    expect(state.bestFloor, 9);
-
-    await tester.tap(find.text('セーブデータを消去（テスト用）'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('消去する'));
-    await tester.pumpAndSettle();
-    expect(state.bestFloor, 0);
-    expect(state.gold, GameState().gold);
   });
 
   test('startup still opens when device storage throws', () async {

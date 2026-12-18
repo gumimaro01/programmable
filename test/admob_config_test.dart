@@ -5,16 +5,7 @@ import 'package:programmable/services/admob_ad_service.dart';
 import 'package:programmable/services/services.dart';
 
 void main() {
-  test('test ads are the default on both platforms', () {
-    final android = AdMobConfig.forPlatform(platform: TargetPlatform.android)!;
-    expect(android.isProduction, isFalse);
-    expect(android.units.banner, AdMobConfig.testAndroid.banner);
-    expect(android.units.rewarded, AdMobConfig.testAndroid.rewarded);
-    final ios = AdMobConfig.forPlatform(platform: TargetPlatform.iOS)!;
-    expect(ios.units.banner, AdMobConfig.testIos.banner);
-  });
-
-  test('production units only with the production switch', () {
+  test('release builds use the production units', () {
     final android = AdMobConfig.forPlatform(
       platform: TargetPlatform.android,
       production: true,
@@ -31,9 +22,18 @@ void main() {
     expect(ios.units.rewarded, 'ca-app-pub-1928364241714895/1780650093');
   });
 
-  test('a platform without production units stays on test ads', () {
-    const empty = AdMobUnits(banner: '', rewarded: '');
-    expect(empty.isComplete, isFalse);
+  test('debug builds use Google\'s sample units', () {
+    final android = AdMobConfig.forPlatform(
+      platform: TargetPlatform.android,
+      production: false,
+    )!;
+    expect(android.isProduction, isFalse);
+    expect(android.units.banner, AdMobConfig.testAndroid.banner);
+    final ios = AdMobConfig.forPlatform(
+      platform: TargetPlatform.iOS,
+      production: false,
+    )!;
+    expect(ios.units.rewarded, AdMobConfig.testIos.rewarded);
   });
 
   test('no AdMob on desktop; the stub is used', () {

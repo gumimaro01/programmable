@@ -1093,25 +1093,6 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Test builds only (設定 → デバッグモード): sets the gold directly. Never
-  /// below 0.
-  void setGoldForDebug(int value) {
-    final next = value < 0 ? 0 : value;
-    if (gold == next) return;
-    gold = next;
-    notifyListeners();
-  }
-
-  /// Test builds only (設定 → デバッグモード): adds [copies] of every chip.
-  void giveAllChipsForDebug({int copies = 20}) {
-    for (final t in BlockType.values) {
-      for (int i = 0; i < copies; i++) {
-        _addOwned(t);
-      }
-    }
-    notifyListeners();
-  }
-
   // ---- data transfer state ----------------------------------------------------
 
   /// Why an upload cannot start now, or null. One upload per day (JST).

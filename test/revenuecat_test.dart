@@ -90,8 +90,11 @@ void main() {
     );
   });
 
-  test('without dart-defines the app uses the stub store', () {
+  test('without dart-defines nothing can be bought on a phone', () async {
     expect(RevenueCatConfig.fromEnvironment(), isNull);
-    expect(AppServices.fromEnvironment().purchases, isA<StubPurchaseService>());
+    final store = AppServices.fromEnvironment().purchases;
+    expect(store, isA<UnavailablePurchaseService>());
+    expect(await store.buyRemoveAds(), isFalse);
+    expect(await store.restoreRemoveAds(), isFalse);
   });
 }

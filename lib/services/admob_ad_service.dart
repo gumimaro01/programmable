@@ -11,16 +11,15 @@ class AdMobUnits {
   const AdMobUnits({required this.banner, required this.rewarded});
   final String banner;
   final String rewarded;
-
-  bool get isComplete => banner.isNotEmpty && rewarded.isNotEmpty;
 }
 
 /// Which ad units the app uses.
 ///
-/// Test ads are the default. Production ad units are used only when built
-/// with `--dart-define=ADMOB_PRODUCTION=true`, so tapping your own ads
-/// during development can never happen by accident (AdMob may suspend the
-/// account for that).
+/// Release builds (App Store, Google Play, TestFlight) always use the
+/// production ad units. Debug and profile builds, which run only on
+/// development devices, use Google's sample units instead, so tapping your
+/// own ads during development can never happen by accident (AdMob may
+/// suspend the account for that).
 ///
 /// The AdMob app ID is not set here: it lives in the native config,
 /// android/gradle.properties (`admobAppId`) and ios/Flutter/AdMob.xcconfig
@@ -31,7 +30,8 @@ class AdMobConfig {
   final AdMobUnits units;
   final bool isProduction;
 
-  /// Google's sample ad units, always safe to show and tap.
+  /// Google's sample ad units for debug builds, always safe to show and
+  /// tap. Never used by a release build.
   static const testAndroid = AdMobUnits(
     banner: 'ca-app-pub-3940256099942544/9214589741',
     rewarded: 'ca-app-pub-3940256099942544/5224354917',
@@ -59,7 +59,7 @@ class AdMobConfig {
   /// AdMob does not run (web, desktop).
   static AdMobConfig? forPlatform({
     TargetPlatform? platform,
-    bool production = const bool.fromEnvironment('ADMOB_PRODUCTION'),
+    bool production = kReleaseMode,
   }) {
     if (kIsWeb) return null;
     final (test, prod) = switch (platform ?? defaultTargetPlatform) {
@@ -68,15 +68,7 @@ class AdMobConfig {
       _ => (null, null),
     };
     if (test == null || prod == null) return null;
-    if (production && prod.isComplete) {
-      return AdMobConfig(units: prod, isProduction: true);
-    }
-    if (production) {
-      debugPrint(
-        'AdMob: no production ad units for this platform yet; '
-        'showing test ads.',
-      );
-    }
+    if (production) return AdMobConfig(units: prod, isProduction: true);
     return AdMobConfig(units: test, isProduction: false);
   }
 }

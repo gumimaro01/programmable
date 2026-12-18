@@ -27,11 +27,10 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // AdMob app ID from android/gradle.properties (Google's sample app ID
-        // if missing, so the app still starts).
+        // AdMob app ID from android/gradle.properties (required).
         manifestPlaceholders["admobAppId"] =
-            (project.findProperty("admobAppId") as String?)
-                ?: "ca-app-pub-3940256099942544~3347511713"
+            project.findProperty("admobAppId") as String?
+                ?: error("Set admobAppId in android/gradle.properties")
     }
 
     buildTypes {
