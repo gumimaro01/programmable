@@ -1,4 +1,5 @@
 import '../battle/hardware.dart';
+import '../l10n/l10n.dart';
 
 /// Hardware part kinds that fit into the HARD (motherboard).
 enum PartKind {
@@ -7,8 +8,9 @@ enum PartKind {
   ssd('SSD'),
   psu('電源');
 
-  const PartKind(this.label);
-  final String label;
+  const PartKind(this._label);
+  final String _label;
+  String get label => trData(_label);
 }
 
 /// A part model sold in the shop. [value] is the CPU speed, RAM GB, the SSD
@@ -92,23 +94,28 @@ class PartSpec {
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
-    PartKind.ssd => 'SSD ${_n(value)}チップ',
-    PartKind.psu => '電源 ${_n(value)}W',
+    PartKind.ssd => tr('SSD ${_n(value)}チップ', 'SSD ${_n(value)} chips'),
+    PartKind.psu => tr('電源 ${_n(value)}W', 'PSU ${_n(value)}W'),
   };
 
   /// Shop title: the label plus the role tag, if any.
-  String get title => role == null ? label : '$label（$role）';
+  String get title =>
+      role == null ? label : tr('$label（$role）', '$label (${trData(role!)})');
 
   String get detail => switch (kind) {
-    PartKind.cpu => '処理速度 ${value.toStringAsFixed(1)}x',
-    PartKind.ram => 'RAM容量 +${_n(value)}GB',
-    PartKind.ssd => 'チップ容量 +${_n(value)}チップ',
-    PartKind.psu => '利用可能電力 ${_n(value)}W',
+    PartKind.cpu => tr(
+      '処理速度 ${value.toStringAsFixed(1)}x',
+      'Speed ${value.toStringAsFixed(1)}x',
+    ),
+    PartKind.ram => tr('RAM容量 +${_n(value)}GB', 'RAM +${_n(value)}GB'),
+    PartKind.ssd => tr('チップ容量 +${_n(value)}チップ', 'Chip slots +${_n(value)}'),
+    PartKind.psu => tr('利用可能電力 ${_n(value)}W', 'Power ${_n(value)}W'),
   };
 
   /// Power line shown in the shop and on the customize screen.
-  String get powerText =>
-      kind == PartKind.psu ? '供給 ${_n(value)}W' : '消費 ${power}W';
+  String get powerText => kind == PartKind.psu
+      ? tr('供給 ${_n(value)}W', 'Supply ${_n(value)}W')
+      : tr('消費 ${power}W', 'Draw ${power}W');
 }
 
 String _n(double v) =>
@@ -534,14 +541,19 @@ class Rig {
 
   /// Why [p] cannot be fitted (replacing [replacing] if given), or null.
   String? fitError(OwnedPart p, {OwnedPart? replacing}) {
-    if (isFitted(p)) return '装着済み';
+    if (isFitted(p)) return tr('装着済み', 'Already fitted');
     final kind = p.spec.kind;
     if (replacing == null && fitted(kind).length >= board.slotsFor(kind)) {
-      return '${kind.label}スロットが空いていません';
+      return tr('${kind.label}スロットが空いていません', 'No free ${kind.label} slot');
     }
     final used = powerUsed + p.spec.power - (replacing?.spec.power ?? 0);
     final limit = kind == PartKind.psu ? p.spec.value.round() : powerLimit;
-    if (used > limit) return '電力が足りません（${used}W/${limit}W）';
+    if (used > limit) {
+      return tr(
+        '電力が足りません（${used}W/${limit}W）',
+        'Not enough power (${used}W/${limit}W)',
+      );
+    }
     return null;
   }
 
@@ -561,8 +573,13 @@ class Rig {
   /// Swaps the places of two fitted parts of the same kind (dragging one
   /// onto the other). Returns an error or null.
   String? swapFitted(OwnedPart a, OwnedPart b) {
-    if (!isFitted(a) || !isFitted(b)) return '装着されていません';
-    if (a.spec.kind != b.spec.kind) return '同じ種類のパーツとしか入れ替えられません';
+    if (!isFitted(a) || !isFitted(b)) return tr('装着されていません', 'Not fitted');
+    if (a.spec.kind != b.spec.kind) {
+      return tr(
+        '同じ種類のパーツとしか入れ替えられません',
+        'Parts can only be swapped with the same kind',
+      );
+    }
     final i = _fitted.indexOf(a.id);
     final j = _fitted.indexOf(b.id);
     _fitted[i] = b.id;
@@ -572,9 +589,12 @@ class Rig {
 
   /// Why [p] cannot be removed, or null. Each kind needs at least one part.
   String? removeError(OwnedPart p) {
-    if (!isFitted(p)) return '装着されていません';
+    if (!isFitted(p)) return tr('装着されていません', 'Not fitted');
     if (fitted(p.spec.kind).length <= 1) {
-      return '${p.spec.kind.label}は最低1つ必要です（交換はできます）';
+      return tr(
+        '${p.spec.kind.label}は最低1つ必要です（交換はできます）',
+        'At least one ${p.spec.kind.label} is needed (you can swap it)',
+      );
     }
     return null;
   }

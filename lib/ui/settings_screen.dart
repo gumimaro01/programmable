@@ -9,6 +9,7 @@ import 'story_player.dart';
 import 'guide.dart';
 import 'transfer_screens.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// 設定 (spec on Notion, 6.1): sound, design, data.
 class SettingsScreen extends StatelessWidget {
@@ -25,33 +26,68 @@ class SettingsScreen extends StatelessWidget {
           children: [
             ScreenHeader(
               leading: IconButton(
-                tooltip: '戻る',
+                tooltip: tr('戻る', 'Back'),
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => Navigator.of(context).pop(),
               ),
-              title: '設定',
-              help: const [
+              title: tr('設定', 'Settings'),
+              help: [
                 Tip(
                   'design-terminal',
-                  'デザイン',
-                  '端末の見た目とアクセント色を変更できます。プレイ記録は変わりません。',
+                  tr('デザイン', 'Design'),
+                  tr(
+                    '端末の見た目とアクセント色を変更できます。プレイ記録は変わりません。',
+                    'Change the device look and accent color. Your progress stays the same.',
+                  ),
                 ),
                 Tip(
                   'transfer-start',
-                  'データの引き継ぎ',
-                  '機種変更の前にここから引き継ぎIDを発行してください。',
+                  tr('データの引き継ぎ', 'Data transfer'),
+                  tr(
+                    '機種変更の前にここから引き継ぎIDを発行してください。',
+                    'Before you change devices, get a transfer ID here.',
+                  ),
                 ),
               ],
             ),
             Expanded(
               child: ListView(
                 children: [
-                  _SectionTitle('サウンド'),
+                  // Always in both languages, so a player who cannot read
+                  // the current one still finds it.
+                  const _SectionTitle('言語 / Language'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: SegmentedButton<AppLanguage>(
+                      key: const Key('languagePicker'),
+                      segments: [
+                        for (final l in AppLanguage.values)
+                          ButtonSegment(
+                            value: l,
+                            label: Text(
+                              l.label,
+                              key: Key('language-${l.name}'),
+                            ),
+                          ),
+                      ],
+                      selected: {game.language},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (v) {
+                        Sound.fx(Sfx.toggle);
+                        game.setLanguage(v.single);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Divider(),
+                  _SectionTitle(tr('サウンド', 'Sound')),
                   SwitchListTile(
                     key: const Key('bgmSwitch'),
                     secondary: const Icon(Icons.music_note_outlined),
                     title: const Text('BGM'),
-                    subtitle: const Text('画面ごとの電子音楽'),
+                    subtitle: Text(
+                      tr('画面ごとの電子音楽', 'Electronic music for each screen'),
+                    ),
                     value: game.bgmOn,
                     onChanged: (v) {
                       Sound.fx(Sfx.toggle);
@@ -60,7 +96,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   _VolumeSlider(
                     key: const Key('bgmVolume'),
-                    label: 'BGM 音量',
+                    label: tr('BGM 音量', 'BGM volume'),
                     value: game.bgmVolume,
                     enabled: game.bgmOn,
                     onChanged: game.setBgmVolume,
@@ -68,8 +104,10 @@ class SettingsScreen extends StatelessWidget {
                   SwitchListTile(
                     key: const Key('seSwitch'),
                     secondary: const Icon(Icons.graphic_eq),
-                    title: const Text('効果音'),
-                    subtitle: const Text('ボタン、ガチャ、バトルなどの音'),
+                    title: Text(tr('効果音', 'Sound effects')),
+                    subtitle: Text(
+                      tr('ボタン、ガチャ、バトルなどの音', 'Buttons, gacha, battles and more'),
+                    ),
                     value: game.seOn,
                     onChanged: (v) {
                       // Heard when turning on, so the player knows it works.
@@ -80,7 +118,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   _VolumeSlider(
                     key: const Key('seVolume'),
-                    label: '効果音 音量',
+                    label: tr('効果音 音量', 'SE volume'),
                     value: game.seVolume,
                     enabled: game.seOn,
                     onChanged: (v) {
@@ -91,7 +129,7 @@ class SettingsScreen extends StatelessWidget {
                     onChangeEnd: (_) => Sound.fx(Sfx.drop),
                   ),
                   const Divider(),
-                  _SectionTitle('デザイン'),
+                  _SectionTitle(tr('デザイン', 'Design')),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Column(
@@ -112,11 +150,14 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _SectionTitle('アクセント色'),
+                  _SectionTitle(tr('アクセント色', 'Accent color')),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                     child: Text(
-                      'ボタン、タイマー、実行中のチップなどの色です',
+                      tr(
+                        'ボタン、タイマー、実行中のチップなどの色です',
+                        'Color of buttons, the timer, the running chip and more',
+                      ),
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   ),
@@ -141,11 +182,11 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   const Divider(),
-                  _SectionTitle('ストーリー'),
+                  _SectionTitle(tr('ストーリー', 'Story')),
                   ListTile(
                     key: const Key('replay-opening'),
                     leading: const Icon(Icons.menu_book_outlined),
-                    title: const Text('オープニングを見る'),
+                    title: Text(tr('オープニングを見る', 'Watch the opening')),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const StoryScreen(pages: storyPages),
@@ -156,7 +197,7 @@ class SettingsScreen extends StatelessWidget {
                     ListTile(
                       key: const Key('replay-ending'),
                       leading: const Icon(Icons.auto_stories_outlined),
-                      title: const Text('エンディングを見る'),
+                      title: Text(tr('エンディングを見る', 'Watch the ending')),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const StoryScreen.ending(),
@@ -164,11 +205,16 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   const Divider(),
-                  _SectionTitle('データ'),
+                  _SectionTitle(tr('データ', 'Data')),
                   ListTile(
                     key: const Key('transfer-start'),
-                    title: const Text('引き継ぎ'),
-                    subtitle: const Text('この端末のデータを別の端末へ移す'),
+                    title: Text(tr('引き継ぎ', 'Transfer')),
+                    subtitle: Text(
+                      tr(
+                        'この端末のデータを別の端末へ移す',
+                        'Move this device\'s data to another device',
+                      ),
+                    ),
                     onTap: () async {
                       await startTransfer(context, game);
                       if (game.pendingTransferId != null && context.mounted) {
@@ -177,8 +223,13 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
                   ListTile(
-                    title: const Text('ID を入力して引き継ぐ'),
-                    subtitle: const Text('前の端末のデータをこの端末に移す'),
+                    title: Text(tr('ID を入力して引き継ぐ', 'Enter an ID to transfer')),
+                    subtitle: Text(
+                      tr(
+                        '前の端末のデータをこの端末に移す',
+                        'Move data from your old device to this one',
+                      ),
+                    ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const TransferRestoreScreen(),
@@ -186,18 +237,23 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   ListTile(
-                    title: const Text('購入を復元'),
-                    subtitle: const Text('広告除去を同じストアアカウントから戻す'),
+                    title: Text(tr('購入を復元', 'Restore purchases')),
+                    subtitle: Text(
+                      tr(
+                        '広告除去を同じストアアカウントから戻す',
+                        'Restore ad removal from the same store account',
+                      ),
+                    ),
                     onTap: () => ShopScreen.restorePurchases(context, game),
                   ),
                   const Divider(),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'データについて',
+                          tr('データについて', 'About your data'),
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         SizedBox(height: 8),
@@ -307,7 +363,9 @@ class _DesignOption extends StatelessWidget {
                   children: [
                     Text(
                       design.label +
-                          (design == DesignTheme.terminal ? '（標準）' : ''),
+                          (design == DesignTheme.terminal
+                              ? tr('（標準）', ' (default)')
+                              : ''),
                       style: const TextStyle(
                         fontSize: Fs.body,
                         fontWeight: FontWeight.bold,

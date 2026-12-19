@@ -1,5 +1,7 @@
 import 'package:flutter/painting.dart';
 
+import '../l10n/l10n.dart';
+
 /// The three looks the player can pick in 設定 → デザイン. B (terminal) is
 /// the default.
 enum DesignTheme {
@@ -7,9 +9,11 @@ enum DesignTheme {
   mono('モノクロ・ターミナル', '白地に黒の線画'),
   blueprint('設計図（ブループリント）', '明るい紙に青');
 
-  const DesignTheme(this.label, this.note);
-  final String label;
-  final String note;
+  const DesignTheme(this._label, this._note);
+  final String _label;
+  final String _note;
+  String get label => trData(_label);
+  String get note => trData(_note);
 }
 
 /// Accent colour (buttons, the timer, the running block…). [standard] is
@@ -24,8 +28,9 @@ enum AccentChoice {
   pink('ピンク'),
   amber('アンバー');
 
-  const AccentChoice(this.label);
-  final String label;
+  const AccentChoice(this._label);
+  final String _label;
+  String get label => trData(_label);
 
   /// The colour on a dark (true) or light (false) background. Null for
   /// [standard].

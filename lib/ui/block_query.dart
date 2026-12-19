@@ -4,20 +4,22 @@ import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// Sort orders for the owned blocks (code list and program editor).
 enum BlockSort {
-  standard('入手順（標準）'),
-  rarityDesc('レア度が高い順'),
-  rarityAsc('レア度が低い順'),
-  costAsc('コストが小さい順'),
-  costDesc('コストが大きい順'),
-  countDesc('所持数が多い順'),
-  levelDesc('強化値が高い順'),
-  name('名前順');
+  standard('入手順（標準）', 'Order acquired (default)'),
+  rarityDesc('レア度が高い順', 'Rarity: high to low'),
+  rarityAsc('レア度が低い順', 'Rarity: low to high'),
+  costAsc('コストが小さい順', 'Cost: low to high'),
+  costDesc('コストが大きい順', 'Cost: high to low'),
+  countDesc('所持数が多い順', 'Most owned'),
+  levelDesc('強化値が高い順', 'Level: high to low'),
+  name('名前順', 'Name');
 
-  const BlockSort(this.label);
-  final String label;
+  const BlockSort(this._ja, this._en);
+  final String _ja, _en;
+  String get label => tr(_ja, _en);
 }
 
 /// Filter and sort of the owned blocks. Empty sets mean "every category"
@@ -142,7 +144,9 @@ class BlockQueryBar extends StatelessWidget {
                 )
               : style,
           icon: const Icon(Icons.filter_list, size: 18),
-          label: Text(n > 0 ? 'フィルタ($n)' : 'フィルタ'),
+          label: Text(
+            n > 0 ? tr('フィルタ($n)', 'Filter ($n)') : tr('フィルタ', 'Filter'),
+          ),
           onPressed: () => _openFilter(context),
         ),
         const SizedBox(width: 8),
@@ -150,7 +154,7 @@ class BlockQueryBar extends StatelessWidget {
           key: const Key('block-sort'),
           style: style,
           icon: const Icon(Icons.sort, size: 18),
-          label: const Text('並び替え'),
+          label: Text(tr('並び替え', 'Sort')),
           onPressed: () => _openSort(context),
         ),
       ],
@@ -168,7 +172,7 @@ class BlockQueryBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _SheetTitle('並び替え'),
+              _SheetTitle(tr('並び替え', 'Sort')),
               for (final s in BlockSort.values)
                 ListTile(
                   key: Key('sort-${s.name}'),
@@ -211,17 +215,19 @@ class BlockQueryBar extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(child: _SheetTitle('フィルタ', inset: 0)),
+                      Expanded(
+                        child: _SheetTitle(tr('フィルタ', 'Filter'), inset: 0),
+                      ),
                       TextButton(
                         key: const Key('filter-clear'),
                         onPressed: q.activeFilters == 0
                             ? null
                             : () => set(q.cleared()),
-                        child: const Text('クリア'),
+                        child: Text(tr('クリア', 'Clear')),
                       ),
                     ],
                   ),
-                  const _SectionLabel('種類'),
+                  _SectionLabel(tr('種類', 'Type')),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
@@ -237,7 +243,7 @@ class BlockQueryBar extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const _SectionLabel('レア度'),
+                  _SectionLabel(tr('レア度', 'Rarity')),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
@@ -257,7 +263,7 @@ class BlockQueryBar extends StatelessWidget {
                   SwitchListTile(
                     key: const Key('filter-free'),
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('空きがあるものだけ'),
+                    title: Text(tr('空きがあるものだけ', 'Only with free copies')),
                     value: q.freeOnly,
                     onChanged: (v) => set(q.copyWith(freeOnly: v)),
                   ),

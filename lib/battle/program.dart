@@ -1,4 +1,5 @@
 import 'blocks.dart';
+import '../l10n/l10n.dart';
 
 /// A program file (プログラムファイル / deck): blocks run top to bottom, then loop.
 class ProgramFile {
@@ -21,12 +22,22 @@ class ProgramFile {
   /// with the given SSD slot count and RAM capacity.
   List<String> validate({required int ssdBlocks, required double ramGb}) {
     final errors = <String>[];
-    if (blocks.isEmpty) errors.add('チップがありません');
+    if (blocks.isEmpty) errors.add(tr('チップがありません', 'No chips'));
     if (blocks.length > ssdBlocks) {
-      errors.add('SSD容量超過: ${blocks.length}/$ssdBlocksチップ');
+      errors.add(
+        tr(
+          'SSD容量超過: ${blocks.length}/$ssdBlocksチップ',
+          'Over SSD capacity: ${blocks.length}/$ssdBlocks chips',
+        ),
+      );
     }
     if (totalCostGb > ramGb + 1e-9) {
-      errors.add('RAM超過: ${_gb(totalCostGb)}/${_gb(ramGb)}GB');
+      errors.add(
+        tr(
+          'RAM超過: ${_gb(totalCostGb)}/${_gb(ramGb)}GB',
+          'Over RAM: ${_gb(totalCostGb)}/${_gb(ramGb)}GB',
+        ),
+      );
     }
     return errors;
   }

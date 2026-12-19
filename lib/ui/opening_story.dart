@@ -4,12 +4,16 @@ import 'package:flutter/material.dart';
 
 import '../battle/balance.dart';
 import 'theme.dart';
+import '../l10n/l10n.dart';
 
 /// One panel (コマ) of the opening story: a picture and its narration.
 class StoryPanel {
-  const StoryPanel(this.scene, this.text);
+  const StoryPanel(this.scene, this._text);
   final StoryScene scene;
-  final String text;
+  final String _text;
+
+  /// The words of the panel in the language in use.
+  String get text => trData(_text);
 }
 
 /// The pictures of the story, drawn with paint only (no image files).

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../battle/balance.dart';
+import '../l10n/l10n.dart';
 
 /// The red alert on boss floors, like the emergency warnings in anime: the
 /// screen pulses red, hazard stripes run across the top and bottom and a
@@ -71,7 +72,9 @@ class EmergencyAlert extends StatelessWidget {
                 opacity: introLevel,
                 child: _Banner(
                   title: big ? 'EMERGENCY' : 'WARNING',
-                  subtitle: big ? '大ボス接近' : '中ボス接近',
+                  subtitle: big
+                      ? tr('大ボス接近', 'BIG BOSS APPROACHING')
+                      : tr('中ボス接近', 'MID-BOSS APPROACHING'),
                   lit: blinkOn,
                 ),
               ),

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../l10n/l10n.dart';
+
 /// Tunable numbers for the battle loop.
 ///
 /// Values tagged `spec` come from the Notion spec. Values tagged
@@ -39,8 +41,9 @@ enum EnemyRank {
   midBoss('中ボス'),
   boss('大ボス');
 
-  const EnemyRank(this.label);
-  final String label;
+  const EnemyRank(this._label);
+  final String _label;
+  String get label => trData(_label);
 }
 
 /// Mid-boss every 10 floors, big boss every 100 floors (spec).
@@ -126,8 +129,9 @@ enum DisruptSkill {
   /// one more block and restarts the timer for all of them.
   corrupt('データ破損');
 
-  const DisruptSkill(this.label);
-  final String label;
+  const DisruptSkill(this._label);
+  final String _label;
+  String get label => trData(_label);
 }
 
 /// Seconds into the floor of a mid-boss's first skill, and between skills.
@@ -157,20 +161,34 @@ int _percentLess(double factor) => ((1 - factor) * 100).round();
 /// One-line summary for help text, e.g. "フリーズ  2秒間停止". Built from the
 /// constants above so the help never drifts from the battle numbers.
 String disruptSummary(DisruptSkill s) => switch (s) {
-  DisruptSkill.freeze => 'フリーズ  ${_secs(freezeSeconds)}秒間停止',
-  DisruptSkill.clockDown =>
+  DisruptSkill.freeze => tr(
+    'フリーズ  ${_secs(freezeSeconds)}秒間停止',
+    'Freeze  stops for ${_secs(freezeSeconds)}s',
+  ),
+  DisruptSkill.clockDown => tr(
     'クロックダウン  ${_secs(clockDownSeconds)}秒間、速度−${_percentLess(clockDownSpeedFactor)}%',
-  DisruptSkill.corrupt =>
+    'Clock Down  speed −${_percentLess(clockDownSpeedFactor)}% for ${_secs(clockDownSeconds)}s',
+  ),
+  DisruptSkill.corrupt => tr(
     'データ破損  ${_secs(corruptSeconds)}秒間、対象の威力−${_percentLess(corruptPowerFactor)}%',
+    'Data Corruption  target power −${_percentLess(corruptPowerFactor)}% for ${_secs(corruptSeconds)}s',
+  ),
 };
 
 /// Longer help text for [s].
 String disruptDetail(DisruptSkill s) => switch (s) {
-  DisruptSkill.freeze => '${_secs(freezeSeconds)}秒間、プログラムの処理が止まります。制限時間は経過します。',
-  DisruptSkill.clockDown =>
+  DisruptSkill.freeze => tr(
+    '${_secs(freezeSeconds)}秒間、プログラムの処理が止まります。制限時間は経過します。',
+    'Your program stops for ${_secs(freezeSeconds)}s. The timer keeps running.',
+  ),
+  DisruptSkill.clockDown => tr(
     '${_secs(clockDownSeconds)}秒間、処理速度が${_percentLess(clockDownSpeedFactor)}%低下します。再発動で残り時間が更新されます。',
-  DisruptSkill.corrupt =>
+    'Processing speed drops by ${_percentLess(clockDownSpeedFactor)}% for ${_secs(clockDownSeconds)}s. Casting again resets the timer.',
+  ),
+  DisruptSkill.corrupt => tr(
     '${_secs(corruptSeconds)}秒間、対象となる攻撃・必殺チップの威力が${_percentLess(corruptPowerFactor)}%低下します。重なると対象が増えます。',
+    'The targeted attack or special chip loses ${_percentLess(corruptPowerFactor)}% power for ${_secs(corruptSeconds)}s. Repeats hit more chips.',
+  ),
 };
 
 /// Skills the boss on [floor] uses, in order; it repeats the list. Normal

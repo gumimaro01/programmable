@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../battle/balance.dart';
 import 'theme.dart';
+import '../l10n/l10n.dart';
 
 const aqua = Color(0xff54ffdf);
 const sky = Color(0xff42adff);
@@ -59,7 +60,10 @@ class DiveGate extends StatelessWidget {
             Positioned(
               bottom: 12,
               child: Text(
-                '最高到達 ${floorLabel(best)} / ${floorLabel(maxFloor)}',
+                tr(
+                  '最高到達 ${floorLabel(best)} / ${floorLabel(maxFloor)}',
+                  'Deepest ${floorLabel(best)} / ${floorLabel(maxFloor)}',
+                ),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 12,

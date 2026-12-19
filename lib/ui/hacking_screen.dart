@@ -7,6 +7,7 @@ import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import 'chip_card.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// Lines of fake hacking code typed before the result, by the best rarity
 /// pulled. Rarer pulls run longer code.
@@ -255,8 +256,14 @@ class _HackingScreenState extends State<HackingScreen>
                         Expanded(
                           child: Text(
                             _done
-                                ? 'チップ獲得  ×${widget.pulled.length}'
-                                : 'データ解析  ${(_typing.value * 100).floor()}%',
+                                ? tr(
+                                    'チップ獲得  ×${widget.pulled.length}',
+                                    'Chips acquired  ×${widget.pulled.length}',
+                                  )
+                                : tr(
+                                    'データ解析  ${(_typing.value * 100).floor()}%',
+                                    'Analyzing data  ${(_typing.value * 100).floor()}%',
+                                  ),
                             style: TextStyle(
                               color: signal,
                               fontSize: 14,
@@ -265,7 +272,9 @@ class _HackingScreenState extends State<HackingScreen>
                           ),
                         ),
                         Text(
-                          _done ? 'タップで詳細' : 'タップでスキップ',
+                          _done
+                              ? tr('タップで詳細', 'Tap for details')
+                              : tr('タップでスキップ', 'Tap to skip'),
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 11,
@@ -321,7 +330,10 @@ class _HackingScreenState extends State<HackingScreen>
                           Text(
                             widget.discoveries == 0
                                 ? '› ACCESS GRANTED'
-                                : '図鑑に新規登録  +${widget.discoveries}種',
+                                : tr(
+                                    '図鑑に新規登録  +${widget.discoveries}種',
+                                    'New in archive  +${widget.discoveries}',
+                                  ),
                             style: const TextStyle(
                               color: Colors.white60,
                               fontSize: 11,
@@ -375,7 +387,7 @@ class _HackingScreenState extends State<HackingScreen>
                         key: const Key('hacking-close'),
                         style: primaryButton(),
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('閉じる'),
+                        child: Text(tr('閉じる', 'Close')),
                       ),
                     ],
                   ],

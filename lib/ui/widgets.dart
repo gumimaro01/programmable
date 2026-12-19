@@ -6,6 +6,7 @@ import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import 'theme.dart';
 import 'chip_card.dart';
+import '../l10n/l10n.dart';
 
 export 'theme.dart';
 
@@ -265,7 +266,8 @@ class PriceLabel extends StatelessWidget {
   final String prefix;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '$prefix ${metal ? 'メタル' : 'ゴールド'} ${withCommas(amount)}',
+    label:
+        '$prefix ${metal ? tr('メタル', 'Metal') : tr('ゴールド', 'Gold')} ${withCommas(amount)}',
     excludeSemantics: true,
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -425,7 +427,8 @@ class _MetalPainter extends CustomPainter {
 String goldText(int gold) => 'G ${withCommas(gold)}';
 
 /// Metal count (saved as chips), e.g. "メタル 5".
-String chipText(int chips) => 'メタル ${withCommas(chips)}';
+String chipText(int chips) =>
+    tr('メタル ${withCommas(chips)}', 'Metal ${withCommas(chips)}');
 
 /// [n] with thousands separators, e.g. "18,000".
 String withCommas(int n) {
@@ -602,7 +605,7 @@ class BlockCard extends StatelessWidget {
                           children: [
                             if (level > 0)
                               Text(
-                                '強化+$level ',
+                                tr('強化+$level ', 'Lv+$level '),
                                 style: TextStyle(
                                   fontSize: Fs.caption,
                                   fontWeight: FontWeight.bold,
@@ -730,7 +733,12 @@ class BlockDetailBody extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        level > 0 ? '${type.label} 強化+$level' : type.label,
+                        level > 0
+                            ? tr(
+                                '${type.label} 強化+$level',
+                                '${type.label} Lv+$level',
+                              )
+                            : type.label,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -743,7 +751,7 @@ class BlockDetailBody extends StatelessWidget {
                     if (onClose != null)
                       IconButton(
                         key: const Key('training-detail'),
-                        tooltip: '詳細を閉じる',
+                        tooltip: tr('詳細を閉じる', 'Close details'),
                         onPressed: onClose,
                         icon: const Icon(
                           Icons.close,
@@ -763,9 +771,9 @@ class BlockDetailBody extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 9),
-                _line('コスト', '${gb(type.costGb)}GB'),
+                _line(tr('コスト', 'Cost'), '${gb(type.costGb)}GB'),
                 const SizedBox(height: 4),
-                _line('範囲', blockRange(type)),
+                _line(tr('範囲', 'Range'), blockRange(type)),
                 if (note != null)
                   Text(note!, style: const TextStyle(color: Color(0xffff9ba5))),
                 if (footer != null) ...[const SizedBox(height: 6), footer!],
@@ -779,7 +787,7 @@ class BlockDetailBody extends StatelessWidget {
               children: [
                 if (owned != null)
                   Text(
-                    '所持 $owned枚',
+                    tr('所持 $owned枚', 'Owned $owned'),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11,

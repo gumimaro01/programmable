@@ -15,9 +15,14 @@ import 'ui/opening_screen.dart';
 import 'ui/practice.dart';
 import 'ui/theme.dart';
 import 'ui/transfer_screens.dart';
+import 'l10n/l10n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Until the player picks a language in 設定, follow the device.
+  deviceLanguage = languageForCode(
+    PlatformDispatcher.instance.locale.languageCode,
+  );
   final (state, store) = await openGame(PrefsSaveStore());
   GameAutosave(state, store);
   final services = AppServices.fromEnvironment();
@@ -65,8 +70,9 @@ class ProgrammableApp extends StatelessWidget {
           builder: (context) {
             final game = GameScope.of(context);
             final palette = AppPalette.of(game.design, game.accent);
+            _LanguageRefresh.check(context, game.language);
             return MaterialApp(
-              title: 'プログラマブル',
+              title: tr('プログラマブル', 'Programmable'),
               debugShowCheckedModeBanner: false,
               theme: palette.toTheme(),
               navigatorObservers: [SoundNavigatorObserver()],
@@ -99,4 +105,27 @@ class ProgrammableApp extends StatelessWidget {
 
   Widget _maybeOpening(Widget first) =>
       opening ? OpeningGate(child: first) : first;
+}
+
+/// Texts are picked when a widget builds (see l10n.dart), and many widgets
+/// are const or cached, so a new language only shows once every widget
+/// builds again. This marks the whole tree dirty after a change; screens
+/// keep their state (the settings screen stays open).
+abstract final class _LanguageRefresh {
+  static AppLanguage? _last;
+
+  static void check(BuildContext context, AppLanguage language) {
+    final changed = _last != null && _last != language;
+    _last = language;
+    if (!changed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
+      void rebuild(Element e) {
+        e.markNeedsBuild();
+        e.visitChildren(rebuild);
+      }
+
+      (context as Element).visitChildren(rebuild);
+    });
+  }
 }

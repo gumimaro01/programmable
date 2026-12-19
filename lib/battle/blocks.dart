@@ -21,13 +21,16 @@
 /// buys a better effect, not a much better number.
 library;
 
+import '../l10n/l10n.dart';
+
 enum BlockCategory {
   attack('攻撃'),
   special('必殺'),
   mod('MOD');
 
-  const BlockCategory(this.label);
-  final String label;
+  const BlockCategory(this._label);
+  final String _label;
+  String get label => trData(_label);
 }
 
 /// Rarity (レア度) used by the code list and data mining screens.
@@ -1138,11 +1141,11 @@ enum BlockType {
   static final archive = values.where((t) => !t.secret).toList(growable: false);
 
   const BlockType({
-    required this.label,
+    required this._label,
     required this.category,
     required this.rarity,
     required this.costGb,
-    required this.desc,
+    required this._desc,
     this.power = 0,
     this.hits = 1,
     this.powerBonus = 0,
@@ -1158,7 +1161,10 @@ enum BlockType {
     this.stacks = false,
   });
 
-  final String label;
+  final String _label;
+
+  /// Name of the chip in the language in use.
+  String get label => trData(_label);
   final BlockCategory category;
   final Rarity rarity;
 
@@ -1206,8 +1212,10 @@ enum BlockType {
   /// waiting for the same attack adds nothing.
   final bool stacks;
 
+  final String _desc;
+
   /// One-line effect text for the code list.
-  final String desc;
+  String get desc => trData(_desc);
 
   /// Attack and special blocks use up the pending MOD bonuses.
   bool get isAction => category != BlockCategory.mod;

@@ -10,6 +10,7 @@ import 'ad_reward.dart';
 import 'hacking_screen.dart';
 import 'widgets.dart';
 import 'shop_art.dart';
+import '../l10n/l10n.dart';
 
 /// 06 データマイニング (gacha), opened from the shop. The normal gacha takes
 /// gold or an ad; the rare gacha takes gold or chips (spec on Notion, 5.3).
@@ -30,16 +31,18 @@ String miningButtonLabel(
   GachaCurrency currency, {
   GameState? game,
 }) {
-  final times = count >= 10 ? '10連' : '1回';
+  final times = count >= 10 ? tr('10連', '10-pull') : tr('1回', '1 pull');
   final price = kind.price(count, currency);
   return switch (currency) {
     GachaCurrency.gold => '$times ${withCommas(price)}G',
-    GachaCurrency.chip => '$times メタル$price',
+    GachaCurrency.chip => tr('$times メタル$price', '$times  Metal $price'),
     GachaCurrency.ad => () {
       final left = game?.adPullsLeft(count);
-      final via = game?.adsRemoved ?? false ? '無料で' : '広告で';
-      final per = count >= 10 ? '今週' : '今日';
-      return '$via$times${left == null ? '' : '（$perあと$left回）'}';
+      final via = game?.adsRemoved ?? false
+          ? tr('無料で', 'Free ')
+          : tr('広告で', 'Ad ');
+      final per = count >= 10 ? tr('今週', 'this week') : tr('今日', 'today');
+      return '$via$times${left == null ? '' : tr('（$perあと$left回）', '($left left $per)')}';
     }(),
   };
 }
@@ -73,12 +76,17 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
       if (got == null) {
         _log
           ..clear()
-          ..add('> error: ${error ?? '回せません'}');
+          ..add('> error: ${error ?? tr('回せません', 'Cannot pull')}');
         return;
       }
       _log.clear();
       for (final BlockType t in got) {
-        _log.add('取得: [${rarityOf(t).label}] ${t.label}');
+        _log.add(
+          tr(
+            '取得: [${rarityOf(t).label}] ${t.label}',
+            'Got: [${rarityOf(t).label}] ${t.label}',
+          ),
+        );
       }
     });
     // The hacking animation, then back here with the log above.
@@ -97,7 +105,7 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
     final label = currency != GachaCurrency.ad
         ? PriceLabel(
             _kind.price(count, currency),
-            prefix: count >= 10 ? '10連' : '1回',
+            prefix: count >= 10 ? tr('10連', '10-pull') : tr('1回', '1 pull'),
             metal: currency == GachaCurrency.chip,
           )
         : Text(
@@ -147,11 +155,11 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
           children: [
             ScreenHeader(
               leading: IconButton(
-                tooltip: '戻る',
+                tooltip: tr('戻る', 'Back'),
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => Navigator.of(context).pop(),
               ),
-              title: '${_kind.label}ガチャ',
+              title: tr('${_kind.label}ガチャ', '${_kind.label} Gacha'),
               gold: game.gold,
               chips: game.chips,
             ),
@@ -188,8 +196,12 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
                   if (locked) ...[
                     const SizedBox(height: 12),
                     Text(
-                      '${_kind.label}ガチャは${floorLabel(_kind.unlockFloor)}到達で解放されます'
-                      '（最高到達 ${floorLabel(game.bestFloor)}）',
+                      tr(
+                        '${_kind.label}ガチャは${floorLabel(_kind.unlockFloor)}到達で解放されます'
+                            '（最高到達 ${floorLabel(game.bestFloor)}）',
+                        'The ${_kind.label} Gacha unlocks when you reach ${floorLabel(_kind.unlockFloor)}'
+                            ' (deepest: ${floorLabel(game.bestFloor)})',
+                      ),
                       style: TextStyle(fontSize: Fs.body, color: p.danger),
                     ),
                   ],
@@ -199,7 +211,10 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          '${_kind.label}ガチャの排出率',
+                          tr(
+                            '${_kind.label}ガチャの排出率',
+                            '${_kind.label} Gacha rates',
+                          ),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 4),
@@ -247,9 +262,16 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
                   const SizedBox(height: 12),
                   Text(
                     _kind.allowsAd
-                        ? '広告で回せるのは1回が1日$adSinglePullsPerDay回、'
-                              '10連が週$adTenPullsPerWeek回まで（日本時間0時、週は月曜0時に回復）'
-                        : 'メタルはボスを倒すとまれ（約${(bossMetalDropChance * 100).round()}%）に落とします',
+                        ? tr(
+                            '広告で回せるのは1回が1日$adSinglePullsPerDay回、'
+                                '10連が週$adTenPullsPerWeek回まで（日本時間0時、週は月曜0時に回復）',
+                            'With ads: up to $adSinglePullsPerDay single pulls a day and '
+                                '$adTenPullsPerWeek 10-pulls a week (resets at 0:00 JST, weekly on Monday)',
+                          )
+                        : tr(
+                            'メタルはボスを倒すとまれ（約${(bossMetalDropChance * 100).round()}%）に落とします',
+                            'Bosses rarely drop metal (about ${(bossMetalDropChance * 100).round()}%)',
+                          ),
                     style: TextStyle(fontSize: Fs.caption, color: p.muted),
                   ),
                 ],
@@ -376,7 +398,10 @@ class _Showcase extends StatelessWidget {
                 borderRadius: BorderRadius.circular(30),
               ),
               child: Text(
-                '10連は${kind.tenGuarantee.label}以上が1枚以上確定',
+                tr(
+                  '10連は${kind.tenGuarantee.label}以上が1枚以上確定',
+                  '10-pulls guarantee at least one ${kind.tenGuarantee.label} or better',
+                ),
                 style: const TextStyle(
                   color: Color(0xff101629),
                   fontWeight: FontWeight.bold,

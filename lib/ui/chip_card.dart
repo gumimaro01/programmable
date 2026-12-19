@@ -4,6 +4,7 @@ import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import 'chip_finish.dart';
 import 'theme.dart';
+import '../l10n/l10n.dart';
 
 /// Cartridge colour of each chip category. Fixed (not per design) so a chip
 /// looks the same on every theme.
@@ -364,7 +365,7 @@ class ChipCard extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(right: 3),
                             child: Text(
-                              '強化+$level',
+                              tr('強化+$level', 'Lv+$level'),
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,

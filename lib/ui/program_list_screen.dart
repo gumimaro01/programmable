@@ -8,6 +8,7 @@ import 'file_icons.dart';
 import 'file_info_screen.dart';
 import 'program_edit_screen.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// 02 プログラムファイル一覧: the files as icons, three to a row. Tapping one
 /// offers コード編集, ファイル情報編集 and 削除.
@@ -53,7 +54,7 @@ class ProgramListScreen extends StatelessWidget {
             ListTile(
               key: const Key('menu-edit-code'),
               leading: const Icon(Icons.code),
-              title: const Text('コード編集'),
+              title: Text(tr('コード編集', 'Edit code')),
               onTap: () {
                 PracticeScope.done(context, 'menu-edit-code');
                 Navigator.pop(ctx, 'code');
@@ -62,13 +63,16 @@ class ProgramListScreen extends StatelessWidget {
             ListTile(
               key: const Key('menu-edit-info'),
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('ファイル情報編集'),
+              title: Text(tr('ファイル情報編集', 'Edit file info')),
               onTap: () => Navigator.pop(ctx, 'info'),
             ),
             ListTile(
               key: const Key('menu-delete'),
               leading: Icon(Icons.delete_outline, color: p.danger),
-              title: Text('削除', style: TextStyle(color: p.danger)),
+              title: Text(
+                tr('削除', 'Delete'),
+                style: TextStyle(color: p.danger),
+              ),
               onTap: () => Navigator.pop(ctx, 'delete'),
             ),
           ],
@@ -94,19 +98,25 @@ class ProgramListScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ScreenHeader(
-          title: 'プログラムファイル',
+          title: tr('プログラムファイル', 'Program Files'),
           gold: game.gold,
           help: [
-            const Tip(
+            Tip(
               'new-file',
-              'ファイル作成',
-              '名前とアイコンを決めて作成します。実行ファイルはホームかカスタマイズから選べます。',
+              tr('ファイル作成', 'Create a file'),
+              tr(
+                '名前とアイコンを決めて作成します。実行ファイルはホームかカスタマイズから選べます。',
+                'Pick a name and an icon to create it. Choose the file to run on Home or Customize.',
+              ),
             ),
             if (game.files.isNotEmpty)
-              const Tip(
+              Tip(
                 'first-file',
-                'プログラム編集',
-                'ファイルをタップするとコードの編集、名前・アイコンの変更、削除ができます。',
+                tr('プログラム編集', 'Edit programs'),
+                tr(
+                  'ファイルをタップするとコードの編集、名前・アイコンの変更、削除ができます。',
+                  'Tap a file to edit its code, change its name or icon, or delete it.',
+                ),
               ),
           ],
         ),
@@ -118,7 +128,7 @@ class ProgramListScreen extends StatelessWidget {
                 style: secondaryButton(),
                 key: const Key('new-file'),
                 onPressed: () => _create(context),
-                child: const Text('＋ 新規プログラムファイル'),
+                child: Text(tr('＋ 新規プログラムファイル', '+ New program file')),
               ),
               const SizedBox(height: 12),
               GridView.count(
@@ -148,9 +158,14 @@ class ProgramListScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                '1つのファイルで使ったチップは他のファイルでは使えません'
-                '（重複所持分は別ファイルに入れられます）。'
-                '赤枠のファイルはRAM超過のため実行できません',
+                tr(
+                  '1つのファイルで使ったチップは他のファイルでは使えません'
+                      '（重複所持分は別ファイルに入れられます）。'
+                      '赤枠のファイルはRAM超過のため実行できません',
+                  'A chip used in one file cannot be used in another '
+                      '(duplicates can go in other files). '
+                      'Files with a red frame are over RAM and cannot run',
+                ),
                 style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
             ],
@@ -167,18 +182,18 @@ Future<bool> confirmDeleteFile(BuildContext context, SavedFile f) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('ファイルを削除'),
-      content: Text('${f.name} を削除しますか？'),
+      title: Text(tr('ファイルを削除', 'Delete file')),
+      content: Text(tr('${f.name} を削除しますか？', 'Delete ${f.name}?')),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('キャンセル'),
+          child: Text(tr('キャンセル', 'Cancel')),
         ),
         TextButton(
           key: const Key('confirm-delete'),
           style: TextButton.styleFrom(foregroundColor: p.danger),
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('削除'),
+          child: Text(tr('削除', 'Delete')),
         ),
       ],
     ),
@@ -239,7 +254,7 @@ class _FileTile extends StatelessWidget {
               ),
             ),
             Text(
-              file.note.isEmpty ? ' ' : file.note,
+              file.note.isEmpty ? ' ' : trData(file.note),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: Fs.caption, color: p.muted),

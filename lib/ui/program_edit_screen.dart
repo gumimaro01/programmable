@@ -14,6 +14,7 @@ import 'device_case.dart';
 import 'chip_card.dart';
 import 'program_list_screen.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// Height of one program row, and how many rows show before the list
 /// scrolls.
@@ -54,7 +55,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('ファイル名'),
+        title: Text(tr('ファイル名', 'File name')),
         content: TextField(
           key: const Key('rename-field'),
           controller: controller,
@@ -64,7 +65,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('キャンセル'),
+            child: Text(tr('キャンセル', 'Cancel')),
           ),
           TextButton(
             key: const Key('rename-ok'),
@@ -134,7 +135,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                     children: [
                       Expanded(
                         child: Meter(
-                          label: 'SSD（チップ容量）',
+                          label: tr('SSD（チップ容量）', 'SSD (chip slots)'),
                           valueText:
                               '${file.blockIds.length} / ${hw.ssdBlocks}',
                           value: file.blockIds.length / hw.ssdBlocks,
@@ -143,7 +144,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: Meter(
-                          label: 'RAM（GB）',
+                          label: tr('RAM（GB）', 'RAM (GB)'),
                           valueKey: const Key('ram-meter-value'),
                           valueText: '${gb(cost)} / ${gb(game.maxRamGb)}',
                           value: cost / game.maxRamGb,
@@ -158,8 +159,8 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      const Text(
-                        '想定DPS',
+                      Text(
+                        tr('想定DPS', 'Est. DPS'),
                         style: TextStyle(
                           fontSize: Fs.caption,
                           fontWeight: FontWeight.bold,
@@ -178,7 +179,12 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          over ? 'RAM超過のため実行できません' : '通常の敵・30秒平均（このファイル単体）',
+                          over
+                              ? tr('RAM超過のため実行できません', 'Over RAM, cannot run')
+                              : tr(
+                                  '通常の敵・30秒平均（このファイル単体）',
+                                  'Normal enemy, 30s average (this file alone)',
+                                ),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: Fs.caption,
@@ -253,7 +259,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
           IconButton(
             icon: const Icon(Icons.arrow_back),
             key: const Key('editor-back'),
-            tooltip: '戻る',
+            tooltip: tr('戻る', 'Back'),
             onPressed: () {
               PracticeScope.done(context, 'editor-back');
               Navigator.of(context).pop();
@@ -272,20 +278,43 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
           ),
           const SizedBox(width: 8),
           // Right end of the header, on the same line as the name.
-          small(Icons.edit_outlined, '名前を変更', () => _rename(game), p.muted),
-          small(Icons.delete_outline, 'ファイルを削除', _delete, p.danger),
-          const HelpButton([
+          small(
+            Icons.edit_outlined,
+            tr('名前を変更', 'Rename'),
+            () => _rename(game),
+            p.muted,
+          ),
+          small(
+            Icons.delete_outline,
+            tr('ファイルを削除', 'Delete file'),
+            _delete,
+            p.danger,
+          ),
+          HelpButton([
             Tip(
               'program-rows',
-              '実行順',
-              '上から順に実行して繰り返します。セットしたチップをドラッグして順番を変えられます。',
+              tr('実行順', 'Run order'),
+              tr(
+                '上から順に実行して繰り返します。セットしたチップをドラッグして順番を変えられます。',
+                'Runs from the top and repeats. Drag placed chips to change the order.',
+              ),
             ),
             Tip(
               'owned-panel',
-              'セット方法',
-              'チップを枠にドラッグするか、タップして末尾に追加します。合計GBがRAM容量に収まるようにします。',
+              tr('セット方法', 'How to place'),
+              tr(
+                'チップを枠にドラッグするか、タップして末尾に追加します。合計GBがRAM容量に収まるようにします。',
+                'Drag a chip into a slot, or tap to add it to the end. Keep the total GB within your RAM.',
+              ),
             ),
-            Tip('estimated-dps', '推定DPS', '1秒あたりのダメージの目安です。チップの順番を変えて比べましょう。'),
+            Tip(
+              'estimated-dps',
+              tr('推定DPS', 'Estimated DPS'),
+              tr(
+                '1秒あたりのダメージの目安です。チップの順番を変えて比べましょう。',
+                'A guide to damage per second. Try different chip orders and compare.',
+              ),
+            ),
           ]),
         ],
       ),
@@ -401,7 +430,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: '外す',
+                      tooltip: tr('外す', 'Remove'),
                       icon: const Icon(
                         Icons.close,
                         size: 18,
@@ -580,7 +609,7 @@ class _EmptySlot extends StatelessWidget {
               borderRadius: p.br,
             ),
             child: Text(
-              highlight ? 'ここに配置' : '空き',
+              highlight ? tr('ここに配置', 'Place here') : tr('空き', 'Empty'),
               style: TextStyle(fontSize: Fs.caption, color: Colors.white70),
             ),
           ),
@@ -812,8 +841,8 @@ class _OwnedPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text(
-                '所持チップ',
+              Text(
+                tr('所持チップ', 'Your chips'),
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(width: 8),
@@ -836,7 +865,7 @@ class _OwnedPanel extends StatelessWidget {
             child: kinds.isEmpty
                 ? Center(
                     child: Text(
-                      'チップがありません',
+                      tr('チップがありません', 'No chips'),
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   )
@@ -917,7 +946,7 @@ class _OwnedPanel extends StatelessWidget {
             context,
             c.type,
             level: c.level,
-            actionLabel: free > 0 ? '末尾に追加' : null,
+            actionLabel: free > 0 ? tr('末尾に追加', 'Add to end') : null,
             action: free > 0 ? () => onAdd(c) : null,
           );
         },
@@ -950,7 +979,7 @@ class _OwnedChip extends StatelessWidget {
         child: _Cartridge(
           type: type,
           level: level,
-          count: free > 0 ? '$free/$owned' : '使用中',
+          count: free > 0 ? '$free/$owned' : tr('使用中', 'In use'),
         ),
       ),
     );

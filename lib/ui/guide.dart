@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+
 class Tip {
   const Tip(this.target, this.title, this.body);
   final String target, title, body;
@@ -26,7 +28,7 @@ class HelpButton extends StatelessWidget {
   final List<Tip> tips;
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: 'ヘルプ',
+    tooltip: tr('ヘルプ', 'Help'),
     visualDensity: VisualDensity.compact,
     icon: const Icon(Icons.help_outline, size: 23),
     onPressed: () {
@@ -36,7 +38,7 @@ class HelpButton extends StatelessWidget {
         context: context,
         barrierColor: Colors.transparent,
         barrierDismissible: true,
-        barrierLabel: '閉じる',
+        barrierLabel: tr('閉じる', 'Close'),
         transitionDuration: Duration.zero,
         pageBuilder: (ctx, _, _) =>
             GuideLayer(root: root, tips: tips, onEnd: () => Navigator.pop(ctx)),
@@ -258,9 +260,9 @@ class _GuideLayerState extends State<GuideLayer> {
                           if (!practice)
                             Row(
                               children: [
-                                const Expanded(
+                                Expanded(
                                   child: Text(
-                                    '枠の外をタップで閉じる',
+                                    tr('枠の外をタップで閉じる', 'Tap outside to close'),
                                     style: TextStyle(
                                       color: Colors.white70,
                                       fontSize: 11,
@@ -275,7 +277,9 @@ class _GuideLayerState extends State<GuideLayer> {
                                           _locate();
                                         }),
                                   child: Text(
-                                    last ? '閉じる' : '次へ',
+                                    last
+                                        ? tr('閉じる', 'Close')
+                                        : tr('次へ', 'Next'),
                                     style: const TextStyle(color: mint),
                                   ),
                                 ),
@@ -297,8 +301,8 @@ class _GuideLayerState extends State<GuideLayer> {
                   borderRadius: BorderRadius.circular(20),
                   child: TextButton(
                     onPressed: widget.onEnd,
-                    child: const Text(
-                      '練習を終了',
+                    child: Text(
+                      tr('練習を終了', 'End practice'),
                       style: TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ),
