@@ -5,6 +5,7 @@ import 'guide.dart';
 import '../game/game_state.dart';
 import 'file_icons.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// New file / ファイル情報編集: name (required), description, icon and icon
 /// colour. With [file], edits that file; without, makes a new one and
@@ -33,7 +34,7 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
     _name = TextEditingController(
       text: f == null ? '' : f.name.replaceFirst(RegExp(r'\.prg$'), ''),
     );
-    _note = TextEditingController(text: f?.note ?? '');
+    _note = TextEditingController(text: trData(f?.note ?? ''));
     _icon = f?.icon ?? defaultFileIcon;
     _color = f?.color ?? 0;
   }
@@ -86,14 +87,30 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
             ScreenHeader(
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
-                tooltip: '戻る',
+                tooltip: tr('戻る', 'Back'),
                 onPressed: () => Navigator.of(context).pop(),
               ),
-              help: const [
-                Tip('file-name', 'ファイル名', '見分けやすい名前を入力し、下の一覧でアイコンと色を選びます。'),
-                Tip('file-info-save', '保存', 'このボタンでファイルの情報を確定します。'),
+              help: [
+                Tip(
+                  'file-name',
+                  tr('ファイル名', 'File name'),
+                  tr(
+                    '見分けやすい名前を入力し、下の一覧でアイコンと色を選びます。',
+                    'Enter a name that is easy to tell apart, then pick an icon and color below.',
+                  ),
+                ),
+                Tip(
+                  'file-info-save',
+                  tr('保存', 'Save'),
+                  tr(
+                    'このボタンでファイルの情報を確定します。',
+                    'This button saves the file info.',
+                  ),
+                ),
               ],
-              title: _isNew ? '新規プログラムファイル' : 'ファイル情報編集',
+              title: _isNew
+                  ? tr('新規プログラムファイル', 'New program file')
+                  : tr('ファイル情報編集', 'Edit file info'),
             ),
             Expanded(
               child: ListView(
@@ -109,7 +126,7 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _label(context, '名前（必須）'),
+                  _label(context, tr('名前（必須）', 'Name (required)')),
                   TextField(
                     key: const Key('file-name'),
                     controller: _name,
@@ -118,22 +135,26 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
                     decoration: InputDecoration(
                       hintText: game.nextFileName().replaceFirst('.prg', ''),
                       suffixText: '.prg',
-                      errorText: _showError ? '名前を入力してください' : null,
+                      errorText: _showError
+                          ? tr('名前を入力してください', 'Please enter a name')
+                          : null,
                     ),
                     onChanged: (_) {
                       if (_showError) setState(() => _showError = false);
                     },
                   ),
                   const SizedBox(height: 8),
-                  _label(context, '説明'),
+                  _label(context, tr('説明', 'Description')),
                   TextField(
                     key: const Key('file-note'),
                     controller: _note,
                     maxLength: 40,
-                    decoration: const InputDecoration(hintText: '例: ボス用'),
+                    decoration: InputDecoration(
+                      hintText: tr('例: ボス用', 'e.g. For bosses'),
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  _label(context, '色'),
+                  _label(context, tr('色', 'Color')),
                   const SizedBox(height: 4),
                   Wrap(
                     spacing: 10,
@@ -151,10 +172,16 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      _label(context, 'アイコン選択（${fileIcons.length}種類）'),
+                      _label(
+                        context,
+                        tr(
+                          'アイコン選択（${fileIcons.length}種類）',
+                          'Icon (${fileIcons.length} kinds)',
+                        ),
+                      ),
                       const Spacer(),
                       Text(
-                        'タップして選択',
+                        tr('タップして選択', 'Tap to select'),
                         style: TextStyle(fontSize: Fs.caption, color: p.muted),
                       ),
                     ],
@@ -195,7 +222,7 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
                 key: const Key('file-info-save'),
                 style: primaryButton(),
                 onPressed: _save,
-                child: Text(_isNew ? '作成' : '保存'),
+                child: Text(_isNew ? tr('作成', 'Create') : tr('保存', 'Save')),
               ),
             ),
           ],

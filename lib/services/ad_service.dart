@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../ui/widgets.dart';
+import '../l10n/l10n.dart';
 
 /// Height kept under the tab bar for the banner ad while ads show, and the
 /// tallest banner requested, so a banner never takes more than this.
@@ -39,16 +40,21 @@ class StubAdService implements AdService {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('広告（仮）'),
-        content: const Text('ここにリワード広告が流れます。\n最後まで見ると報酬を受け取れます。'),
+        title: Text(tr('広告（仮）', 'Ad (placeholder)')),
+        content: Text(
+          tr(
+            'ここにリワード広告が流れます。\n最後まで見ると報酬を受け取れます。',
+            'A rewarded ad plays here.\\nWatch to the end to get the reward.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('閉じる'),
+            child: Text(tr('閉じる', 'Close')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('最後まで見た'),
+            child: Text(tr('最後まで見た', 'Watched to the end')),
           ),
         ],
       ),
@@ -63,7 +69,7 @@ class StubAdService implements AdService {
     color: context.pal.track,
     alignment: Alignment.center,
     child: Text(
-      '広告バー（仮）',
+      tr('広告バー（仮）', 'Ad banner (placeholder)'),
       style: TextStyle(fontSize: Fs.caption, color: context.pal.muted),
     ),
   );

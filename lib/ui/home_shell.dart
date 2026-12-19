@@ -12,17 +12,19 @@ import 'home_screen.dart';
 import 'program_list_screen.dart';
 import 'shop_screen.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// The five main tabs (bottom tab bar in the wireframe).
 enum MainTab {
-  home('ホーム', Icons.home_outlined, Bgm.lobby),
-  customize('カスタマイズ', Icons.memory, Bgm.workshop),
-  program('プログラム', Icons.description_outlined, Bgm.workshop),
-  code('チップ一覧', Icons.sd_card_outlined, Bgm.workshop),
-  shop('ショップ', Icons.storefront_outlined, Bgm.lobby);
+  home('ホーム', 'Home', Icons.home_outlined, Bgm.lobby),
+  customize('カスタマイズ', 'Customize', Icons.memory, Bgm.workshop),
+  program('プログラム', 'Program', Icons.description_outlined, Bgm.workshop),
+  code('チップ一覧', 'Chips', Icons.sd_card_outlined, Bgm.workshop),
+  shop('ショップ', 'Shop', Icons.storefront_outlined, Bgm.lobby);
 
-  const MainTab(this.label, this.icon, this.music);
-  final String label;
+  const MainTab(this._ja, this._en, this.icon, this.music);
+  final String _ja, _en;
+  String get label => tr(_ja, _en);
   final IconData icon;
 
   /// Background music while this tab is open.

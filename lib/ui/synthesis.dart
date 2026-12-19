@@ -10,6 +10,7 @@ import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import 'chip_card.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 class SynthesisScreen extends StatefulWidget {
   const SynthesisScreen({super.key});
@@ -31,25 +32,34 @@ class _SynthesisState extends State<SynthesisScreen> {
     busy = true;
     final inputs = cards ? selected.toList() : <OwnedBlock>[];
     final message = cards
-        ? '選んだXRチップを消費します。最後の1枚もなくなります。\n\n${inputs.map((b) => b.type.label).join("・")}'
-        : '${source.label}の欠片を$cost個消費します。';
+        ? tr(
+            '選んだXRチップを消費します。最後の1枚もなくなります。\n\n${inputs.map((b) => b.type.label).join("・")}',
+            'Uses the selected XR chips, even your last copy.\n\n${inputs.map((b) => b.type.label).join(", ")}',
+          )
+        : tr(
+            '${source.label}の欠片を$cost個消費します。',
+            'Uses $cost ${source.label} fragments.',
+          );
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('合成の確認'),
+        title: Text(tr('合成の確認', 'Confirm synthesis')),
         content: SingleChildScrollView(
           child: Text(
-            '$message\n\n${source == Rarity.xr ? "？？？" : source.next!.label}のチップをランダムに1枚獲得します。',
+            tr(
+              '$message\n\n${source == Rarity.xr ? "？？？" : source.next!.label}のチップをランダムに1枚獲得します。',
+              '$message\n\nYou get one random ${source == Rarity.xr ? "???" : source.next!.label} chip.',
+            ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('キャンセル'),
+            child: Text(tr('キャンセル', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('合成する'),
+            child: Text(tr('合成する', 'Synthesize')),
           ),
         ],
       ),
@@ -75,8 +85,9 @@ class _SynthesisState extends State<SynthesisScreen> {
           builder: (_) => _Reveal(source, inputs, reward),
         );
       } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('素材が不足しています')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('素材が不足しています', 'Not enough material'))),
+        );
       }
     }
     busy = false;
@@ -91,19 +102,25 @@ class _SynthesisState extends State<SynthesisScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenHeader(
-              title: 'チップ合成',
+            ScreenHeader(
+              title: tr('チップ合成', 'Chip Synthesis'),
               leading: BackButton(),
               help: [
                 Tip(
                   'combine-c',
-                  '欠片を合成',
-                  '同じランクの欠片が5個そろったら、その行の合成をタップ。次のランクからランダムに1枚入手します。',
+                  tr('欠片を合成', 'Synthesize fragments'),
+                  tr(
+                    '同じランクの欠片が5個そろったら、その行の合成をタップ。次のランクからランダムに1枚入手します。',
+                    'With 5 fragments of one rank, tap Synthesize on that row to get a random chip of the next rank.',
+                  ),
                 ),
                 Tip(
                   'xr-guide',
-                  'XRの合成',
-                  '未使用・未強化のXRを5枚選べます。最後の1枚も消費するので確定前に確認しましょう。',
+                  tr('XRの合成', 'XR synthesis'),
+                  tr(
+                    '未使用・未強化のXRを5枚選べます。最後の1枚も消費するので確定前に確認しましょう。',
+                    'Pick 5 unused, unleveled XR chips. Even your last copy is used, so check before you confirm.',
+                  ),
                 ),
               ],
             ),
@@ -111,12 +128,17 @@ class _SynthesisState extends State<SynthesisScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const Text(
-                    '所持欠片',
+                  Text(
+                    tr('所持欠片', 'Fragments'),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 6),
-                  const Text('重複チップの「解析」で欠片を獲得。\n同じランクの欠片5個で、1ランク上のチップ1枚に。'),
+                  Text(
+                    tr(
+                      '重複チップの「解析」で欠片を獲得。\n同じランクの欠片5個で、1ランク上のチップ1枚に。',
+                      '"Analyze" duplicate chips to get fragments.\\n5 fragments of one rank make 1 chip of the next rank.',
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   for (final r in Rarity.publicTiers)
                     Builder(
@@ -153,7 +175,7 @@ class _SynthesisState extends State<SynthesisScreen> {
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
-                                  child: Text('$count 個'),
+                                  child: Text(tr('$count 個', '$count')),
                                 ),
                               ),
                               const Icon(Icons.chevron_right, size: 18),
@@ -174,7 +196,7 @@ class _SynthesisState extends State<SynthesisScreen> {
                                 onPressed: count < cost
                                     ? null
                                     : () => combine(game, r),
-                                child: const Text('合成'),
+                                child: Text(tr('合成', 'Fuse')),
                               ),
                             ],
                           ),
@@ -182,14 +204,20 @@ class _SynthesisState extends State<SynthesisScreen> {
                       },
                     ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'XRチップ合成',
+                  Text(
+                    tr('XRチップ合成', 'XR Chip Synthesis'),
                     key: Key('xr-guide'),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
-                  const Text('未使用・未強化のXRを5枚選択。種類は混在できます。'),
+                  Text(
+                    tr(
+                      '未使用・未強化のXRを5枚選択。種類は混在できます。',
+                      'Select 5 unused, unleveled XR chips. Types can be mixed.',
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  if (available.isEmpty) const Text('選択できるXRチップはありません'),
+                  if (available.isEmpty)
+                    Text(tr('選択できるXRチップはありません', 'No XR chips to select')),
                   for (final t in available.map((b) => b.type).toSet())
                     Builder(
                       builder: (_) {
@@ -230,7 +258,12 @@ class _SynthesisState extends State<SynthesisScreen> {
                     onPressed: selected.length == cost
                         ? () => combine(game, Rarity.xr, cards: true)
                         : null,
-                    child: Text('XRを合成　${selected.length} / $cost'),
+                    child: Text(
+                      tr(
+                        'XRを合成　${selected.length} / $cost',
+                        'Synthesize XR  ${selected.length} / $cost',
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -276,7 +309,7 @@ class _Reveal extends StatelessWidget {
                             ? 'SYNTHESIS'
                             : reward.secret
                             ? 'SECRET  /  ZR'
-                            : '合成完了',
+                            : tr('合成完了', 'Synthesis complete'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 20,
@@ -382,7 +415,7 @@ class _Reveal extends StatelessWidget {
                       if (t == 1)
                         FilledButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('閉じる'),
+                          child: Text(tr('閉じる', 'Close')),
                         ),
                     ],
                   );

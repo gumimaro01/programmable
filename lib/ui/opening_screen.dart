@@ -8,6 +8,7 @@ import '../game/game_state.dart';
 import 'opening_story.dart';
 import 'story_player.dart';
 import 'theme.dart';
+import '../l10n/l10n.dart';
 
 /// Shows the opening screen until the player taps, then fades to [child]
 /// (ホーム, or the tutorial on the first start). [child] is only built
@@ -271,7 +272,7 @@ class _OpeningScreenState extends State<OpeningScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '画面をタップしてスタート',
+                  tr('画面をタップしてスタート', 'Tap the screen to start'),
                   style: TextStyle(
                     fontFamily: appFont,
                     fontSize: Fs.caption,

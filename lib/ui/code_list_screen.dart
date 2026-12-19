@@ -12,6 +12,7 @@ import 'block_query.dart';
 import 'chip_card.dart';
 import 'chip_archive.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// 04 チップ一覧: every owned chip, drawn as a cartridge, with count, rarity and detail. Each
 /// block and fusion level is its own card (重撃 and 重撃 +3 are listed
@@ -86,26 +87,49 @@ class _CodeListScreenState extends State<CodeListScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ScreenHeader(
-          title: 'チップ一覧',
-          help: const [
+          title: tr('チップ一覧', 'Chips'),
+          help: [
             Tip(
               'block-filter',
-              '絞り込み',
-              '種類、レア度、未使用の条件で探せます。チップをタップして詳細・強化・解析を確認できます。',
+              tr('絞り込み', 'Filter'),
+              tr(
+                '種類、レア度、未使用の条件で探せます。チップをタップして詳細・強化・解析を確認できます。',
+                'Search by type, rarity or unused. Tap a chip for details, level-ups and analysis.',
+              ),
             ),
-            Tip('block-sort', '並び替え', '標準はカテゴリごとに入手した順です。レア度やコスト順にも変更できます。'),
+            Tip(
+              'block-sort',
+              tr('並び替え', 'Sort'),
+              tr(
+                '標準はカテゴリごとに入手した順です。レア度やコスト順にも変更できます。',
+                'By default, chips are grouped by category in the order you got them. You can also sort by rarity or cost.',
+              ),
+            ),
             Tip(
               'synthesize',
-              '合成',
-              '余った未使用・未強化チップを解析し、同じレア度の欠片5個で上位チップに合成します。',
+              tr('合成', 'Synthesize'),
+              tr(
+                '余った未使用・未強化チップを解析し、同じレア度の欠片5個で上位チップに合成します。',
+                'Analyze spare unused, unleveled chips. 5 fragments of the same rarity synthesize a higher chip.',
+              ),
             ),
-            Tip('archive', '図鑑', '登録済みチップを確認して、同レアの欠片で複製できます。'),
+            Tip(
+              'archive',
+              tr('図鑑', 'Archive'),
+              tr(
+                '登録済みチップを確認して、同レアの欠片で複製できます。',
+                'Check registered chips and copy them with fragments of the same rarity.',
+              ),
+            ),
           ],
-          trailing: '所持 ${game.inventory.length}個',
+          trailing: tr(
+            '所持 ${game.inventory.length}個',
+            'Owned ${game.inventory.length}',
+          ),
           action: TextButton.icon(
             key: const Key('archive'),
             icon: const Icon(Icons.menu_book, size: 18),
-            label: const Text('図鑑'),
+            label: Text(tr('図鑑', 'Archive')),
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const ChipArchive())),
           ),
@@ -131,7 +155,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                 ),
                 icon: const Icon(Icons.auto_awesome, size: 16),
                 key: const Key('synthesize'),
-                label: const Text('合成'),
+                label: Text(tr('合成', 'Synthesize')),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const SynthesisScreen()),
                 ),
@@ -143,7 +167,9 @@ class _CodeListScreenState extends State<CodeListScreen> {
           child: cards.isEmpty
               ? Center(
                   child: Text(
-                    game.cardKinds.isEmpty ? 'チップがありません' : '条件に合うチップがありません',
+                    game.cardKinds.isEmpty
+                        ? 'チップがありません'
+                        : tr('条件に合うチップがありません', 'No chips match'),
                     style: TextStyle(color: p.muted),
                   ),
                 )
@@ -219,7 +245,10 @@ class _CodeListScreenState extends State<CodeListScreen> {
                           .any((b) => game.fileUsing(b.id) != null);
                       _notify(
                         inUse && selected.level < maxBlockLevel
-                            ? '使用中のチップは素材にできません。同じ強化値以下の未使用チップがもう1枚必要です。'
+                            ? tr(
+                                '使用中のチップは素材にできません。同じ強化値以下の未使用チップがもう1枚必要です。',
+                                'Chips in use cannot be material. You need another unused copy at the same level or lower.',
+                              )
                             : err,
                       );
                     } else {
@@ -274,10 +303,16 @@ class _Detail extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   maxed
-                      ? '強化合成（最大 +$maxBlockLevel）'
+                      ? tr(
+                          '強化合成（最大 +$maxBlockLevel）',
+                          'Level up (max +$maxBlockLevel)',
+                        )
                       : material == null
-                      ? '強化合成　+${level + 1}へ'
-                      : '強化合成　+${level + 1}へ（+${material.level}を1枚消費）',
+                      ? tr('強化合成　+${level + 1}へ', 'Level up to +${level + 1}')
+                      : tr(
+                          '強化合成　+${level + 1}へ（+${material.level}を1枚消費）',
+                          'Level up to +${level + 1} (uses one +${material.level})',
+                        ),
                 ),
               ),
             ),
@@ -290,7 +325,7 @@ class _Detail extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 9),
               ),
               onPressed: () => analyzeDialog(context, game, type),
-              child: const Text('解析'),
+              child: Text(tr('解析', 'Analyze')),
             ),
           ],
         ],

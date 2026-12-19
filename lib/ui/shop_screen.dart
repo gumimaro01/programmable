@@ -11,6 +11,7 @@ import 'mining_screen.dart';
 import 'parts_shop_screen.dart';
 import 'widgets.dart';
 import 'shop_art.dart';
+import '../l10n/l10n.dart';
 
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
@@ -22,7 +23,13 @@ class ShopScreen extends StatelessWidget {
     Sound.fx(bought ? Sfx.buy : Sfx.error);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(bought ? '広告除去を購入しました' : '購入できませんでした')),
+      SnackBar(
+        content: Text(
+          bought
+              ? tr('広告除去を購入しました', 'Ad removal purchased')
+              : tr('購入できませんでした', 'Purchase failed'),
+        ),
+      ),
     );
   }
 
@@ -36,7 +43,13 @@ class ShopScreen extends StatelessWidget {
     Sound.fx(owned ? Sfx.reward : Sfx.error);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(owned ? '広告除去を復元しました' : '復元できる購入はありませんでした')),
+      SnackBar(
+        content: Text(
+          owned
+              ? tr('広告除去を復元しました', 'Ad removal restored')
+              : tr('復元できる購入はありませんでした', 'No purchases to restore'),
+        ),
+      ),
     );
   }
 
@@ -47,40 +60,53 @@ class ShopScreen extends StatelessWidget {
     void open(GachaKind kind) =>
         Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => MiningScreen(kind: kind)));
-    final adNote = game.adsRemoved ? '無料' : '広告';
+    final adNote = game.adsRemoved ? tr('無料', 'free') : tr('広告', 'an ad');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(title: 'ショップ', gold: game.gold, chips: game.chips),
+        ScreenHeader(
+          title: tr('ショップ', 'Shop'),
+          gold: game.gold,
+          chips: game.chips,
+        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
             children: [
               Text(
-                '$adNoteで回す  1回 あと${game.adSinglePullsLeft}回（今日）・10連 あと${game.adTenPullsLeft}回（今週）',
+                tr(
+                  '$adNoteで回す  1回 あと${game.adSinglePullsLeft}回（今日）・10連 あと${game.adTenPullsLeft}回（今週）',
+                  'Pull with $adNote: 1-pull ${game.adSinglePullsLeft} left (today), 10-pull ${game.adTenPullsLeft} left (this week)',
+                ),
                 style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
               const SizedBox(height: 12),
               _ShopItem(
                 item: ShopArt.normal,
-                title: 'ノーマルガチャ',
-                subtitle: 'ゴールドか$adNoteで回す',
+                title: tr('ノーマルガチャ', 'Normal Gacha'),
+                subtitle: tr('ゴールドか$adNoteで回す', 'Pull with gold or $adNote'),
                 onTap: () => open(GachaKind.normal),
               ),
               const SizedBox(height: 8),
               _ShopItem(
                 item: ShopArt.rare,
                 title: game.isGachaUnlocked(GachaKind.rare)
-                    ? 'レアガチャ'
-                    : 'レアガチャ（${floorLabel(GachaKind.rare.unlockFloor)}到達で解放）',
-                subtitle: 'ゴールドまたはメタル1個で1回',
+                    ? tr('レアガチャ', 'Rare Gacha')
+                    : tr(
+                        'レアガチャ（${floorLabel(GachaKind.rare.unlockFloor)}到達で解放）',
+                        'Rare Gacha (unlocks at ${floorLabel(GachaKind.rare.unlockFloor)})',
+                      ),
+                subtitle: tr('ゴールドまたはメタル1個で1回', 'Gold, or 1 metal per pull'),
                 onTap: () => open(GachaKind.rare),
               ),
               const SizedBox(height: 8),
               _ShopItem(
                 item: ShopArt.parts,
-                title: 'パーツショップ',
-                subtitle: 'CPU・RAM・SSD・電源の購入と基板の強化',
+                title: tr('パーツショップ', 'Parts Shop'),
+                subtitle: tr(
+                  'CPU・RAM・SSD・電源の購入と基板の強化',
+                  'Buy CPU, RAM, SSD and PSU, and upgrade the board',
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const PartsShopScreen()),
                 ),
@@ -88,11 +114,20 @@ class ShopScreen extends StatelessWidget {
               const SizedBox(height: 8),
               _ShopItem(
                 item: ShopArt.adFree,
-                title: game.adsRemoved ? '広告除去（購入済み）' : '広告除去',
+                title: game.adsRemoved
+                    ? tr('広告除去（購入済み）', 'Remove Ads (purchased)')
+                    : tr('広告除去', 'Remove Ads'),
                 subtitle: game.adsRemoved
-                    ? '広告バーが消え、広告の報酬を広告なしで受け取れます'
-                    : '${PurchaseService.removeAdsPriceLabel}（買い切り）'
-                          '広告バーを消し、広告の報酬を広告なしで受け取れます',
+                    ? tr(
+                        '広告バーが消え、広告の報酬を広告なしで受け取れます',
+                        'The ad banner is gone, and ad rewards come without ads',
+                      )
+                    : tr(
+                        '${PurchaseService.removeAdsPriceLabel}（買い切り）'
+                            '広告バーを消し、広告の報酬を広告なしで受け取れます',
+                        '${PurchaseService.removeAdsPriceLabel} (one-time). '
+                            'Removes the ad banner and gives ad rewards without ads',
+                      ),
                 onTap: game.adsRemoved
                     ? null
                     : () => buyRemoveAds(context, game),
@@ -102,12 +137,16 @@ class ShopScreen extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => restorePurchases(context, game),
-                  child: const Text('購入を復元'),
+                  child: Text(tr('購入を復元', 'Restore purchases')),
                 ),
               ),
               Text(
-                '広告除去は同じ Apple ID／Google アカウントの「購入を復元」で戻せます。'
-                'iPhone と Android の間では引き継げません。',
+                tr(
+                  '広告除去は同じ Apple ID／Google アカウントの「購入を復元」で戻せます。'
+                      'iPhone と Android の間では引き継げません。',
+                  'Ad removal comes back with "Restore purchases" on the same Apple ID / '
+                      'Google account. It cannot move between iPhone and Android.',
+                ),
                 style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
             ],

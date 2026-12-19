@@ -8,6 +8,7 @@ import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import 'chip_card.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 class CategoryBar extends StatelessWidget {
   const CategoryBar(this.category, {super.key, required this.count});
@@ -18,9 +19,9 @@ class CategoryBar extends StatelessWidget {
     final p = context.pal;
     final tint = p.category(category);
     final name = switch (category) {
-      BlockCategory.attack => 'ATK  /  攻撃',
-      BlockCategory.special => 'SP  /  必殺',
-      BlockCategory.mod => 'MOD  /  補助',
+      BlockCategory.attack => tr('ATK  /  攻撃', 'ATK  /  Attack'),
+      BlockCategory.special => tr('SP  /  必殺', 'SP  /  Special'),
+      BlockCategory.mod => tr('MOD  /  補助', 'MOD  /  Support'),
     };
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -65,13 +66,16 @@ Future<void> analyzeDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (_, update) => AlertDialog(
-        title: Text('${type.label}を解析'),
+        title: Text(tr('${type.label}を解析', 'Analyze ${type.label}')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '未使用・未強化の重複分が対象です。解析したチップはなくなります。\n同レアの欠片${GameState.copyCost}個で図鑑から1枚複製できます。',
+                tr(
+                  '未使用・未強化の重複分が対象です。解析したチップはなくなります。\n同レアの欠片${GameState.copyCost}個で図鑑から1枚複製できます。',
+                  'Only unused, unleveled duplicates. Analyzed chips are gone.\\n${GameState.copyCost} fragments of the same rarity copy one chip from the archive.',
+                ),
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -80,7 +84,7 @@ Future<void> analyzeDialog(
                     onPressed: count > 1 ? () => update(() => count--) : null,
                     icon: const Icon(Icons.remove),
                   ),
-                  Text('$count / $cap 枚'),
+                  Text(tr('$count / $cap 枚', '$count / $cap')),
                   IconButton(
                     onPressed: count < cap ? () => update(() => count++) : null,
                     icon: const Icon(Icons.add),
@@ -90,10 +94,13 @@ Future<void> analyzeDialog(
               if (cap > 1)
                 TextButton(
                   onPressed: () => update(() => count = cap),
-                  child: const Text('最大'),
+                  child: Text(tr('最大', 'Max')),
                 ),
               Text(
-                '${type.rarity.label}の欠片  +$count',
+                tr(
+                  '${type.rarity.label}の欠片  +$count',
+                  '${type.rarity.label} fragments  +$count',
+                ),
                 style: TextStyle(
                   color: context.pal.accent,
                   fontWeight: FontWeight.bold,
@@ -105,11 +112,11 @@ Future<void> analyzeDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('キャンセル'),
+            child: Text(tr('キャンセル', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('$count枚を解析'),
+            child: Text(tr('$count枚を解析', 'Analyze $count')),
           ),
         ],
       ),
@@ -124,7 +131,10 @@ Future<void> analyzeDialog(
     ..showSnackBar(
       SnackBar(
         content: Text(
-          '${type.rarity.label}の欠片を$count個獲得　所持 ${game.fragments(type.rarity)}個',
+          tr(
+            '${type.rarity.label}の欠片を$count個獲得　所持 ${game.fragments(type.rarity)}個',
+            'Got $count ${type.rarity.label} fragments  (own ${game.fragments(type.rarity)})',
+          ),
         ),
       ),
     );
@@ -151,12 +161,18 @@ class ChipArchive extends StatelessWidget {
           owned: game.ownedCount(type),
           onClose: () => Navigator.pop(ctx),
           footer: type.secret
-              ? const Text('合成限定', style: TextStyle(color: Colors.white))
+              ? Text(
+                  tr('合成限定', 'Synthesis only'),
+                  style: TextStyle(color: Colors.white),
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '${r.label}の欠片  $balance / ${GameState.copyCost}個',
+                      tr(
+                        '${r.label}の欠片  $balance / ${GameState.copyCost}個',
+                        '${r.label} fragments  $balance / ${GameState.copyCost}',
+                      ),
                       style: const TextStyle(color: Colors.white),
                     ),
                     const SizedBox(height: 6),
@@ -168,7 +184,12 @@ class ChipArchive extends StatelessWidget {
                         disabledForegroundColor: Colors.white60,
                         disabledBackgroundColor: Colors.white12,
                       ),
-                      child: Text('欠片${GameState.copyCost}個で複製'),
+                      child: Text(
+                        tr(
+                          '欠片${GameState.copyCost}個で複製',
+                          'Copy for ${GameState.copyCost} fragments',
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -181,7 +202,13 @@ class ChipArchive extends StatelessWidget {
     if (copied) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('${type.label}を1枚複製しました')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              tr('${type.label}を1枚複製しました', 'Copied one ${type.label}'),
+            ),
+          ),
+        );
     }
   }
 
@@ -200,17 +227,23 @@ class ChipArchive extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ScreenHeader(
-              title: 'チップ図鑑',
-              help: const [
+              title: tr('チップ図鑑', 'Chip Archive'),
+              help: [
                 Tip(
                   'archive-progress',
-                  '登録状況',
-                  '通常チップは未入手の間、番号だけが見えます。登録したチップをタップすると能力を確認できます。',
+                  tr('登録状況', 'Registered'),
+                  tr(
+                    '通常チップは未入手の間、番号だけが見えます。登録したチップをタップすると能力を確認できます。',
+                    'Chips you have not found show only their number. Tap a registered chip to see what it does.',
+                  ),
                 ),
                 Tip(
                   'fragments',
-                  '所持欠片',
-                  '通常チップは同じランクの欠片5個で複製できます。合成限定チップは複製できません。',
+                  tr('所持欠片', 'Fragments'),
+                  tr(
+                    '通常チップは同じランクの欠片5個で複製できます。合成限定チップは複製できません。',
+                    'Normal chips can be copied with 5 fragments of the same rank. Synthesis-only chips cannot be copied.',
+                  ),
                 ),
               ],
               trailing: '${game.discoveredCount} / ${entries.length}',
@@ -224,7 +257,10 @@ class ChipArchive extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: Text(
-                '一覧で重複チップを解析すると、同レアの欠片${GameState.copyCost}個で登録済みの通常チップを複製できます。',
+                tr(
+                  '一覧で重複チップを解析すると、同レアの欠片${GameState.copyCost}個で登録済みの通常チップを複製できます。',
+                  'Analyze duplicates on the chip list, then use ${GameState.copyCost} fragments of the same rarity to copy a registered normal chip.',
+                ),
                 style: TextStyle(fontSize: 12, color: p.ink),
               ),
             ),

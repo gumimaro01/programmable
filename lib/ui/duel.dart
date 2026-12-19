@@ -11,6 +11,7 @@ import 'enemy_attack_fx.dart';
 import 'enemy_painter.dart';
 import 'finale.dart';
 import 'theme.dart';
+import '../l10n/l10n.dart';
 
 /// How much bigger the B1000 boss is drawn than the other bosses.
 const double finalBossScale = 1.32;
@@ -167,8 +168,8 @@ class Duel extends StatelessWidget {
               alignment: const Alignment(0, .72),
               child: Opacity(
                 opacity: ((finaleRecover(t) - .5) / .2).clamp(0.0, 1.0),
-                child: const Text(
-                  '中枢制御核  回収',
+                child: Text(
+                  tr('中枢制御核  回収', 'Core recovered'),
                   key: Key('core-recovered'),
                   style: TextStyle(
                     color: Colors.white,

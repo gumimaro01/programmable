@@ -12,6 +12,7 @@ import 'cyber_space.dart';
 import 'settings_screen.dart';
 import 'guide.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// 01 ホーム: best floor, current build and the dive button.
 class HomeScreen extends StatelessWidget {
@@ -29,20 +30,41 @@ class HomeScreen extends StatelessWidget {
       children: [
         ScreenHeader(
           title: 'PROGRAMMABLE',
-          help: const [
+          help: [
             Tip(
               'home-program',
-              '実行プログラム',
-              'ここでファイルを切り替えます。未セットならカスタマイズで装着しましょう。',
+              tr('実行プログラム', 'Program to run'),
+              tr(
+                'ここでファイルを切り替えます。未セットならカスタマイズで装着しましょう。',
+                'Switch files here. If none is set, fit one in Customize.',
+              ),
             ),
-            Tip('startFloorPicker', '開始階層', '10階を越えると、通過した10階ごとの地点から再開できます。'),
-            Tip('dive', 'ダイブ開始', 'セットした順にチップが自動実行されます。制限時間内に敵を倒しましょう。'),
-            Tip('dailyBonus', 'デイリーボーナス', '1日1回、ゴールドを受け取れます。'),
+            Tip(
+              'startFloorPicker',
+              tr('開始階層', 'Start floor'),
+              tr(
+                '10階を越えると、通過した10階ごとの地点から再開できます。',
+                'Past B10, you can restart from every 10th floor you have passed.',
+              ),
+            ),
+            Tip(
+              'dive',
+              tr('ダイブ開始', 'Start dive'),
+              tr(
+                'セットした順にチップが自動実行されます。制限時間内に敵を倒しましょう。',
+                'Chips run automatically in order. Beat the enemy before time runs out.',
+              ),
+            ),
+            Tip(
+              'dailyBonus',
+              tr('デイリーボーナス', 'Daily bonus'),
+              tr('1日1回、ゴールドを受け取れます。', 'Get gold once a day.'),
+            ),
           ],
           gold: game.gold,
           chips: game.chips,
           action: IconButton(
-            tooltip: '設定',
+            tooltip: tr('設定', 'Settings'),
             icon: const Icon(Icons.settings_outlined),
             visualDensity: VisualDensity.compact,
             onPressed: () => Navigator.of(
@@ -91,7 +113,7 @@ class HomeScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '実行プログラム',
+                                    tr('実行プログラム', 'Program to run'),
                                     style: TextStyle(
                                       color: p.muted,
                                       fontSize: 11,
@@ -99,7 +121,7 @@ class HomeScreen extends StatelessWidget {
                                   ),
                                   Text(
                                     runFiles.isEmpty
-                                        ? '未セット'
+                                        ? tr('未セット', 'Not set')
                                         : game.selectedProgram!.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -146,12 +168,18 @@ class HomeScreen extends StatelessWidget {
                               fit: BoxFit.scaleDown,
                               child: PriceLabel(
                                 dailyBonusGold,
-                                prefix: '${adPrefix(game)}デイリーボーナス',
+                                prefix: tr(
+                                  '${adPrefix(game)}デイリーボーナス',
+                                  '${adPrefix(game)}Daily bonus',
+                                ),
                                 reward: true,
                               ),
                             )
-                          : const Text(
-                              'デイリーボーナス受け取り済み（0時に回復）',
+                          : Text(
+                              tr(
+                                'デイリーボーナス受け取り済み（0時に回復）',
+                                'Daily bonus claimed (resets at midnight)',
+                              ),
                               style: TextStyle(fontSize: Fs.body),
                             ),
                     ),
@@ -180,7 +208,12 @@ class HomeScreen extends StatelessWidget {
                                 ),
                               );
                             },
-                      label: Text('ダイブ開始（${floorLabel(startFloor)}から）'),
+                      label: Text(
+                        tr(
+                          'ダイブ開始（${floorLabel(startFloor)}から）',
+                          'Start dive (from ${floorLabel(startFloor)})',
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -201,11 +234,18 @@ class HomeScreen extends StatelessWidget {
           shrinkWrap: true,
           children: [
             ListTile(
-              title: const Text('実行プログラムを選択'),
+              title: Text(tr('実行プログラムを選択', 'Select a program to run')),
               trailing: Text('RAM ${gb(game.maxRamGb)}GB'),
             ),
             if (game.files.isEmpty)
-              const ListTile(title: Text('プログラム画面でファイルを作成してください')),
+              ListTile(
+                title: Text(
+                  tr(
+                    'プログラム画面でファイルを作成してください',
+                    'Create a file on the Program screen',
+                  ),
+                ),
+              ),
             for (final f in game.files)
               Builder(
                 builder: (_) {
@@ -261,8 +301,11 @@ class _StartFloorPicker extends StatelessWidget {
       children: [
         Text(
           options.length > 1
-              ? 'スタート階層'
-              : 'スタート階層（${floorLabel(startFloorStep)}を越えると$startFloorStep階単位で選べます）',
+              ? tr('スタート階層', 'Start floor')
+              : tr(
+                  'スタート階層（${floorLabel(startFloorStep)}を越えると$startFloorStep階単位で選べます）',
+                  'Start floor (past ${floorLabel(startFloorStep)}, pick in steps of $startFloorStep)',
+                ),
           style: TextStyle(fontSize: Fs.caption, color: p.muted),
         ),
         const SizedBox(height: 4),

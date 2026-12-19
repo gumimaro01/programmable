@@ -4,6 +4,7 @@ import 'balance.dart';
 import 'blocks.dart';
 import 'hardware.dart';
 import 'program.dart';
+import '../l10n/l10n.dart';
 
 /// Something that happened during a tick, for the UI log.
 class BattleEvent {
@@ -251,7 +252,11 @@ class ProgramRunner {
     final eff = _effective;
     final viaLoop = current.isLoop;
     final prefix = viaLoop ? '${current.label}→' : '';
-    if (eff == null) return BattleEvent('${current.label}（対象なし）');
+    if (eff == null) {
+      return BattleEvent(
+        tr('${current.label}（対象なし）', '${current.label} (no target)'),
+      );
+    }
     final lv = _effectiveLevel;
     if (eff.isAction) {
       final power = eff.powerAt(lv);
@@ -293,7 +298,12 @@ class ProgramRunner {
         warmUp,
         math.min(eff.capAt(lv), warmUp + eff.perUnitAt(lv)),
       );
-      return BattleEvent('$prefix${eff.label}：処理速度+${_pct(warmUp)}（この階層）');
+      return BattleEvent(
+        tr(
+          '$prefix${eff.label}：処理速度+${_pct(warmUp)}（この階層）',
+          '$prefix${eff.label}: Speed +${_pct(warmUp)} (this floor)',
+        ),
+      );
     }
     if (eff.effect == BlockEffect.firewall) {
       return ShieldCharge(eff, eff.shieldCapAt(lv), viaLoop: viaLoop);
@@ -316,16 +326,29 @@ class ProgramRunner {
       // Copies of a chip that does not say it stacks never add up.
       final held = _pendingOnce[eff];
       if (held != null && held >= lv) {
-        return BattleEvent('$prefix${eff.label}：効果は重複しない');
+        return BattleEvent(
+          tr(
+            '$prefix${eff.label}：効果は重複しない',
+            '$prefix${eff.label}: does not stack',
+          ),
+        );
       }
       _pendingOnce[eff] = lv;
     }
     final parts = [
-      if (powerBonus != 0) '威力${_signed(powerBonus)}',
-      if (speedBonus != 0) '処理速度${_signed(speedBonus)}',
-      if (eff.extraHits != 0) 'ヒット+${eff.extraHits}',
+      if (powerBonus != 0)
+        tr('威力${_signed(powerBonus)}', 'Power ${_signed(powerBonus)}'),
+      if (speedBonus != 0)
+        tr('処理速度${_signed(speedBonus)}', 'Speed ${_signed(speedBonus)}'),
+      if (eff.extraHits != 0)
+        tr('ヒット+${eff.extraHits}', 'Hits +${eff.extraHits}'),
     ];
-    return BattleEvent('$prefix${eff.label}：次の攻撃 ${parts.join('、')}');
+    return BattleEvent(
+      tr(
+        '$prefix${eff.label}：次の攻撃 ${parts.join('、')}',
+        '$prefix${eff.label}: next attack ${parts.join(', ')}',
+      ),
+    );
   }
 
   static String _pct(double v) => '${(v * 100).round()}%';
@@ -356,7 +379,9 @@ class BattleEngine {
          if (files.length == 1) ProgramRunner(files.single, hardware.cpuSpeed),
        ] {
     if (files.length != 1) {
-      throw ArgumentError('実行するプログラムファイルを1つ選択してください');
+      throw ArgumentError(
+        tr('実行するプログラムファイルを1つ選択してください', 'Select one program file to run'),
+      );
     }
     final file = files.single;
     final errors = file.validate(
@@ -516,7 +541,14 @@ class BattleEngine {
       if (timeLeft <= 1e-9 && state == BattleState.running) {
         timeLeft = 0;
         state = BattleState.timeOver;
-        events.add(BattleEvent('タイムオーバー（${floorLabel(floor)}）'));
+        events.add(
+          BattleEvent(
+            tr(
+              'タイムオーバー（${floorLabel(floor)}）',
+              'Time over (${floorLabel(floor)})',
+            ),
+          ),
+        );
       }
     }
     return events;
@@ -553,7 +585,7 @@ class BattleEngine {
   }
 
   void _act(ActionRun run, List<BattleEvent> events) {
-    final prefix = run.viaLoop ? 'ループ→' : '';
+    final prefix = run.viaLoop ? tr('ループ→', 'Loop→') : '';
     final bonus = run.powerFactor != 1 ? ' x${_fmt(run.powerFactor)}' : '';
     final b = run.block;
     if (b.effect == BlockEffect.virus) {
@@ -562,9 +594,16 @@ class BattleEngine {
         _dots.add(_Dot(b, dmg, b.ticks, b.interval));
       }
       final n = run.hits > 1 ? ' x${run.hits}' : '';
-      final every = b.interval == 1 ? '毎秒' : '${_fmt(b.interval)}秒ごと';
+      final every = b.interval == 1
+          ? tr('毎秒', 'every second')
+          : tr('${_fmt(b.interval)}秒ごと', 'every ${_fmt(b.interval)}s');
       events.add(
-        BattleEvent('$prefix${b.label}$bonus$n：$every$dmg DMG×${b.ticks}'),
+        BattleEvent(
+          tr(
+            '$prefix${b.label}$bonus$n：$every$dmg DMG×${b.ticks}',
+            '$prefix${b.label}$bonus$n: $dmg DMG $every ×${b.ticks}',
+          ),
+        ),
       );
       return;
     }
@@ -590,14 +629,20 @@ class BattleEngine {
   }
 
   void _chargeShield(ShieldCharge c, List<BattleEvent> events) {
-    final prefix = c.viaLoop ? 'ループ→' : '';
+    final prefix = c.viaLoop ? tr('ループ→', 'Loop→') : '';
     final before = shields;
     shields = math.max(shields, math.min(c.cap, shields + 1));
     events.add(
       BattleEvent(
         shields > before
-            ? '$prefix${c.block.label}：シールド$shields'
-            : '$prefix${c.block.label}：シールドは最大（$shields）',
+            ? tr(
+                '$prefix${c.block.label}：シールド$shields',
+                '$prefix${c.block.label}: shield $shields',
+              )
+            : tr(
+                '$prefix${c.block.label}：シールドは最大（$shields）',
+                '$prefix${c.block.label}: shields at max ($shields)',
+              ),
       ),
     );
   }
@@ -611,7 +656,7 @@ class BattleEngine {
         for (final r in runners) {
           r.rate = 1;
         }
-        events.add(const BattleEvent('クロックダウン解除'));
+        events.add(BattleEvent(tr('クロックダウン解除', 'Clock Down ended')));
       }
     }
     if (corruptLeft > 0) {
@@ -621,7 +666,9 @@ class BattleEngine {
         for (final r in runners) {
           r.corrupted.clear();
         }
-        events.add(const BattleEvent('データ破損から復旧'));
+        events.add(
+          BattleEvent(tr('データ破損から復旧', 'Recovered from Data Corruption')),
+        );
       }
     }
     final t = nextSkillIn;
@@ -637,10 +684,20 @@ class BattleEngine {
   }
 
   void _useSkill(DisruptSkill skill, List<BattleEvent> events) {
-    final who = '${rank.label}の${skill.label}';
+    final who = tr(
+      '${rank.label}の${skill.label}',
+      '${rank.label}\'s ${skill.label}',
+    );
     if (shields > 0) {
       shields--;
-      events.add(BattleEvent('$who → ファイアウォールで防いだ（シールド$shields）'));
+      events.add(
+        BattleEvent(
+          tr(
+            '$who → ファイアウォールで防いだ（シールド$shields）',
+            '$who → blocked by Firewall (shield $shields)',
+          ),
+        ),
+      );
       return;
     }
     switch (skill) {
@@ -648,14 +705,28 @@ class BattleEngine {
         for (final r in runners) {
           r.frozen = math.max(r.frozen, freezeSeconds);
         }
-        events.add(BattleEvent('$who：${_fmt(freezeSeconds)}秒間 処理停止'));
+        events.add(
+          BattleEvent(
+            tr(
+              '$who：${_fmt(freezeSeconds)}秒間 処理停止',
+              '$who: processing stopped for ${_fmt(freezeSeconds)}s',
+            ),
+          ),
+        );
       case DisruptSkill.clockDown:
         clockDownLeft = clockDownSeconds;
         for (final r in runners) {
           r.rate = clockDownSpeedFactor;
         }
         final slow = ((1 - clockDownSpeedFactor) * 100).round();
-        events.add(BattleEvent('$who：${_fmt(clockDownSeconds)}秒間 処理速度-$slow%'));
+        events.add(
+          BattleEvent(
+            tr(
+              '$who：${_fmt(clockDownSeconds)}秒間 処理速度-$slow%',
+              '$who: speed -$slow% for ${_fmt(clockDownSeconds)}s',
+            ),
+          ),
+        );
       case DisruptSkill.corrupt:
         final hit = [
           for (final r in runners)
@@ -666,23 +737,32 @@ class BattleEngine {
         events.add(
           BattleEvent(
             hit.isEmpty
-                ? '$who：破損できるチップがない'
-                : '$who：${_fmt(corruptSeconds)}秒間 ${hit.join('、')}の威力-$pct%',
+                ? tr('$who：破損できるチップがない', '$who: no chip to corrupt')
+                : tr(
+                    '$who：${_fmt(corruptSeconds)}秒間 ${hit.join('、')}の威力-$pct%',
+                    '$who: ${hit.join(', ')} power -$pct% for ${_fmt(corruptSeconds)}s',
+                  ),
           ),
         );
     }
   }
 
   void _extendTime(TimeBonus t, List<BattleEvent> events) {
-    final prefix = t.viaLoop ? 'ループ→' : '';
+    final prefix = t.viaLoop ? tr('ループ→', 'Loop→') : '';
     final add = math.max(0.0, math.min(t.seconds, t.cap - _extraTime));
     _extraTime += add;
     timeLeft += add;
     events.add(
       BattleEvent(
         add > 0
-            ? '$prefix${t.block.label}：制限時間+${_fmt(add)}秒'
-            : '$prefix${t.block.label}：この階層ではもう延長できない',
+            ? tr(
+                '$prefix${t.block.label}：制限時間+${_fmt(add)}秒',
+                '$prefix${t.block.label}: time limit +${_fmt(add)}s',
+              )
+            : tr(
+                '$prefix${t.block.label}：この階層ではもう延長できない',
+                '$prefix${t.block.label}: no more extensions on this floor',
+              ),
       ),
     );
   }
@@ -699,7 +779,11 @@ class BattleEngine {
     final over = damage - enemyHp;
     enemyHp = math.max(0, enemyHp - damage);
     if (enemyHp > 0) return;
-    events.add(BattleEvent('${floorLabel(floor)} 撃破'));
+    events.add(
+      BattleEvent(
+        tr('${floorLabel(floor)} 撃破', '${floorLabel(floor)} cleared'),
+      ),
+    );
     if (singleFloor || floor >= maxFloor) {
       state = BattleState.cleared;
       return;
@@ -708,7 +792,9 @@ class BattleEngine {
     // unless the hit carries it past a normal enemy.
     _enterFloor(floor + 1);
     if (carry && over > 0 && beaten == EnemyRank.normal) {
-      events.add(BattleEvent('貫通 → $over DMG', damage: over));
+      events.add(
+        BattleEvent(tr('貫通 → $over DMG', 'Pierce → $over DMG'), damage: over),
+      );
       _hit(over, events, carry: true);
     }
   }

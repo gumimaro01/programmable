@@ -11,6 +11,7 @@ import 'part_icons.dart';
 import 'device_case.dart';
 
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 const _powerTint = Color(0xffffc772);
 
@@ -72,7 +73,9 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
     final target = _replacing;
     final p = context.pal;
     final spares = kind == null ? <OwnedPart>[] : game.rig.spare(kind);
-    final title = program ? 'プログラム' : '所持 ${kind!.label}';
+    final title = program
+        ? tr('プログラム', 'Program')
+        : tr('所持 ${kind!.label}', 'Owned ${kind.label}');
     return Material(
       color: p.surface,
       elevation: 8,
@@ -99,7 +102,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                 ),
                 IconButton(
                   onPressed: _close,
-                  tooltip: '閉じる',
+                  tooltip: tr('閉じる', 'Close'),
                   icon: const Icon(Icons.close, size: 18),
                 ),
               ],
@@ -108,22 +111,30 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               TextButton(
                 onPressed: () =>
                     _finish(game.removePart(target), removing: true),
-                child: const Text('外す'),
+                child: Text(tr('外す', 'Remove')),
               ),
             if (program && game.selectedProgram != null)
               TextButton(
                 onPressed: () =>
                     _finish(game.selectProgram(null), removing: true),
-                child: const Text('解除'),
+                child: Text(tr('解除', 'Unset')),
               ),
-            if (program) Text('合計 ${gb(game.maxRamGb)}GB'),
+            if (program)
+              Text(
+                tr('合計 ${gb(game.maxRamGb)}GB', 'Total ${gb(game.maxRamGb)}GB'),
+              ),
             if (program)
               Expanded(
                 child: ListView(
                   primary: false,
                   children: [
                     if (game.files.isEmpty)
-                      const Text('プログラム画面でファイルを作成してください。'),
+                      Text(
+                        tr(
+                          'プログラム画面でファイルを作成してください。',
+                          'Create a file on the Program screen.',
+                        ),
+                      ),
                     for (final file in game.files)
                       ListTile(
                         key: file == game.files.first
@@ -137,9 +148,12 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                           style: const TextStyle(fontSize: 11),
                         ),
                         subtitle: game.isOverRam(file)
-                            ? Text("RAM超過", style: TextStyle(color: p.danger))
+                            ? Text(
+                                tr("RAM超過", 'Over RAM'),
+                                style: TextStyle(color: p.danger),
+                              )
                             : game.selectedProgram == file
-                            ? const Text('セット済み')
+                            ? Text(tr('セット済み', 'Set'))
                             : null,
                         selected: game.selectedProgram == file,
                         onTap: () {
@@ -166,8 +180,11 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                             heightFactor: 1,
                             child: Text(
                               candidates.isNotEmpty
-                                  ? 'ここで離すと取り外し'
-                                  : '予備がありません。ショップで購入できます。',
+                                  ? tr('ここで離すと取り外し', 'Drop here to remove')
+                                  : tr(
+                                      '予備がありません。ショップで購入できます。',
+                                      'No spares. You can buy them in the Shop.',
+                                    ),
                               style: TextStyle(fontSize: 12, color: p.muted),
                             ),
                           )
@@ -185,8 +202,10 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                                       sp,
                                       replacing: target,
                                     ),
-                                    hint:
-                                        '${sp.spec.powerText} ・ アイコンをドラッグ、またはタップで${target == null ? '装着' : '交換'}',
+                                    hint: tr(
+                                      '${sp.spec.powerText} ・ アイコンをドラッグ、またはタップで${target == null ? '装着' : '交換'}',
+                                      '${sp.spec.powerText} · Drag the icon, or tap to ${target == null ? 'fit' : 'swap'}',
+                                    ),
                                     onTap: () => _finish(
                                       game.fitPart(sp, replacing: target),
                                     ),
@@ -216,9 +235,9 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'プログラムセット',
+                  tr('プログラムセット', 'Program'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 12,
@@ -275,7 +294,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          file?.name ?? 'プログラムを選択',
+                          file?.name ?? tr('プログラムを選択', 'Select a program'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -318,17 +337,41 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ScreenHeader(
-          title: 'カスタマイズ',
+          title: tr('カスタマイズ', 'Customize'),
           gold: game.gold,
-          help: const [
-            Tip('spec-power', '消費電力', 'オレンジのバーは使用中の電力です。上限を超える場合は電源を交換します。'),
+          help: [
+            Tip(
+              'spec-power',
+              tr('消費電力', 'Power draw'),
+              tr(
+                'オレンジのバーは使用中の電力です。上限を超える場合は電源を交換します。',
+                'The orange bar is the power in use. To go over the limit, swap the PSU.',
+              ),
+            ),
             Tip(
               'system-board',
-              'パーツを装着',
-              'CPUは処理速度、RAMは合計容量、SSDはセット枠を決めます。枠をタップし、反対側の一覧からドラッグして交換します。',
+              tr('パーツを装着', 'Fit parts'),
+              tr(
+                'CPUは処理速度、RAMは合計容量、SSDはセット枠を決めます。枠をタップし、反対側の一覧からドラッグして交換します。',
+                'The CPU sets the speed, RAM the total capacity and the SSD the chip slots. Tap a slot, then drag from the list on the other side to swap.',
+              ),
             ),
-            Tip('program-slot-0', 'プログラム', 'ここからデバイスにセットするファイルを1本選べます。'),
-            Tip('power-bay', '電源', '電源の容量が全パーツの消費電力の上限です。最上位の電源は1100Wです。'),
+            Tip(
+              'program-slot-0',
+              tr('プログラム', 'Program'),
+              tr(
+                'ここからデバイスにセットするファイルを1本選べます。',
+                'Pick the one file the device runs here.',
+              ),
+            ),
+            Tip(
+              'power-bay',
+              tr('電源', 'PSU'),
+              tr(
+                '電源の容量が全パーツの消費電力の上限です。最上位の電源は1100Wです。',
+                'The PSU capacity caps the power of all parts. The top PSU gives 1100W.',
+              ),
+            ),
           ],
         ),
         Expanded(
@@ -344,7 +387,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                       children: [
                         Meter(
                           key: const Key('spec-power'),
-                          label: 'SPEC 消費電力',
+                          label: tr('SPEC 消費電力', 'SPEC Power'),
                           color: _powerTint,
                           valueText: '${game.powerUsed}W / ${game.powerLimit}W',
                           value: game.powerUsed / game.powerLimit,
@@ -355,7 +398,10 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                           children: [
                             _spec('CPU', '${hw.cpuSpeed.toStringAsFixed(1)}x'),
                             _spec('RAM', '${gb(hw.totalRamGb)}GB'),
-                            _spec('SSD容量', '${hw.ssdBlocks}チップ'),
+                            _spec(
+                              tr('SSD容量', 'SSD'),
+                              tr('${hw.ssdBlocks}チップ', '${hw.ssdBlocks} chips'),
+                            ),
                             _spec('GPU', '—'),
                           ],
                         ),
@@ -478,7 +524,10 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '${kind.label} スロット ${rig.fitted(kind).length}/${rig.board.slotsFor(kind)}',
+          tr(
+            '${kind.label} スロット ${rig.fitted(kind).length}/${rig.board.slotsFor(kind)}',
+            '${kind.label} slots ${rig.fitted(kind).length}/${rig.board.slotsFor(kind)}',
+          ),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 11,
@@ -611,7 +660,7 @@ class _DragFeedback extends StatelessWidget {
   }
 }
 
-/// A slot on the HARD: shows the fitted part (draggable) or '装着する', and
+/// A slot on the HARD: shows the fitted part (draggable) or tr('装着する', 'Fit'), and
 /// takes a part of its kind dropped on it. The frame turns the accent
 /// colour when the drop would work, red when it would not.
 class _Slot extends StatelessWidget {
@@ -635,7 +684,9 @@ class _Slot extends StatelessWidget {
   String? _dropError(OwnedPart d) {
     final rig = game.rig;
     if (rig.isFitted(d)) {
-      return part == null ? '装着済み' : null; // fitted onto fitted: swap
+      return part == null
+          ? tr('装着済み', 'Fitted')
+          : null; // fitted onto fitted: swap
     }
     return rig.fitError(d, replacing: part);
   }
@@ -652,8 +703,8 @@ class _Slot extends StatelessWidget {
         final tile = _SlotTile(
           kind: kind,
           spec: fitted?.spec,
-          label: fitted?.spec.label ?? '装着する',
-          sub: fitted?.spec.powerText ?? '空き',
+          label: fitted?.spec.label ?? tr('装着する', 'Fit'),
+          sub: fitted?.spec.powerText ?? tr('空き', 'Empty'),
           filled: fitted != null,
           hover: hover == null
               ? (selected ? true : null)

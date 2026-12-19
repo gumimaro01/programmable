@@ -10,19 +10,31 @@ import '../game/game_state.dart';
 import '../services/services.dart';
 import '../services/transfer_service.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// Data transfer by ID (引き継ぎ, spec on Notion, 5.7).
 
 /// Draft notice about saving and transfer (spec 5.7, 【案】; the owner
 /// rewrites the final wording).
-const dataNotice =
-    'ゲームのデータはこの端末に保存されます。端末の紛失・故障、アプリの削除などでデータが消えた場合、'
-    '事前に引き継ぎの操作をしていないと復元できません。お問い合わせいただいても、運営ではデータを戻すことができません。\n'
-    '機種変更のときは、設定 →「引き継ぎ」で表示される引き継ぎ ID を、コピーやメモで必ず控えてください。'
-    'ID を知っている人は誰でもデータを引き継げるので、人に見せないでください。\n'
-    'ゲームの進行データは、iPhone と Android の間でも引き継げます。\n'
-    '広告除去の購入は、同じ Apple ID／Google アカウントでサインインし、設定 →「購入を復元」から戻せます。'
-    'ゲームの進行データとは別に扱われ、iPhone と Android の間では引き継げません。';
+String get dataNotice => tr(
+  'ゲームのデータはこの端末に保存されます。端末の紛失・故障、アプリの削除などでデータが消えた場合、'
+      '事前に引き継ぎの操作をしていないと復元できません。お問い合わせいただいても、運営ではデータを戻すことができません。\n'
+      '機種変更のときは、設定 →「引き継ぎ」で表示される引き継ぎ ID を、コピーやメモで必ず控えてください。'
+      'ID を知っている人は誰でもデータを引き継げるので、人に見せないでください。\n'
+      'ゲームの進行データは、iPhone と Android の間でも引き継げます。\n'
+      '広告除去の購入は、同じ Apple ID／Google アカウントでサインインし、設定 →「購入を復元」から戻せます。'
+      'ゲームの進行データとは別に扱われ、iPhone と Android の間では引き継げません。',
+  'Game data is saved on this device. If it is lost, for example because the '
+      'device is lost or broken or the app is deleted, it cannot be restored '
+      'unless you started a transfer beforehand. Support cannot restore your data.\n'
+      'When you change devices, copy or write down the transfer ID shown under '
+      'Settings → "Transfer". Anyone who knows the ID can take over the data, so '
+      'do not show it to others.\n'
+      'Game progress can be transferred between iPhone and Android.\n'
+      'The ad removal purchase comes back via Settings → "Restore purchases" when '
+      'you sign in with the same Apple ID / Google account. It is handled '
+      'separately from game progress and cannot move between iPhone and Android.',
+);
 
 /// 引き継ぎ button: confirm, upload, then lock this device on the ID
 /// screen. Upload failures leave the device unlocked.
@@ -36,19 +48,23 @@ Future<void> startTransfer(BuildContext context, GameState game) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('引き継ぎを開始しますか？'),
-      content: const Text(
-        '開始すると、この端末のデータをサーバーに保存し、引き継ぎ ID を表示します。\n'
-        'これ以降、引き継ぎが終わるまでこの端末ではゲームを操作できなくなります。',
+      title: Text(tr('引き継ぎを開始しますか？', 'Start the transfer?')),
+      content: Text(
+        tr(
+          '開始すると、この端末のデータをサーバーに保存し、引き継ぎ ID を表示します。\n'
+              'これ以降、引き継ぎが終わるまでこの端末ではゲームを操作できなくなります。',
+          'This saves the data on this device to the server and shows a transfer ID.\n'
+              'Until the transfer is done, you cannot play on this device.',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('いいえ'),
+          child: Text(tr('いいえ', 'No')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('はい'),
+          child: Text(tr('はい', 'Yes')),
         ),
       ],
     ),
@@ -59,7 +75,9 @@ Future<void> startTransfer(BuildContext context, GameState game) async {
   try {
     await transfer.upload(id, game.toJson(forTransfer: true));
   } on TransferException {
-    messenger.showSnackBar(const SnackBar(content: Text('通信できませんでした')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr('通信できませんでした', 'Could not connect'))),
+    );
     return;
   }
   game.beginTransfer(id);
@@ -109,7 +127,9 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
     setState(() {
       _busy = false;
       if (!quiet) {
-        _message = failed ? '通信できませんでした' : 'まだ引き継がれていません';
+        _message = failed
+            ? tr('通信できませんでした', 'Could not connect')
+            : tr('まだ引き継がれていません', 'Not transferred yet');
       }
     });
     if (failed || upload != null) return;
@@ -117,8 +137,10 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('引き継ぎが完了しました'),
-        content: const Text('この端末のデータは消去されます。'),
+        title: Text(tr('引き継ぎが完了しました', 'Transfer complete')),
+        content: Text(
+          tr('この端末のデータは消去されます。', 'The data on this device will be erased.'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -136,7 +158,7 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
     final game = GameScope.of(context);
     final id = game.pendingTransferId;
     if (normalizeTransferId(_cancelId.text) != id || id == null) {
-      setState(() => _message = 'ID が違います');
+      setState(() => _message = tr('ID が違います', 'Wrong ID'));
       return;
     }
     setState(() => _busy = true);
@@ -146,7 +168,7 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _message = '通信できませんでした';
+          _message = tr('通信できませんでした', 'Could not connect');
         });
       }
       return;
@@ -167,13 +189,16 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ScreenHeader(
-                title: '引き継ぎ',
+              ScreenHeader(
+                title: tr('引き継ぎ', 'Transfer'),
                 help: [
                   Tip(
                     'transferId',
-                    '引き継ぎID',
-                    'コピーして新端末の設定から入力します。他の人には共有しないでください。',
+                    tr('引き継ぎID', 'Transfer ID'),
+                    tr(
+                      'コピーして新端末の設定から入力します。他の人には共有しないでください。',
+                      'Copy it and enter it in Settings on the new device. Do not share it with others.',
+                    ),
                   ),
                 ],
               ),
@@ -181,8 +206,8 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    const Text(
-                      '引き継ぎ ID',
+                    Text(
+                      tr('引き継ぎ ID', 'Transfer ID'),
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
@@ -200,12 +225,14 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                             ),
                           ),
                           IconButton(
-                            tooltip: 'コピー',
+                            tooltip: tr('コピー', 'Copy'),
                             icon: const Icon(Icons.copy),
                             onPressed: () {
                               Clipboard.setData(ClipboardData(text: id));
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('コピーしました')),
+                                SnackBar(
+                                  content: Text(tr('コピーしました', 'Copied')),
+                                ),
                               );
                             },
                           ),
@@ -213,17 +240,26 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      '新しい端末でアプリを入れ、設定の「ID を入力して引き継ぐ」にこの ID を入力してください。\n'
-                      'この ID は人に見せないでください。\n'
-                      'ID をメモに控えてください。\n'
-                      '引き継ぎが終わるまで、この端末ではゲームを操作できません。',
+                    Text(
+                      tr(
+                        '新しい端末でアプリを入れ、設定の「ID を入力して引き継ぐ」にこの ID を入力してください。\n'
+                            'この ID は人に見せないでください。\n'
+                            'ID をメモに控えてください。\n'
+                            '引き継ぎが終わるまで、この端末ではゲームを操作できません。',
+                        'Install the app on the new device and enter this ID under Settings → "Enter an ID to transfer".\n'
+                            'Do not show this ID to others.\n'
+                            'Write the ID down.\n'
+                            'Until the transfer is done, you cannot play on this device.',
+                      ),
                       style: TextStyle(fontSize: Fs.body),
                     ),
                     if (local) ...[
                       const SizedBox(height: 8),
                       Text(
-                        '（仮）サーバーが未設定のため、データはこのアプリの中にだけ保存されています。',
+                        tr(
+                          '（仮）サーバーが未設定のため、データはこのアプリの中にだけ保存されています。',
+                          '(Placeholder) No server is set up, so the data is only saved inside this app.',
+                        ),
                         style: TextStyle(fontSize: Fs.caption, color: p.danger),
                       ),
                     ],
@@ -231,7 +267,12 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                     FilledButton(
                       style: primaryButton(),
                       onPressed: _busy ? null : _check,
-                      child: const Text('引き継ぎが終わったか確認'),
+                      child: Text(
+                        tr(
+                          '引き継ぎが終わったか確認',
+                          'Check whether the transfer is done',
+                        ),
+                      ),
                     ),
                     if (_message != null) ...[
                       const SizedBox(height: 12),
@@ -241,14 +282,18 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                       ),
                     ],
                     const SizedBox(height: 24),
-                    const Text(
-                      'この端末に戻す',
+                    Text(
+                      tr('この端末に戻す', 'Bring it back to this device'),
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '同じ ID を入力すると、この端末で続きから遊べます。'
-                      'その ID は使えなくなり、別の端末では引き継げません。',
+                      tr(
+                        '同じ ID を入力すると、この端末で続きから遊べます。'
+                            'その ID は使えなくなり、別の端末では引き継げません。',
+                        'Enter the same ID to keep playing on this device. '
+                            'The ID then stops working and cannot be used on another device.',
+                      ),
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                     const SizedBox(height: 8),
@@ -264,7 +309,9 @@ class _TransferLockScreenState extends State<TransferLockScreen> {
                     OutlinedButton(
                       style: secondaryButton(),
                       onPressed: _busy ? null : _cancel,
-                      child: const Text('この端末に戻す'),
+                      child: Text(
+                        tr('この端末に戻す', 'Bring it back to this device'),
+                      ),
                     ),
                   ],
                 ),
@@ -326,12 +373,23 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
     final game = GameScope.of(context);
     final transfer = ServicesScope.of(context).transfer;
     if (game.transferInputLocked) {
-      setState(() => _message = '入力の失敗が続いたため、1時間後にお試しください');
+      setState(
+        () => _message = tr(
+          '入力の失敗が続いたため、1時間後にお試しください',
+          'Too many failed attempts. Please try again in an hour',
+        ),
+      );
       return;
     }
     final id = normalizeTransferId(_id.text);
     if (id == null) {
-      _fail(game, 'ID の形が正しくありません（英数字16文字）');
+      _fail(
+        game,
+        tr(
+          'ID の形が正しくありません（英数字16文字）',
+          'The ID format is wrong (16 letters and digits)',
+        ),
+      );
       return;
     }
     setState(() {
@@ -344,13 +402,13 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
     } on TransferException {
       setState(() {
         _busy = false;
-        _message = '通信できませんでした';
+        _message = tr('通信できませんでした', 'Could not connect');
       });
       return;
     }
     if (!mounted) return;
     if (upload == null) {
-      _fail(game, 'この ID は使えません');
+      _fail(game, tr('この ID は使えません', 'This ID cannot be used'));
       return;
     }
     // Read the data before anything is written, so a bad upload changes
@@ -361,7 +419,10 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
     } on Object {
       setState(() {
         _busy = false;
-        _message = 'このデータは読み込めません。アプリを最新版に更新してください';
+        _message = tr(
+          'このデータは読み込めません。アプリを最新版に更新してください',
+          'This data cannot be read. Please update the app',
+        );
       });
       return;
     }
@@ -369,24 +430,24 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('このデータを引き継ぎますか？'),
+        title: Text(tr('このデータを引き継ぎますか？', 'Transfer this data?')),
         content: Text(
-          '最高到達 ${floorLabel(preview.bestFloor)}\n'
-          'ゴールド ${withCommas(preview.gold)}\n'
-          'メタル ${preview.chips}\n'
-          '保存日時 ${saved.year}/${saved.month}/${saved.day} '
+          '${tr('最高到達', 'Deepest')} ${floorLabel(preview.bestFloor)}\n'
+          '${tr('ゴールド', 'Gold')} ${withCommas(preview.gold)}\n'
+          '${tr('メタル', 'Metal')} ${preview.chips}\n'
+          '${tr('保存日時', 'Saved')} ${saved.year}/${saved.month}/${saved.day} '
           '${saved.hour.toString().padLeft(2, '0')}:'
           '${saved.minute.toString().padLeft(2, '0')}\n\n'
-          'この端末の今のデータは上書きされます。',
+          '${tr('この端末の今のデータは上書きされます。', 'The current data on this device will be overwritten.')}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('やめる'),
+            child: Text(tr('やめる', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('引き継ぐ'),
+            child: Text(tr('引き継ぐ', 'Transfer')),
           ),
         ],
       ),
@@ -401,14 +462,15 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
     } on TransferException {
       setState(() {
         _busy = false;
-        _message = '通信できませんでした';
+        _message = tr('通信できませんでした', 'Could not connect');
       });
       return;
     }
     game.restoreFromTransfer(upload.data);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('引き継ぎが完了しました')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('引き継ぎが完了しました', 'Transfer complete'))),
+    );
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
@@ -422,16 +484,19 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
           children: [
             ScreenHeader(
               leading: IconButton(
-                tooltip: '戻る',
+                tooltip: tr('戻る', 'Back'),
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => Navigator.of(context).pop(),
               ),
-              title: 'ID を入力して引き継ぐ',
-              help: const [
+              title: tr('ID を入力して引き継ぐ', 'Enter an ID to transfer'),
+              help: [
                 Tip(
                   'restoreIdField',
-                  'IDを入力',
-                  '前の端末で発行されたIDを入力し、移行元のデータを確認してから引き継いでください。',
+                  tr('IDを入力', 'Enter the ID'),
+                  tr(
+                    '前の端末で発行されたIDを入力し、移行元のデータを確認してから引き継いでください。',
+                    'Enter the ID from your old device, check its data, then transfer.',
+                  ),
                 ),
               ],
             ),
@@ -439,9 +504,13 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const Text(
-                    '前の端末の引き継ぎ画面に表示された ID を入力してください。'
-                    'ハイフンは省略できます。',
+                  Text(
+                    tr(
+                      '前の端末の引き継ぎ画面に表示された ID を入力してください。'
+                          'ハイフンは省略できます。',
+                      'Enter the ID shown on the transfer screen of your old device. '
+                          'Hyphens are optional.',
+                    ),
                     style: TextStyle(fontSize: Fs.body),
                   ),
                   const SizedBox(height: 12),
@@ -457,7 +526,7 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
                   FilledButton(
                     style: primaryButton(),
                     onPressed: _busy ? null : _submit,
-                    child: const Text('確認'),
+                    child: Text(tr('確認', 'Check')),
                   ),
                   if (_message != null) ...[
                     const SizedBox(height: 12),

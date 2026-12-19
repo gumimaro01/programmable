@@ -20,6 +20,7 @@ import '../battle/blocks.dart';
 import 'result_screen.dart';
 import 'story_player.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// Records a finished run; see [GameState.recordRun].
 typedef RunEnd = RunReward Function(
@@ -553,22 +554,37 @@ class _BattleScreenState extends State<BattleScreen>
                             HelpButton([
                               Tip(
                                 'disruption-bar',
-                                '${floorLabel(e.floor)} の妨害',
+                                tr(
+                                  '${floorLabel(e.floor)} の妨害',
+                                  '${floorLabel(e.floor)} disruptions',
+                                ),
                                 e.nextSkill == null
-                                    ? 'この敵は妨害を使いません。中ボスは1種類、ボスは次の3種類の妨害を順番に使います。\n${DisruptSkill.values.map(disruptSummary).join("\n")}'
-                                    : '${bossSkillsFor(e.floor).map(disruptSummary).join("\n")}\nここで次の妨害と発動までの秒数を確認できます。',
+                                    ? tr(
+                                        'この敵は妨害を使いません。中ボスは1種類、ボスは次の3種類の妨害を順番に使います。\n${DisruptSkill.values.map(disruptSummary).join("\n")}',
+                                        'This enemy uses no disruptions. Mid-bosses use one kind; big bosses use these three in turn.\n${DisruptSkill.values.map(disruptSummary).join("\n")}',
+                                      )
+                                    : tr(
+                                        '${bossSkillsFor(e.floor).map(disruptSummary).join("\n")}\nここで次の妨害と発動までの秒数を確認できます。',
+                                        '${bossSkillsFor(e.floor).map(disruptSummary).join("\n")}\nHere you can see the next disruption and the seconds until it fires.',
+                                      ),
                               ),
                               for (final s in DisruptSkill.values)
                                 Tip('duel', s.label, disruptDetail(s)),
-                              const Tip(
+                              Tip(
                                 'disruption-bar',
-                                'シールド',
-                                'ファイアウォールで妨害を1回防げます。自機下のマークは受けている妨害と残り時間です。',
+                                tr('シールド', 'Shield'),
+                                tr(
+                                  'ファイアウォールで妨害を1回防げます。自機下のマークは受けている妨害と残り時間です。',
+                                  'Firewall blocks one disruption. The marks under your device show the disruptions on you and their time left.',
+                                ),
                               ),
-                              const Tip(
+                              Tip(
                                 'battle-controls',
-                                '速度と帰還',
-                                '速度を1倍・4倍に切り替えられます。帰還すると、それまでに倒した敵の報酬を受け取れます。',
+                                tr('速度と帰還', 'Speed and return'),
+                                tr(
+                                  '速度を1倍・4倍に切り替えられます。帰還すると、それまでに倒した敵の報酬を受け取れます。',
+                                  'Switch between x1 and x4 speed. Return to collect the rewards for the enemies beaten so far.',
+                                ),
                               ),
                             ]),
                           ],
@@ -594,7 +610,7 @@ class _BattleScreenState extends State<BattleScreen>
                           ),
                         ),
                         Meter(
-                          label: '残り時間',
+                          label: tr('残り時間', 'Time left'),
                           valueText:
                               '${e.timeLeft.toStringAsFixed(1)} / ${floorTimeLimit.toStringAsFixed(1)}s',
                           value: e.timeLeft / floorTimeLimit,
@@ -604,7 +620,7 @@ class _BattleScreenState extends State<BattleScreen>
                         const SizedBox(height: 4),
                         Meter(
                           key: const Key('battle-hp'),
-                          label: '敵HP',
+                          label: tr('敵HP', 'Enemy HP'),
                           valueText: _between
                               ? '0 / $_beatenMaxHp'
                               : '${e.enemyHp} / ${e.enemyMaxHp}',
@@ -704,8 +720,11 @@ class _BattleScreenState extends State<BattleScreen>
                                 ),
                           child: Text(
                             _speedLocked
-                                ? '速度 x1（固定）'
-                                : '速度 x${_speed.toStringAsFixed(0)}',
+                                ? tr('速度 x1（固定）', 'Speed x1 (fixed)')
+                                : tr(
+                                    '速度 x${_speed.toStringAsFixed(0)}',
+                                    'Speed x${_speed.toStringAsFixed(0)}',
+                                  ),
                           ),
                         ),
                       ),
@@ -717,7 +736,7 @@ class _BattleScreenState extends State<BattleScreen>
                             e.retreat();
                             _finish();
                           },
-                          child: const Text('帰還'),
+                          child: Text(tr('帰還', 'Return')),
                         ),
                       ),
                     ],
@@ -752,7 +771,10 @@ class _BattleScreenState extends State<BattleScreen>
                           level: runner.file.levelAt(index),
                           onClose: _closeDetail,
                           note: runner.corrupted.contains(index)
-                              ? 'データ破損中：威力が下がっています'
+                              ? tr(
+                                  'データ破損中：威力が下がっています',
+                                  'Data corrupted: power is down',
+                                )
                               : null,
                         ),
                       ),
@@ -898,9 +920,12 @@ class _DisruptionBar extends StatelessWidget {
     final parts = [
       if (!between)
         if (e.nextSkill case final skill?)
-          '次: ${skill.label} ${s(e.nextSkillIn!)}',
+          tr(
+            '次: ${skill.label} ${s(e.nextSkillIn!)}',
+            'Next: ${skill.label} ${s(e.nextSkillIn!)}',
+          ),
 
-      'シールド ${e.shields}',
+      tr('シールド ${e.shields}', 'Shield ${e.shields}'),
     ];
     return SizedBox(
       height: 16,
@@ -922,18 +947,29 @@ class _ReceivedEffects extends StatelessWidget {
     final e = engine;
     final effects = [
       if (e.frozenLeft > 0)
-        (Icons.ac_unit, 'フリーズ', e.frozenLeft, const Color(0xff8eeeff)),
+        (
+          Icons.ac_unit,
+          tr('フリーズ', 'Freeze'),
+          e.frozenLeft,
+          const Color(0xff8eeeff),
+        ),
       if (e.clockDownLeft > 0)
         (
           Icons.speed,
-          '速度−${((1 - clockDownSpeedFactor) * 100).round()}%',
+          tr(
+            '速度−${((1 - clockDownSpeedFactor) * 100).round()}%',
+            'Speed −${((1 - clockDownSpeedFactor) * 100).round()}%',
+          ),
           e.clockDownLeft,
           const Color(0xffffbc65),
         ),
       if (e.corruptLeft > 0)
         (
           Icons.broken_image_outlined,
-          '威力−${((1 - corruptPowerFactor) * 100).round()}%',
+          tr(
+            '威力−${((1 - corruptPowerFactor) * 100).round()}%',
+            'Power −${((1 - corruptPowerFactor) * 100).round()}%',
+          ),
           e.corruptLeft,
           const Color(0xffff759d),
         ),

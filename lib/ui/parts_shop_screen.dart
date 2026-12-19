@@ -7,6 +7,7 @@ import '../game/parts.dart';
 import 'part_icons.dart';
 import 'widgets.dart';
 import 'shop_art.dart';
+import '../l10n/l10n.dart';
 
 /// Hardware parts shop (ハードウェアショップ). Bought parts go to the spare
 /// parts; fit them on the カスタマイズ screen.
@@ -18,12 +19,12 @@ class PartsShopScreen extends StatefulWidget {
 }
 
 /// Kind filter for the shop list; null shows every kind.
-const _kindOptions = <PartKind?, String>{
-  null: 'すべて',
+Map<PartKind?, String> get _kindOptions => {
+  null: tr('すべて', 'All'),
   PartKind.cpu: 'CPU',
   PartKind.ram: 'RAM',
   PartKind.ssd: 'SSD',
-  PartKind.psu: '電源',
+  PartKind.psu: tr('電源', 'PSU'),
 };
 
 class _PartsShopScreenState extends State<PartsShopScreen> {
@@ -54,10 +55,10 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
             ScreenHeader(
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
-                tooltip: '戻る',
+                tooltip: tr('戻る', 'Back'),
                 onPressed: () => Navigator.of(context).pop(),
               ),
-              title: 'パーツショップ',
+              title: tr('パーツショップ', 'Parts Shop'),
               gold: game.gold,
             ),
             Expanded(
@@ -68,20 +69,20 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                     title: 'ATLAS Mrk-${next?.level ?? game.rig.board.level}',
                     stats: [
                       (
-                        'スペック',
+                        tr('スペック', 'Spec'),
                         next == null
                             ? 'MAX'
                             : 'RAM ×${next.ramSlots}  SSD ×${next.ssdSlots}',
                       ),
-                      ('消費電力', '0W'),
-                      ('所持', 'Lv${game.rig.board.level}'),
+                      (tr('消費電力', 'Power'), '0W'),
+                      (tr('所持', 'Owned'), 'Lv${game.rig.board.level}'),
                     ],
                     price: next?.price,
                     enabled: game.upgradeBoardError() == null,
                     onBuy: () => _toast(
                       context,
                       game.upgradeBoard(),
-                      'HARDをアップグレードしました',
+                      tr('HARDをアップグレードしました', 'Upgraded the HARD'),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -97,10 +98,10 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                         spec: spec,
                         title: spec.model,
                         stats: [
-                          ('スペック', spec.label),
-                          ('消費電力', '${spec.power}W'),
+                          (tr('スペック', 'Spec'), spec.label),
+                          (tr('消費電力', 'Power'), '${spec.power}W'),
                           (
-                            '所持',
+                            tr('所持', 'Owned'),
                             '${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
                           ),
                         ],
@@ -109,7 +110,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                         onBuy: () => _toast(
                           context,
                           game.buyPart(spec),
-                          '${spec.model}を購入しました',
+                          tr('${spec.model}を購入しました', 'Bought ${spec.model}'),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -227,11 +228,12 @@ class _ShopRow extends StatelessWidget {
                 const SizedBox(height: 5),
                 Row(
                   children: [
-                    for (final (label, value) in stats)
+                    // Spec, power, owned.
+                    for (final (i, (label, value)) in stats.indexed)
                       Expanded(
-                        flex: label == 'スペック'
+                        flex: i == 0
                             ? 5
-                            : label == '所持'
+                            : i == 2
                             ? 2
                             : 3,
                         child: Column(

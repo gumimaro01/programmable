@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../l10n/l10n.dart';
+
 /// Each 100-floor sector has its own silhouette, material and light.
 enum ArenaScene {
   gateway,
@@ -16,8 +18,9 @@ enum ArenaScene {
 }
 
 class ArenaDepth {
-  const ArenaDepth(this.name, this.scene, this.base, this.light, this.trace);
-  final String name;
+  const ArenaDepth(this._name, this.scene, this.base, this.light, this.trace);
+  final String _name;
+  String get name => trData(_name);
   final ArenaScene scene;
   final Color base, light, trace;
 }

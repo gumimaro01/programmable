@@ -15,6 +15,7 @@ import 'battle_screen.dart';
 import 'chip_card.dart';
 import 'cyber_space.dart';
 import 'widgets.dart';
+import '../l10n/l10n.dart';
 
 /// 08 リザルト screen. Debug runs show no reward.
 class ResultScreen extends StatefulWidget {
@@ -94,9 +95,12 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
     final goldEarned = widget.goldEarned;
     final chipsEarned = widget.chipsEarned;
     final reason = switch (state) {
-      BattleState.timeOver => 'タイムオーバー',
-      BattleState.retreated => '帰還',
-      BattleState.cleared => PracticeScope.active(context) ? '練習クリア' : '全階層踏破',
+      BattleState.timeOver => tr('タイムオーバー', 'Time Over'),
+      BattleState.retreated => tr('帰還', 'Returned'),
+      BattleState.cleared =>
+        PracticeScope.active(context)
+            ? tr('練習クリア', 'Practice Clear')
+            : tr('全階層踏破', 'All Floors Cleared'),
       BattleState.running => '',
     };
     return Scaffold(
@@ -106,14 +110,24 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Align(
+              Align(
                 alignment: Alignment.centerRight,
                 child: HelpButton([
-                  Tip('retry', 'もう一度', '同じプログラムと開始階層でもう一度挑戦します。'),
+                  Tip(
+                    'retry',
+                    tr('もう一度', 'Retry'),
+                    tr(
+                      '同じプログラムと開始階層でもう一度挑戦します。',
+                      'Try again with the same program and start floor.',
+                    ),
+                  ),
                   Tip(
                     'result-home',
-                    '終了',
-                    'ホームへ戻ってチップやパーツを見直しましょう。通常ダイブの報酬はすでに加算されています。',
+                    tr('終了', 'Finish'),
+                    tr(
+                      'ホームへ戻ってチップやパーツを見直しましょう。通常ダイブの報酬はすでに加算されています。',
+                      'Go back Home to review your chips and parts. Rewards from normal dives are already added.',
+                    ),
                   ),
                 ]),
               ),
@@ -143,7 +157,7 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
               ),
               Center(
                 child: Text(
-                  '到達階層',
+                  tr('到達階層', 'Floor reached'),
                   style: TextStyle(fontSize: Fs.body, color: p.muted),
                 ),
               ),
@@ -152,8 +166,8 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                 Panel(
                   child: Row(
                     children: [
-                      const Text(
-                        '獲得ゴールド',
+                      Text(
+                        tr('獲得ゴールド', 'Gold earned'),
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Spacer(),
@@ -163,7 +177,7 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                           child: PriceLabel(
                             _doubled ? goldEarned * 2 : goldEarned,
                             reward: true,
-                            prefix: _doubled ? '2倍' : '',
+                            prefix: _doubled ? tr('2倍', 'x2') : '',
                           ),
                         ),
                       ),
@@ -175,7 +189,12 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                   OutlinedButton(
                     style: secondaryButton(),
                     onPressed: _busy ? null : _double,
-                    child: Text('${adPrefix(GameScope.of(context))}報酬2倍'),
+                    child: Text(
+                      tr(
+                        '${adPrefix(GameScope.of(context))}報酬2倍',
+                        '${adPrefix(GameScope.of(context))}Double rewards',
+                      ),
+                    ),
                   ),
                 ],
               ],
@@ -184,8 +203,8 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                 Panel(
                   child: Row(
                     children: [
-                      const Text(
-                        '大ボス初回撃破',
+                      Text(
+                        tr('大ボス初回撃破', 'First big boss defeat'),
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Spacer(),
@@ -205,7 +224,10 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'チップドロップ ×${widget.chipDrops.length}',
+                            tr(
+                              'チップドロップ ×${widget.chipDrops.length}',
+                              'Chip drops ×${widget.chipDrops.length}',
+                            ),
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
@@ -249,7 +271,7 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                     ),
                   );
                 },
-                child: const Text('もう一度'),
+                child: Text(tr('もう一度', 'Retry')),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
@@ -259,7 +281,11 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                   PracticeScope.done(context, 'result-home');
                   Navigator.of(context).pop();
                 },
-                child: Text(widget.onRunEnd != null ? 'ホームへ' : 'ファイル選択に戻る'),
+                child: Text(
+                  widget.onRunEnd != null
+                      ? tr('ホームへ', 'Home')
+                      : tr('ファイル選択に戻る', 'Back to file select'),
+                ),
               ),
             ],
           ),

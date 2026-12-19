@@ -10,6 +10,7 @@ import 'appearance.dart';
 import 'catalog.dart';
 import 'jst_clock.dart';
 import 'parts.dart';
+import '../l10n/l10n.dart';
 
 /// One owned copy of a code block (a card). Each copy can sit in at most
 /// one file.
@@ -97,7 +98,7 @@ enum GachaKind {
   );
 
   const GachaKind({
-    required this.label,
+    required this._label,
     required this.singleGold,
     required this.tenGold,
     required this.singleChip,
@@ -108,7 +109,8 @@ enum GachaKind {
     required this.unlockFloor,
   });
 
-  final String label;
+  final String _label;
+  String get label => trData(_label);
   final int singleGold;
   final int tenGold;
 
@@ -276,7 +278,10 @@ class GameState extends ChangeNotifier {
     }
     this.files.addAll(files ?? []);
     if (files == null) {
-      final main = SavedFile(name: 'main.prg', note: 'メイン火力');
+      final main = SavedFile(
+        name: 'main.prg',
+        note: tr('メイン火力', 'Main firepower'),
+      );
       this.files.add(main);
       for (final t in [
         BlockType.normalAttack,
@@ -287,6 +292,7 @@ class GameState extends ChangeNotifier {
       }
     }
     if (this.files.isNotEmpty) _selectedProgram = this.files.first;
+    appLanguage = language;
   }
 
   /// Starter chips: three 通常攻撃 (all in main.prg) and one MOD 微調整 as a
@@ -332,6 +338,13 @@ class GameState extends ChangeNotifier {
   /// Loudness of the music and the effects, 0 (silent) to 1 (full).
   double bgmVolume = 1;
   double seVolume = 1;
+
+  /// Language picked in 設定 → 言語, or null to follow the device
+  /// ([deviceLanguage]). Saved and carried over by a transfer.
+  AppLanguage? languageChoice;
+
+  /// Language of the texts.
+  AppLanguage get language => languageChoice ?? deviceLanguage;
 
   int _adSingleDay = -1;
   int _adSingleUsed = 0;
@@ -565,13 +578,33 @@ class GameState extends ChangeNotifier {
 
   /// Why [target] cannot be fused with [material], or null if it can.
   String? fuseError(OwnedBlock target, OwnedBlock? material) {
-    if (target.isMaxLevel) return '最大強化値（+$maxBlockLevel）です';
-    if (material == null || material == target) {
-      return '素材にできる${target.type.label}がありません（空きの重複カードが必要）';
+    if (target.isMaxLevel) {
+      return tr(
+        '最大強化値（+$maxBlockLevel）です',
+        'Already at max level (+$maxBlockLevel)',
+      );
     }
-    if (material.type != target.type) return '同じチップしか素材にできません';
-    if (material.level > target.level) return '強化値の高いカードは素材にできません';
-    if (fileUsing(material.id) != null) return '素材がファイルで使用中です';
+    if (material == null || material == target) {
+      return tr(
+        '素材にできる${target.type.label}がありません（空きの重複カードが必要）',
+        'No ${target.type.label} to use as material (needs a free duplicate)',
+      );
+    }
+    if (material.type != target.type) {
+      return tr(
+        '同じチップしか素材にできません',
+        'Only the same chip can be used as material',
+      );
+    }
+    if (material.level > target.level) {
+      return tr(
+        '強化値の高いカードは素材にできません',
+        'A chip with a higher level cannot be material',
+      );
+    }
+    if (fileUsing(material.id) != null) {
+      return tr('素材がファイルで使用中です', 'The material is used in a file');
+    }
     return null;
   }
 
@@ -601,7 +634,12 @@ class GameState extends ChangeNotifier {
   /// a spare duplicate (picked as [fusionMaterial] does) is used up.
   String? fuseCard(BlockType t, int level) {
     final target = cardFusionTarget(t, level);
-    if (target == null) return '${blockName(t, level)}を持っていません';
+    if (target == null) {
+      return tr(
+        '${blockName(t, level)}を持っていません',
+        'You don\'t have ${blockName(t, level)}',
+      );
+    }
     return fuse(target, fusionMaterial(t, target));
   }
 
@@ -611,8 +649,11 @@ class GameState extends ChangeNotifier {
     final target = fusionTarget(t);
     if (target == null) {
       return inventory.any((b) => b.type == t)
-          ? '最大強化値（+$maxBlockLevel）です'
-          : '${t.label}を持っていません';
+          ? tr(
+              '最大強化値（+$maxBlockLevel）です',
+              'Already at max level (+$maxBlockLevel)',
+            )
+          : tr('${t.label}を持っていません', 'You don\'t have ${t.label}');
     }
     return fuse(target, fusionMaterial(t, target));
   }
@@ -684,10 +725,16 @@ class GameState extends ChangeNotifier {
     final free = level == null ? freeCount(t) : freeCountAt(t, level);
     if (free == 0) {
       final name = level == null ? t.label : blockName(t, level);
-      return '$nameの空きがありません（他のファイルで使用中）';
+      return tr(
+        '$nameの空きがありません（他のファイルで使用中）',
+        'No free $name (used in other files)',
+      );
     }
     if (f.blockIds.length >= hardware.ssdBlocks) {
-      return 'SSDがいっぱいです（チップ容量 ${hardware.ssdBlocks}チップまで）';
+      return tr(
+        'SSDがいっぱいです（チップ容量 ${hardware.ssdBlocks}チップまで）',
+        'The SSD is full (up to ${hardware.ssdBlocks} chips)',
+      );
     }
     // Going over the RAM is allowed: the file just can't run until it fits.
     return null;
@@ -745,7 +792,7 @@ class GameState extends ChangeNotifier {
 
   String? selectProgram(SavedFile? f) {
     if (f != null) {
-      if (!files.contains(f)) return 'ファイルが見つかりません';
+      if (!files.contains(f)) return tr('ファイルが見つかりません', 'File not found');
       final errors = toProgram(f)
           .validate(ssdBlocks: hardware.ssdBlocks, ramGb: maxRamGb);
       if (errors.isNotEmpty) return errors.join(' / ');
@@ -803,6 +850,7 @@ class GameState extends ChangeNotifier {
       'se': seOn,
       'bgmVolume': bgmVolume,
       'seVolume': seVolume,
+      if (languageChoice != null) 'language': languageChoice!.name,
     },
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
@@ -904,6 +952,9 @@ class GameState extends ChangeNotifier {
     seOn = settings['se'] as bool? ?? true;
     bgmVolume = ((settings['bgmVolume'] as num?) ?? 1).toDouble().clamp(0, 1);
     seVolume = ((settings['seVolume'] as num?) ?? 1).toDouble().clamp(0, 1);
+    // Older saves have no language: follow the device.
+    languageChoice = AppLanguage.values.asNameMap()[settings['language']];
+    appLanguage = language;
     bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
     needsTutorial = json["needsTutorial"] == true;
     // Saves from before these flags were kept: the opening has played on
@@ -1049,6 +1100,13 @@ class GameState extends ChangeNotifier {
     return true;
   }
 
+  void setLanguage(AppLanguage value) {
+    if (languageChoice == value) return;
+    languageChoice = value;
+    appLanguage = value;
+    notifyListeners();
+  }
+
   void setDesign(DesignTheme value) {
     if (design == value) return;
     design = value;
@@ -1096,8 +1154,12 @@ class GameState extends ChangeNotifier {
   // ---- data transfer state ----------------------------------------------------
 
   /// Why an upload cannot start now, or null. One upload per day (JST).
-  String? transferUploadError() =>
-      _lastTransferDay == _today ? '引き継ぎは1日1回までです。明日以降にお試しください' : null;
+  String? transferUploadError() => _lastTransferDay == _today
+      ? tr(
+          '引き継ぎは1日1回までです。明日以降にお試しください',
+          'You can transfer once a day. Please try again tomorrow',
+        )
+      : null;
 
   /// Locks this device on the transfer screen with [id] after an upload.
   void beginTransfer(String id) {
@@ -1165,21 +1227,41 @@ class GameState extends ChangeNotifier {
     GachaCurrency currency = GachaCurrency.gold,
   }) {
     if (!isGachaUnlocked(kind)) {
-      return '${kind.label}ガチャは${floorLabel(kind.unlockFloor)}到達で解放されます';
+      return tr(
+        '${kind.label}ガチャは${floorLabel(kind.unlockFloor)}到達で解放されます',
+        'The ${kind.label} Gacha unlocks when you reach ${floorLabel(kind.unlockFloor)}',
+      );
     }
     if (!kind.currencies.contains(currency)) {
       return switch (currency) {
-        GachaCurrency.ad => '${kind.label}ガチャは広告では回せません',
-        GachaCurrency.chip => '${kind.label}ガチャはメタルでは回せません',
-        GachaCurrency.gold => '${kind.label}ガチャはゴールドでは回せません',
+        GachaCurrency.ad => tr(
+          '${kind.label}ガチャは広告では回せません',
+          'The ${kind.label} Gacha cannot be pulled with ads',
+        ),
+        GachaCurrency.chip => tr(
+          '${kind.label}ガチャはメタルでは回せません',
+          'The ${kind.label} Gacha cannot be pulled with metal',
+        ),
+        GachaCurrency.gold => tr(
+          '${kind.label}ガチャはゴールドでは回せません',
+          'The ${kind.label} Gacha cannot be pulled with gold',
+        ),
       };
     }
     final price = kind.price(count, currency);
     return switch (currency) {
-      GachaCurrency.gold when gold < price => 'ゴールドが足りません',
-      GachaCurrency.chip when chips < price => 'メタルが足りません',
+      GachaCurrency.gold when gold < price => tr(
+        'ゴールドが足りません',
+        'Not enough gold',
+      ),
+      GachaCurrency.chip when chips < price => tr(
+        'メタルが足りません',
+        'Not enough metal',
+      ),
       GachaCurrency.ad when adPullsLeft(count) <= 0 =>
-        count >= 10 ? '広告の10連は今週の分を使い切りました' : '広告の1回は今日の分を使い切りました',
+        count >= 10
+            ? tr('広告の10連は今週の分を使い切りました', 'No ad 10-pulls left this week')
+            : tr('広告の1回は今日の分を使い切りました', 'No ad pulls left today'),
       _ => null,
     };
   }
@@ -1238,7 +1320,7 @@ class GameState extends ChangeNotifier {
 
   /// Why [spec] cannot be bought, or null.
   String? buyPartError(PartSpec spec) =>
-      gold < spec.price ? 'ゴールドが足りません' : null;
+      gold < spec.price ? tr('ゴールドが足りません', 'Not enough gold') : null;
 
   /// Buys one [spec]; it goes to the spare parts, not onto the HARD.
   String? buyPart(PartSpec spec) {
@@ -1253,8 +1335,8 @@ class GameState extends ChangeNotifier {
   /// Why the HARD cannot be upgraded, or null.
   String? upgradeBoardError() {
     final next = rig.nextBoard;
-    if (next == null) return '最大レベルです';
-    if (gold < next.price) return 'ゴールドが足りません';
+    if (next == null) return tr('最大レベルです', 'Already at max level');
+    if (gold < next.price) return tr('ゴールドが足りません', 'Not enough gold');
     return null;
   }
 
