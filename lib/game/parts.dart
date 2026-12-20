@@ -91,6 +91,10 @@ class PartSpec {
     return '$series Mrk-$generation';
   }
 
+  /// CPUs and power supplies take one slot, so each model is sold once:
+  /// owning one means it is bought (購入済み).
+  bool get soldOnce => kind == PartKind.cpu || kind == PartKind.psu;
+
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
@@ -246,7 +250,7 @@ const shopParts = <PartSpec>[
     kind: PartKind.ram,
     value: 3,
     power: 20,
-    price: 4000,
+    price: 2500,
     role: '高効率',
   ),
   ram4,
@@ -257,7 +261,7 @@ const shopParts = <PartSpec>[
     kind: PartKind.ram,
     value: 10,
     power: 50,
-    price: 25000,
+    price: 15000,
     role: '高効率',
   ),
   PartSpec(
@@ -296,17 +300,17 @@ const shopParts = <PartSpec>[
     kind: PartKind.ssd,
     value: 5,
     power: 20,
-    price: 6000,
+    price: 1800,
     role: '高効率',
   ),
-  PartSpec(id: 'ssd_6', kind: PartKind.ssd, value: 6, power: 30, price: 2000),
+  PartSpec(id: 'ssd_6', kind: PartKind.ssd, value: 6, power: 30, price: 3000),
   PartSpec(id: 'ssd_8', kind: PartKind.ssd, value: 8, power: 40, price: 5000),
   PartSpec(
     id: 'ssd_9',
     kind: PartKind.ssd,
     value: 9,
     power: 40,
-    price: 15000,
+    price: 8000,
     role: '高効率',
   ),
   PartSpec(

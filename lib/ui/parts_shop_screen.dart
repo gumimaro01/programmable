@@ -74,7 +74,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                             ? 'MAX'
                             : 'RAM ×${next.ramSlots}  SSD ×${next.ssdSlots}',
                       ),
-                      (tr('消費電力', 'Power'), '0W'),
+                      ('', ''),
                       (tr('所持', 'Owned'), 'Lv${game.rig.board.level}'),
                     ],
                     price: next?.price,
@@ -99,13 +99,18 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                         title: spec.model,
                         stats: [
                           (tr('スペック', 'Spec'), spec.label),
-                          (tr('消費電力', 'Power'), '${spec.power}W'),
+                          // A power supply uses no power, so the column
+                          // stays empty to keep the rows aligned.
+                          spec.kind == PartKind.psu
+                              ? ('', '')
+                              : (tr('消費電力', 'Power'), '${spec.power}W'),
                           (
                             tr('所持', 'Owned'),
                             '${game.rig.owned.where((p) => p.spec.id == spec.id).length}',
                           ),
                         ],
                         price: spec.price,
+                        soldOut: game.isPartSoldOut(spec),
                         enabled: game.buyPartError(spec) == null,
                         onBuy: () => _toast(
                           context,
@@ -133,7 +138,9 @@ class _ShopRow extends StatelessWidget {
     required this.enabled,
     required this.onBuy,
     this.spec,
+    this.soldOut = false,
   });
+  final bool soldOut;
   final PartSpec? spec;
   final String title;
   final List<(String, String)> stats;
@@ -217,10 +224,19 @@ class _ShopRow extends StatelessWidget {
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                           onPressed: enabled ? onBuy : null,
-                          child: PriceLabel(
-                            price!,
-                            key: Key('buy-${part?.id ?? "board"}'),
-                          ),
+                          child: soldOut
+                              ? Text(
+                                  tr('購入済み', 'Bought'),
+                                  key: Key('bought-${part?.id}'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                )
+                              : PriceLabel(
+                                  price!,
+                                  key: Key('buy-${part?.id ?? "board"}'),
+                                ),
                         ),
                       ),
                   ],
@@ -228,7 +244,7 @@ class _ShopRow extends StatelessWidget {
                 const SizedBox(height: 5),
                 Row(
                   children: [
-                    // Spec, power, owned.
+                    // Spec, power (blank for the HARD and a PSU), owned.
                     for (final (i, (label, value)) in stats.indexed)
                       Expanded(
                         flex: i == 0

@@ -493,6 +493,35 @@ void main() {
   group('parts shop and fitting', () {
     PartSpec spec(String id) => shopParts.firstWhere((p) => p.id == id);
 
+    test('prices go up with the value within each kind', () {
+      for (final kind in PartKind.values) {
+        final parts = shopParts.where((p) => p.kind == kind).toList()
+          ..sort((a, b) => a.value.compareTo(b.value));
+        for (var i = 1; i < parts.length; i++) {
+          expect(
+            parts[i].price,
+            greaterThan(parts[i - 1].price),
+            reason: '${parts[i].id} should cost more than ${parts[i - 1].id}',
+          );
+        }
+      }
+    });
+
+    test('a CPU or power supply model is sold only once', () {
+      final s = GameState(gold: 100000);
+      expect(s.buyPart(spec('cpu_1_2')), isNull);
+      expect(s.buyPart(spec('cpu_1_2')), contains('購入済み'));
+      expect(s.buyPart(spec('psu_200')), isNull);
+      expect(s.buyPart(spec('psu_200')), contains('購入済み'));
+      // The starter CPU and power supply are already owned.
+      expect(s.isPartSoldOut(cpu08), isTrue);
+      expect(s.isPartSoldOut(psu100), isTrue);
+      // RAM and SSD can still be bought many times.
+      expect(s.buyPart(ram4), isNull);
+      expect(s.buyPart(ram4), isNull);
+      expect(s.rig.owned.where((p) => p.spec.id == 'cpu_1_2').length, 1);
+    });
+
     test('initial build is CPU 0.8x + RAM 4GB + SSD 4 = 70W of 100W', () {
       final s = GameState();
       expect(s.powerUsed, 70);
