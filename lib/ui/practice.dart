@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game/game_state.dart';
 import 'guide.dart';
 import 'home_shell.dart';
+import 'widgets.dart';
 import '../l10n/l10n.dart';
 
 /// The real screens and battle engine run with disposable starter data.
@@ -13,9 +14,22 @@ class Practice extends StatefulWidget {
   State<Practice> createState() => _PracticeState();
 }
 
-class _PracticeState extends State<Practice> {
-  final demo = GameState();
+class _PracticeState extends State<Practice>
+    with SingleTickerProviderStateMixin {
+  GameState demo = GameState();
   int step = 0;
+
+  /// Every lesson is done: the end card (もう一度聞く / 完了する) shows.
+  bool complete = false;
+
+  /// Counts restarts, so that "もう一度聞く" starts over on fresh screens.
+  int run = 0;
+
+  /// Black that covers the practice before the home screen opens.
+  late final fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
   static final lessons = [
     Tip(
       'tab-customize',
@@ -135,11 +149,21 @@ class _PracticeState extends State<Practice> {
   @override
   void initState() {
     super.initState();
+    _prepare(demo);
+  }
+
+  static void _prepare(GameState demo) {
     demo.removeBlockAt(demo.files.first, 0);
     demo.selectProgram(null);
   }
 
-  void finish() {
+  /// Fades to black, then leaves the practice for the home screen.
+  Future<void> finish() async {
+    if (fade.isAnimating || fade.isCompleted) return;
+    final done = fade.forward();
+    setState(() {}); // the black now takes the taps
+    await done;
+    if (!mounted) return;
     if (widget.onFinish != null) {
       widget.onFinish!();
     } else {
@@ -147,10 +171,23 @@ class _PracticeState extends State<Practice> {
     }
   }
 
+  /// もう一度聞く: the practice again from the first lesson.
+  void restart() {
+    final old = demo;
+    setState(() {
+      demo = GameState();
+      _prepare(demo);
+      step = 0;
+      complete = false;
+      run++;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
   void done(String target) {
-    if (lessons[step].target != target) return;
+    if (complete || lessons[step].target != target) return;
     if (step == lessons.length - 1) {
-      finish();
+      setState(() => complete = true);
     } else {
       setState(() => step++);
     }
@@ -158,6 +195,7 @@ class _PracticeState extends State<Practice> {
 
   @override
   void dispose() {
+    fade.dispose();
     demo.dispose();
     super.dispose();
   }
@@ -173,18 +211,84 @@ class _PracticeState extends State<Practice> {
           fit: StackFit.expand,
           children: [
             Navigator(
+              key: ValueKey(('screens', run)),
               onGenerateRoute: (_) =>
                   MaterialPageRoute(builder: (_) => const HomeShell()),
             ),
-            GuideLayer(
-              root: context,
-              tips: lessons,
-              lesson: step,
-              onEnd: finish,
+            if (complete)
+              _PracticeEnd(onReplay: restart, onFinish: finish)
+            else
+              GuideLayer(
+                key: ValueKey(('guide', run)),
+                root: context,
+                tips: lessons,
+                lesson: step,
+                onEnd: finish,
+              ),
+            IgnorePointer(
+              ignoring: fade.isDismissed,
+              child: FadeTransition(
+                key: const Key('practice-fade'),
+                opacity: fade,
+                child: const ColoredBox(color: Colors.black),
+              ),
             ),
           ],
         ),
       ),
     ),
   );
+}
+
+/// Shown when every lesson is done: listen again, or finish.
+class _PracticeEnd extends StatelessWidget {
+  const _PracticeEnd({required this.onReplay, required this.onFinish});
+  final VoidCallback onReplay;
+  final VoidCallback onFinish;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Material(
+      key: const Key('practice-end'),
+      color: Colors.black.withValues(alpha: .7),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Panel(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Icon(Icons.check_circle_outline, color: p.accent, size: 40),
+                const SizedBox(height: 12),
+                Text(
+                  tr('チュートリアルはこれで終了です。', "That's the end of the tutorial."),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: Fs.title,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  key: const Key('practice-complete'),
+                  style: primaryButton(),
+                  onPressed: onFinish,
+                  child: Text(tr('チュートリアルを完了する', 'Finish the tutorial')),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  key: const Key('practice-replay'),
+                  style: secondaryButton(),
+                  onPressed: onReplay,
+                  child: Text(tr('もう一度聞く', 'Go through it again')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

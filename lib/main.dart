@@ -23,6 +23,7 @@ Future<void> main() async {
   deviceLanguage = languageForCode(
     PlatformDispatcher.instance.locale.languageCode,
   );
+  appLanguage = deviceLanguage; // a saved choice replaces it in openGame
   final (state, store) = await openGame(PrefsSaveStore());
   GameAutosave(state, store);
   final services = AppServices.fromEnvironment();
@@ -91,10 +92,15 @@ class ProgrammableApp extends StatelessWidget {
                       child: BannerFrame(child: TransferGate(child: child!)),
                     ),
                   ),
+              // The practice ends on black (see Practice), and the home
+              // screen fades in from it.
               home: _maybeOpening(
-                game.needsTutorial
-                    ? Practice(onFinish: game.finishTutorial)
-                    : const HomeShell(),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 700),
+                  child: game.needsTutorial
+                      ? Practice(onFinish: game.finishTutorial)
+                      : const HomeShell(),
+                ),
               ),
             );
           },

@@ -292,7 +292,6 @@ class GameState extends ChangeNotifier {
       }
     }
     if (this.files.isNotEmpty) _selectedProgram = this.files.first;
-    appLanguage = language;
   }
 
   /// Starter chips: three 通常攻撃 (all in main.prg) and one MOD 微調整 as a

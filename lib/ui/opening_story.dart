@@ -53,7 +53,7 @@ const storyPages = <List<StoryPanel>>[
     ),
     StoryPanel(
       StoryScene.battle,
-      'チップを集め、組み替え、強くなれ。10層ごとに中ボス、100層ごとに大ボスが待ち受ける。',
+      'チップを集め、組み替え、強くなれ。10層ごとに守護者〈ガーディアン〉、100層ごとに支配者〈ドミネーター〉が立ちはだかる。',
     ),
     StoryPanel(StoryScene.dive, '目指すは最深部B1000。\n君のプログラムで、世界を取り戻せ。'),
   ],

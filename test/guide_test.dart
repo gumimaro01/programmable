@@ -6,6 +6,7 @@ import 'package:programmable/game/save_store.dart';
 import 'package:programmable/game/parts.dart';
 import 'package:programmable/ui/practice.dart';
 import 'package:programmable/ui/guide.dart';
+import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/cyber_space.dart';
 
 void main() {
@@ -75,42 +76,64 @@ void main() {
           ),
         );
         expect(backdrop.color, Colors.transparent);
-        for (final id in [
-          'tab-customize',
-          'program-slot-0',
-          'practice-file',
-          'tab-program',
-          'first-file',
-          'menu-edit-code',
-          'owned-normalAttack-0',
-          'block-detail-action',
-          'editor-back',
-          'tab-home',
-          'dive',
-          'result-home',
-          'tab-code',
-          'chip-normalAttack-0',
-          'training-detail',
-        ]) {
-          final target = find.byKey(Key(id));
-          expect(target, findsOneWidget, reason: id);
-          expect(
-            find.byKey(const Key('guide-focus')),
-            findsOneWidget,
-            reason: id,
-          );
-          expect(
-            t
-                .getRect(find.byKey(const Key('guide-focus')))
-                .contains(t.getCenter(target)),
-            isTrue,
-            reason: id,
-          );
-          await t.tap(target);
-          await t.pumpAndSettle();
-          expect(t.takeException(), isNull, reason: id);
+        Future<void> lessons() async {
+          for (final id in [
+            'tab-customize',
+            'program-slot-0',
+            'practice-file',
+            'tab-program',
+            'first-file',
+            'menu-edit-code',
+            'owned-normalAttack-0',
+            'block-detail-action',
+            'editor-back',
+            'tab-home',
+            'dive',
+            'result-home',
+            'tab-code',
+            'chip-normalAttack-0',
+            'training-detail',
+          ]) {
+            final target = find.byKey(Key(id));
+            expect(target, findsOneWidget, reason: id);
+            expect(
+              find.byKey(const Key('guide-focus')),
+              findsOneWidget,
+              reason: id,
+            );
+            expect(
+              t
+                  .getRect(find.byKey(const Key('guide-focus')))
+                  .contains(t.getCenter(target)),
+              isTrue,
+              reason: id,
+            );
+            await t.tap(target);
+            await t.pumpAndSettle();
+            expect(t.takeException(), isNull, reason: id);
+          }
         }
+
+        await lessons();
+        // The end card: going through it again starts over at lesson 1.
+        expect(find.text('チュートリアルはこれで終了です。'), findsOneWidget);
+        expect(game.needsTutorial, isTrue);
+        await t.tap(find.byKey(const Key('practice-replay')));
+        await t.pumpAndSettle();
+        expect(find.text('1 / 15'), findsOneWidget);
+        expect(find.byKey(const Key('tab-customize')), findsOneWidget);
+        // Finishing fades to black, then opens the home screen.
+        await lessons();
+        await t.tap(find.byKey(const Key('practice-complete')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        final fade = t.widget<FadeTransition>(
+          find.byKey(const Key('practice-fade')),
+        );
+        expect(fade.opacity.value, inInclusiveRange(0.3, 0.7));
+        await t.pumpAndSettle();
         expect(find.byType(Practice), findsNothing);
+        expect(find.byType(HomeShell), findsOneWidget);
         expect(game.needsTutorial, isFalse);
         expect(game.gold, startingGold);
         expect(game.bestFloor, 0);

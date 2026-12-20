@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -9,6 +10,7 @@ import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
 import 'package:programmable/services/services.dart';
 import 'package:programmable/services/transfer_service.dart';
+import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/transfer_screens.dart';
 
 void main() {
@@ -67,14 +69,20 @@ void main() {
   });
 
   group('screens', () {
-    Future<void> openSettings(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('設定'));
+    // Transfer has no entry in the settings for now (the game data stays
+    // on the device), so the tests open its screens directly.
+    Future<void> openStart(WidgetTester tester, GameState state) async {
+      unawaited(startTransfer(tester.element(find.byType(HomeShell)), state));
       await tester.pumpAndSettle();
-      // The data section is at the bottom of the settings list.
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('transfer-start')),
-        200,
-        scrollable: find.byType(Scrollable).first,
+    }
+
+    Future<void> openRestore(WidgetTester tester) async {
+      unawaited(
+        Navigator.of(tester.element(find.byType(HomeShell))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const TransferRestoreScreen(),
+          ),
+        ),
       );
       await tester.pumpAndSettle();
     }
@@ -93,9 +101,7 @@ void main() {
             services: AppServices(transfer: server),
           ),
         );
-        await openSettings(tester);
-        await tester.tap(find.text('引き継ぎ'));
-        await tester.pumpAndSettle();
+        await openStart(tester, state);
         expect(find.text('引き継ぎを開始しますか？'), findsOneWidget);
         await tester.tap(find.text('はい'));
         await tester.pumpAndSettle();
@@ -146,14 +152,7 @@ void main() {
           services: AppServices(transfer: server),
         ),
       );
-      await openSettings(tester);
-      await tester.scrollUntilVisible(
-        find.text('引き継ぎ'),
-        140,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('引き継ぎ'));
-      await tester.pumpAndSettle();
+      await openStart(tester, state);
       await tester.tap(find.text('はい'));
       await tester.pumpAndSettle();
       expect(state.pendingTransferId, isNull);
@@ -178,11 +177,7 @@ void main() {
           services: AppServices(transfer: server),
         ),
       );
-      await openSettings(tester);
-      await tester.ensureVisible(find.text('ID を入力して引き継ぐ'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('ID を入力して引き継ぐ'));
-      await tester.pumpAndSettle();
+      await openRestore(tester);
 
       await tester.enterText(
         find.byKey(const Key('restoreIdField')),
