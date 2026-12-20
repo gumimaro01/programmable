@@ -1318,8 +1318,15 @@ class GameState extends ChangeNotifier {
   // ---- parts shop and fitting -------------------------------------------------
 
   /// Why [spec] cannot be bought, or null.
-  String? buyPartError(PartSpec spec) =>
-      gold < spec.price ? tr('ゴールドが足りません', 'Not enough gold') : null;
+  String? buyPartError(PartSpec spec) {
+    if (isPartSoldOut(spec)) return tr('購入済みです', 'Already bought');
+    return gold < spec.price ? tr('ゴールドが足りません', 'Not enough gold') : null;
+  }
+
+  /// Whether [spec] is a CPU or power supply the player already owns. Those
+  /// are sold once per model.
+  bool isPartSoldOut(PartSpec spec) =>
+      spec.soldOnce && rig.owned.any((p) => p.spec.id == spec.id);
 
   /// Buys one [spec]; it goes to the spare parts, not onto the HARD.
   String? buyPart(PartSpec spec) {
