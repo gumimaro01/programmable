@@ -204,7 +204,7 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                   child: Row(
                     children: [
                       Text(
-                        tr('大ボス初回撃破', 'First big boss defeat'),
+                        tr('レアメタルドロップ', 'Rare metal drop'),
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Spacer(),
