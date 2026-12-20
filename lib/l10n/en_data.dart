@@ -266,7 +266,7 @@ const Map<String, String> dataEn = {
   'ある夜、正体不明のウイルス〈オーバーロード〉がグリッドを乗っ取った。街の灯りが、次々と消えていく。': 'One night, an unknown virus, Overlord, seized the Grid. One by one, the city lights went out.',
   '奪われた中枢は、サイバー空間の地下1000層。侵食された防衛プログラムが、各層を守っている。': 'The stolen core lies 1000 floors deep in cyberspace. Corrupted defense programs guard every floor.',
   '残された手段はひとつ。自分で組んだプログラムをデバイスに積み、サイバー空間へダイブすること。': 'Only one way remains: load a program you built onto your device and dive into cyberspace.',
-  'チップを集め、組み替え、強くなれ。10層ごとに中ボス、100層ごとに大ボスが待ち受ける。': 'Collect chips, rearrange them, grow stronger. A mid-boss waits every 10 floors, a big boss every 100.',
+  'チップを集め、組み替え、強くなれ。10層ごとに守護者〈ガーディアン〉、100層ごとに支配者〈ドミネーター〉が立ちはだかる。': 'Collect chips, rearrange them, grow stronger. Every 10 floors a Guardian stands in your way; every 100, a Dominator.',
   '目指すは最深部B1000。\n君のプログラムで、世界を取り戻せ。': 'Your goal: the deepest floor, B1000.\nTake the world back with your program.',
   'B1000、最深部。君のプログラムが〈オーバーロード〉のコアを打ち砕いた。':
       'B1000, the deepest floor. Your program shattered Overlord\'s core.',

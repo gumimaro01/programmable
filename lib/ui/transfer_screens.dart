@@ -14,28 +14,6 @@ import '../l10n/l10n.dart';
 
 /// Data transfer by ID (引き継ぎ, spec on Notion, 5.7).
 
-/// Draft notice about saving and transfer (spec 5.7, 【案】; the owner
-/// rewrites the final wording).
-String get dataNotice => tr(
-  'ゲームのデータはこの端末に保存されます。端末の紛失・故障、アプリの削除などでデータが消えた場合、'
-      '事前に引き継ぎの操作をしていないと復元できません。お問い合わせいただいても、運営ではデータを戻すことができません。\n'
-      '機種変更のときは、設定 →「引き継ぎ」で表示される引き継ぎ ID を、コピーやメモで必ず控えてください。'
-      'ID を知っている人は誰でもデータを引き継げるので、人に見せないでください。\n'
-      'ゲームの進行データは、iPhone と Android の間でも引き継げます。\n'
-      '広告除去の購入は、同じ Apple ID／Google アカウントでサインインし、設定 →「購入を復元」から戻せます。'
-      'ゲームの進行データとは別に扱われ、iPhone と Android の間では引き継げません。',
-  'Game data is saved on this device. If it is lost, for example because the '
-      'device is lost or broken or the app is deleted, it cannot be restored '
-      'unless you started a transfer beforehand. Support cannot restore your data.\n'
-      'When you change devices, copy or write down the transfer ID shown under '
-      'Settings → "Transfer". Anyone who knows the ID can take over the data, so '
-      'do not show it to others.\n'
-      'Game progress can be transferred between iPhone and Android.\n'
-      'The ad removal purchase comes back via Settings → "Restore purchases" when '
-      'you sign in with the same Apple ID / Google account. It is handled '
-      'separately from game progress and cannot move between iPhone and Android.',
-);
-
 /// 引き継ぎ button: confirm, upload, then lock this device on the ID
 /// screen. Upload failures leave the device unlocked.
 Future<void> startTransfer(BuildContext context, GameState game) async {

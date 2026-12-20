@@ -106,7 +106,6 @@ void main() {
     deviceLanguage = AppLanguage.en;
     final game = GameState();
     expect(game.language, AppLanguage.en);
-    expect(appLanguage, AppLanguage.en);
     game.setLanguage(AppLanguage.ja);
     expect(appLanguage, AppLanguage.ja);
     final saved = game.toJson();

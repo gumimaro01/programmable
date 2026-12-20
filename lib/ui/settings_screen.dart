@@ -7,7 +7,6 @@ import 'opening_story.dart';
 import 'shop_screen.dart';
 import 'story_player.dart';
 import 'guide.dart';
-import 'transfer_screens.dart';
 import 'widgets.dart';
 import '../l10n/l10n.dart';
 
@@ -38,14 +37,6 @@ class SettingsScreen extends StatelessWidget {
                   tr(
                     '端末の見た目とアクセント色を変更できます。プレイ記録は変わりません。',
                     'Change the device look and accent color. Your progress stays the same.',
-                  ),
-                ),
-                Tip(
-                  'transfer-start',
-                  tr('データの引き継ぎ', 'Data transfer'),
-                  tr(
-                    '機種変更の前にここから引き継ぎIDを発行してください。',
-                    'Before you change devices, get a transfer ID here.',
                   ),
                 ),
               ],
@@ -207,36 +198,6 @@ class SettingsScreen extends StatelessWidget {
                   const Divider(),
                   _SectionTitle(tr('データ', 'Data')),
                   ListTile(
-                    key: const Key('transfer-start'),
-                    title: Text(tr('引き継ぎ', 'Transfer')),
-                    subtitle: Text(
-                      tr(
-                        'この端末のデータを別の端末へ移す',
-                        'Move this device\'s data to another device',
-                      ),
-                    ),
-                    onTap: () async {
-                      await startTransfer(context, game);
-                      if (game.pendingTransferId != null && context.mounted) {
-                        Navigator.of(context).popUntil((r) => r.isFirst);
-                      }
-                    },
-                  ),
-                  ListTile(
-                    title: Text(tr('ID を入力して引き継ぐ', 'Enter an ID to transfer')),
-                    subtitle: Text(
-                      tr(
-                        '前の端末のデータをこの端末に移す',
-                        'Move data from your old device to this one',
-                      ),
-                    ),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const TransferRestoreScreen(),
-                      ),
-                    ),
-                  ),
-                  ListTile(
                     title: Text(tr('購入を復元', 'Restore purchases')),
                     subtitle: Text(
                       tr(
@@ -257,7 +218,10 @@ class SettingsScreen extends StatelessWidget {
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         SizedBox(height: 8),
-                        Text(dataNotice, style: TextStyle(fontSize: Fs.body)),
+                        Text(
+                          localDataNotice,
+                          style: TextStyle(fontSize: Fs.body),
+                        ),
                       ],
                     ),
                   ),
@@ -502,3 +466,17 @@ class _VolumeSlider extends StatelessWidget {
     );
   }
 }
+
+/// データについて: the game data is kept only on this device (no transfer
+/// for now).
+String get localDataNotice => tr(
+  'ゲームのデータは、この端末の中にだけ保存されます。サーバーには保存されません。\n'
+      'アプリを削除したり、端末を紛失・故障・機種変更したりすると、データは元に戻せません。'
+      '別の端末へデータを引き継ぐこともできません。\n'
+      '広告除去の購入は、同じ Apple ID／Google アカウントでサインインし、上の「購入を復元」から戻せます。',
+  'Game data is saved only on this device. It is not saved on a server.\n'
+      'If you delete the app, or lose, break or replace the device, the data cannot be recovered. '
+      'It cannot be moved to another device either.\n'
+      'The ad removal purchase can be restored with "Restore purchases" above when you sign in '
+      'with the same Apple ID / Google account.',
+);
