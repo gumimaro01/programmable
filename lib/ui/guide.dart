@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../battle/blocks.dart';
 import '../l10n/l10n.dart';
 
 class Tip {
@@ -12,9 +13,15 @@ class PracticeScope extends InheritedWidget {
   const PracticeScope({
     super.key,
     required this.complete,
+    this.pulled,
     required super.child,
   });
   final ValueChanged<String> complete;
+
+  /// Gets the chips of a gacha pull made in the practice.
+  final ValueChanged<List<BlockType>>? pulled;
+  static void reportPull(BuildContext context, List<BlockType> got) =>
+      context.getInheritedWidgetOfExactType<PracticeScope>()?.pulled?.call(got);
   static bool active(BuildContext context) =>
       context.getInheritedWidgetOfExactType<PracticeScope>() != null;
   static void done(BuildContext context, String name) =>

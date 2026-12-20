@@ -53,7 +53,7 @@ void main() {
   });
   for (final size in [const Size(390, 844), const Size(320, 568)]) {
     testWidgets(
-      '$size first play requires actual targets through the first fight and collection',
+      '$size first play requires actual targets through the first fight and rare gacha',
       (t) async {
         t.view.physicalSize = size;
         t.view.devicePixelRatio = 1;
@@ -67,7 +67,7 @@ void main() {
         expect(find.byType(Practice), findsOneWidget);
         await t.tapAt(const Offset(32, 210));
         await t.pumpAndSettle();
-        expect(find.text('1 / 15'), findsOneWidget);
+        expect(find.text('1 / 16'), findsOneWidget);
         // The tutorial does not dim the screen: only the frame and message.
         final backdrop = t.widget<ColoredBox>(
           find.descendant(
@@ -90,9 +90,10 @@ void main() {
             'tab-home',
             'dive',
             'result-home',
-            'tab-code',
-            'chip-normalAttack-0',
-            'training-detail',
+            'tab-shop',
+            'shop-rare',
+            'pull-chip-1',
+            'hacking-close',
           ]) {
             final target = find.byKey(Key(id));
             expect(target, findsOneWidget, reason: id);
@@ -114,13 +115,16 @@ void main() {
           }
         }
 
+        final owned = game.inventory.length;
         await lessons();
+        // The end card names the chip from the rare gacha.
+        expect(find.byKey(const Key('practice-prize')), findsOneWidget);
         // The end card: going through it again starts over at lesson 1.
         expect(find.text('チュートリアルはこれで終了です。'), findsOneWidget);
         expect(game.needsTutorial, isTrue);
         await t.tap(find.byKey(const Key('practice-replay')));
         await t.pumpAndSettle();
-        expect(find.text('1 / 15'), findsOneWidget);
+        expect(find.text('1 / 16'), findsOneWidget);
         expect(find.byKey(const Key('tab-customize')), findsOneWidget);
         // Finishing fades to black, then opens the home screen.
         await lessons();
@@ -136,6 +140,9 @@ void main() {
         expect(find.byType(HomeShell), findsOneWidget);
         expect(game.needsTutorial, isFalse);
         expect(game.gold, startingGold);
+        // Only the first pull's chip is kept, not the replay's.
+        expect(game.inventory.length, owned + 1);
+        expect(game.chips, 0);
         expect(game.bestFloor, 0);
         await autosave.flush();
         expect((await loadGame(store)).needsTutorial, isFalse);
@@ -172,5 +179,31 @@ void main() {
       replacing: g.rig.fitted(PartKind.psu).single,
     );
     expect((GameState()..restore(g.toJson())).powerLimit, 1100);
+  });
+  testWidgets('settings starts the tutorial on practice data', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final game = GameState();
+    final owned = game.inventory.length;
+    await t.pumpWidget(ProgrammableApp(state: game));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('設定'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      find.byKey(const Key('replay-tutorial')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.tap(find.byKey(const Key('replay-tutorial')));
+    await t.pumpAndSettle();
+    expect(find.byType(Practice), findsOneWidget);
+    expect(find.text('1 / 16'), findsOneWidget);
+    await t.tap(find.text('練習を終了'));
+    await t.pumpAndSettle();
+    expect(find.byType(Practice), findsNothing);
+    expect(find.byKey(const Key('replay-tutorial')), findsOneWidget);
+    expect(game.needsTutorial, isFalse);
+    expect(game.inventory.length, owned);
   });
 }

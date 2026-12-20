@@ -489,6 +489,15 @@ class GameState extends ChangeNotifier {
     return true;
   }
 
+  /// Adds [types] to the inventory, e.g. the chip from the first-run
+  /// tutorial's rare gacha pull.
+  void grantBlocks(Iterable<BlockType> types) {
+    for (final t in types) {
+      _addOwned(t);
+    }
+    notifyListeners();
+  }
+
   int _nextId = 1;
 
   OwnedBlock _addOwned(BlockType t) {
