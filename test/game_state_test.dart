@@ -59,18 +59,40 @@ void main() {
   });
 
   group('program files', () {
-    test('a block copy can only be in one file', () {
+    test('a chip in one file can also go into another file', () {
       final s = emptyState(inventory: [BlockType.heavyAttack]);
       final a = s.createFile();
       final b = s.createFile();
       expect(s.addBlock(a, BlockType.heavyAttack), isNull);
-      expect(s.addBlock(b, BlockType.heavyAttack), isNotNull);
-      expect(b.blockIds, isEmpty);
+      expect(s.addBlock(b, BlockType.heavyAttack), isNull);
+      expect(b.blockIds.single, a.blockIds.single);
+      // Still in use, so it is never spent as material.
       expect(s.freeCount(BlockType.heavyAttack), 0);
       expect(s.fileUsing(a.blockIds.single), a);
     });
 
-    test('duplicates can go into different files', () {
+    test('a copy goes into one file at most once', () {
+      final s = emptyState(inventory: [BlockType.heavyAttack]);
+      final a = s.createFile();
+      expect(s.addBlock(a, BlockType.heavyAttack), isNull);
+      expect(s.placeableCount(a, BlockType.heavyAttack), 0);
+      expect(s.addBlock(a, BlockType.heavyAttack), isNotNull);
+      expect(a.blockIds, hasLength(1));
+    });
+
+    test('shared chips survive a save and load', () {
+      final s = emptyState(inventory: [BlockType.heavyAttack]);
+      final a = s.createFile();
+      final b = s.createFile();
+      s.addBlock(a, BlockType.heavyAttack);
+      s.addBlock(b, BlockType.heavyAttack);
+      final t = GameState()..restore(s.toJson());
+      final files = t.files.where((f) => f.blockIds.isNotEmpty).toList();
+      expect(files, hasLength(2));
+      expect(files[0].blockIds.single, files[1].blockIds.single);
+    });
+
+    test('another file reuses a copy in use and keeps spares free', () {
       final s = emptyState(
         inventory: [BlockType.normalAttack, BlockType.normalAttack],
       );
@@ -78,7 +100,8 @@ void main() {
       final b = s.createFile();
       expect(s.addBlock(a, BlockType.normalAttack), isNull);
       expect(s.addBlock(b, BlockType.normalAttack), isNull);
-      expect(a.blockIds.single, isNot(b.blockIds.single));
+      expect(a.blockIds.single, b.blockIds.single);
+      expect(s.freeCount(BlockType.normalAttack), 1);
     });
 
     test('removing a block frees it again', () {

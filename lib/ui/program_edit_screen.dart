@@ -218,6 +218,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       Expanded(
                         child: _OwnedPanel(
                           game: game,
+                          file: file,
                           query: _query,
                           onQuery: (q) => setState(() => _query = q),
                           onAdd: (c) => _place(game, c),
@@ -811,12 +812,16 @@ class _Cartridge extends StatelessWidget {
 class _OwnedPanel extends StatelessWidget {
   const _OwnedPanel({
     required this.game,
+    required this.file,
     required this.query,
     required this.onQuery,
     required this.onAdd,
   });
 
   final GameState game;
+
+  /// The file being edited. Chips used in other files can go in too.
+  final SavedFile file;
   final BlockQuery query;
   final ValueChanged<BlockQuery> onQuery;
   final ValueChanged<CardKind> onAdd;
@@ -828,7 +833,7 @@ class _OwnedPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final kinds = query.apply(game);
+    final kinds = query.apply(game, file: file);
     return Container(
       key: const Key('owned-panel'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -920,7 +925,7 @@ class _OwnedPanel extends StatelessWidget {
   }
 
   Widget _draggable(BuildContext context, CardKind c) {
-    final free = game.freeCountAt(c.type, c.level);
+    final free = game.placeableCount(file, c.type, level: c.level);
     Widget chip({VoidCallback? onTap}) => _OwnedChip(
       type: c.type,
       level: c.level,

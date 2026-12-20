@@ -506,7 +506,9 @@ class GameState extends ChangeNotifier {
 
   // ---- program files ------------------------------------------------------
 
-  /// The file that currently holds block [id], if any.
+  /// The first file that holds block [id], if any. A copy can be shared by
+  /// several files; any file holding it marks it as in use (so it is never
+  /// spent as fusion material or analyzed).
   SavedFile? fileUsing(int id) {
     for (final f in files) {
       if (f.blockIds.contains(id)) return f;
@@ -554,6 +556,18 @@ class GameState extends ChangeNotifier {
   /// Copies of [t] at [level] not placed in any file.
   int freeCountAt(BlockType t, int level) =>
       copiesAt(t, level).where((b) => fileUsing(b.id) == null).length;
+
+  /// Copies of [t] (only those at [level] if given) that can still go into
+  /// [f]. A copy can be shared by any number of files, but each copy goes
+  /// into one file at most once, so this counts the copies not yet in [f].
+  int placeableCount(SavedFile f, BlockType t, {int? level}) => inventory
+      .where(
+        (b) =>
+            b.type == t &&
+            (level == null || b.level == level) &&
+            !f.blockIds.contains(b.id),
+      )
+      .length;
 
   // ---- 強化合成 (fusion) -------------------------------------------------------
 
@@ -721,12 +735,11 @@ class GameState extends ChangeNotifier {
   /// Why [t] cannot be added to [f], or null if it can.
   /// With [level], only copies at that fusion level count.
   String? addBlockError(SavedFile f, BlockType t, {int? level}) {
-    final free = level == null ? freeCount(t) : freeCountAt(t, level);
-    if (free == 0) {
+    if (placeableCount(f, t, level: level) == 0) {
       final name = level == null ? t.label : blockName(t, level);
       return tr(
-        '$nameの空きがありません（他のファイルで使用中）',
-        'No free $name (used in other files)',
+        '$nameの空きがありません（このファイルで全て使用中）',
+        'No free $name (all copies are already in this file)',
       );
     }
     if (f.blockIds.length >= hardware.ssdBlocks) {
@@ -739,16 +752,27 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
-  /// Adds a free copy of [t] to [f]: one at [level] if given, else the
-  /// strongest free copy. It goes at position [at] (the blocks from there
+  /// Adds a copy of [t] that is not yet in [f]: one at [level] if given,
+  /// else the strongest such copy. Copies used in other files count too. It goes at position [at] (the blocks from there
   /// move down one), or at the end if [at] is null or past the end.
   /// Returns an error message on failure.
   String? addBlock(SavedFile f, BlockType t, {int? level, int? at}) {
     final error = addBlockError(f, t, level: level);
     if (error != null) return error;
-    final free = copiesOf(t).firstWhere(
-      (b) => fileUsing(b.id) == null && (level == null || b.level == level),
-    );
+    // Among equally strong copies, reuse one already in another file so
+    // that spare copies stay free for fusion and analysis.
+    final free =
+        (copiesOf(t)..sort(
+              (a, b) => b.level != a.level
+                  ? b.level.compareTo(a.level)
+                  : (fileUsing(a.id) == null ? 1 : 0) -
+                        (fileUsing(b.id) == null ? 1 : 0),
+            ))
+            .firstWhere(
+              (b) =>
+                  !f.blockIds.contains(b.id) &&
+                  (level == null || b.level == level),
+            );
     if (at == null || at >= f.blockIds.length) {
       f.blockIds.add(free.id);
     } else {
@@ -900,7 +924,7 @@ class GameState extends ChangeNotifier {
           ),
     ];
     final ids = {for (final b in blocks) b.id};
-    final used = <int>{};
+    // A copy can be in several files, but only once per file.
     final loadedFiles = <SavedFile>[
       for (final e in (json['files'] as List).cast<Map>())
         SavedFile(
@@ -909,8 +933,10 @@ class GameState extends ChangeNotifier {
           icon: e['icon'] as String? ?? defaultFileIcon,
           color: e['color'] as int? ?? 0,
           blockIds: [
-            for (final id in (e['blocks'] as List).cast<int>())
-              if (ids.contains(id) && used.add(id)) id,
+            ...{
+              for (final id in (e['blocks'] as List).cast<int>())
+                if (ids.contains(id)) id,
+            },
           ],
         ),
     ];

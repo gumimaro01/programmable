@@ -159,11 +159,11 @@ class ProgramListScreen extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 tr(
-                  '1つのファイルで使ったチップは他のファイルでは使えません'
-                      '（重複所持分は別ファイルに入れられます）。'
+                  '別のファイルで使っているチップも、ほかのファイルで使えます'
+                      '（1つのファイルに同じチップを複数入れるには所持枚数分必要です）。'
                       '赤枠のファイルはRAM超過のため実行できません',
-                  'A chip used in one file cannot be used in another '
-                      '(duplicates can go in other files). '
+                  'Chips used in one file can also be used in other files '
+                      '(one file needs as many copies as it holds). '
                       'Files with a red frame are over RAM and cannot run',
                 ),
                 style: TextStyle(fontSize: Fs.caption, color: p.muted),

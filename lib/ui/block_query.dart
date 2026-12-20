@@ -59,13 +59,19 @@ class BlockQuery {
   /// The query with every filter off and the same sort.
   BlockQuery cleared() => BlockQuery(sort: sort);
 
-  bool matches(GameState game, CardKind c) =>
+  /// With [file] (the program being edited), a card is free when a copy
+  /// can still go into that file; otherwise when a copy is in no file.
+  bool matches(GameState game, CardKind c, {SavedFile? file}) =>
       (categories.isEmpty || categories.contains(c.type.category)) &&
       (rarities.isEmpty || rarities.contains(rarityOf(c.type))) &&
-      (!freeOnly || game.freeCountAt(c.type, c.level) > 0);
+      (!freeOnly ||
+          (file == null
+                  ? game.freeCountAt(c.type, c.level)
+                  : game.placeableCount(file, c.type, level: c.level)) >
+              0);
 
   /// [game]'s cards (each block and fusion level once), filtered and sorted.
-  List<CardKind> apply(GameState game) {
+  List<CardKind> apply(GameState game, {SavedFile? file}) {
     final base = game.cardKinds; // oldest owned first
     final order = {for (var i = 0; i < base.length; i++) base[i]: i};
     int standard(CardKind a, CardKind b) => order[a]!.compareTo(order[b]!);
@@ -98,7 +104,7 @@ class BlockQuery {
     };
     return [
       for (final c in base)
-        if (matches(game, c)) c,
+        if (matches(game, c, file: file)) c,
     ]..sort((a, b) {
       final r = cmp(a, b);
       return r != 0 ? r : standard(a, b);
