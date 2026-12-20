@@ -7,6 +7,7 @@ import '../audio/sound.dart';
 import '../game/game_state.dart';
 import '../services/purchase_service.dart';
 import '../services/services.dart';
+import 'guide.dart';
 import 'mining_screen.dart';
 import 'parts_shop_screen.dart';
 import 'widgets.dart';
@@ -57,9 +58,12 @@ class ShopScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final game = GameScope.of(context);
-    void open(GachaKind kind) =>
-        Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => MiningScreen(kind: kind)));
+    void open(GachaKind kind) {
+      PracticeScope.done(context, 'shop-${kind.name}');
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => MiningScreen(kind: kind)));
+    }
+
     final adNote = game.adsRemoved ? tr('無料', 'free') : tr('広告', 'an ad');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,6 +93,7 @@ class ShopScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _ShopItem(
+                key: const Key('shop-rare'),
                 item: ShopArt.rare,
                 title: game.isGachaUnlocked(GachaKind.rare)
                     ? tr('レアガチャ', 'Rare Gacha')
@@ -159,6 +164,7 @@ class ShopScreen extends StatelessWidget {
 
 class _ShopItem extends StatelessWidget {
   const _ShopItem({
+    super.key,
     required this.item,
     required this.title,
     required this.subtitle,

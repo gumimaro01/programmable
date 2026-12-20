@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../battle/blocks.dart';
+import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'guide.dart';
 import 'home_shell.dart';
@@ -8,8 +10,12 @@ import '../l10n/l10n.dart';
 
 /// The real screens and battle engine run with disposable starter data.
 class Practice extends StatefulWidget {
-  const Practice({super.key, this.onFinish});
+  const Practice({super.key, this.onFinish, this.keepPrize = false});
   final VoidCallback? onFinish;
+
+  /// Whether the chip from the tutorial's rare gacha pull goes to the real
+  /// save (the first-run tutorial). A replay from 設定 keeps nothing.
+  final bool keepPrize;
   @override
   State<Practice> createState() => _PracticeState();
 }
@@ -21,6 +27,13 @@ class _PracticeState extends State<Practice>
 
   /// Every lesson is done: the end card (もう一度聞く / 完了する) shows.
   bool complete = false;
+
+  /// The rare gacha's pull is playing: the guide hides until the reveal
+  /// is over, so the animation can be skipped with a tap.
+  bool pulling = false;
+
+  /// The chips of the first rare gacha pull, kept over restarts.
+  List<BlockType>? prize;
 
   /// Counts restarts, so that "もう一度聞く" starts over on fresh screens.
   int run = 0;
@@ -122,27 +135,35 @@ class _PracticeState extends State<Practice>
       ),
     ),
     Tip(
-      'tab-code',
-      tr('04  /  チップ一覧', '04  /  Chips'),
+      'tab-shop',
+      tr('04  /  レアガチャ', '04  /  Rare Gacha'),
       tr(
-        '「チップ一覧」を開いて、手持ちのチップを確認しましょう。',
-        'Open "Chips" to check the chips you have.',
+        '最後にチップを手に入れましょう。下の「ショップ」をタップしてください。',
+        'Last, get a new chip. Tap "Shop" below.',
       ),
     ),
     Tip(
-      'chip-normalAttack-0',
-      tr('チップの詳細', 'Chip details'),
+      'shop-rare',
+      tr('レアガチャを開く', 'Open the Rare Gacha'),
       tr(
-        '「通常攻撃」をタップ。左上が種類、右上がレア度です。',
-        'Tap "Basic Attack". Top left is the type, top right the rarity.',
+        'レアガチャはR以上のチップだけが出ます。タップして開きましょう。',
+        'The Rare Gacha only gives chips of R or better. Tap to open it.',
       ),
     ),
     Tip(
-      'training-detail',
-      tr('練習完了', 'Practice complete'),
+      'pull-chip-1',
+      tr('メタルで回す', 'Pull with metal'),
       tr(
-        '重複チップは強化や解析に使えます。欠片5個で上位ランクに合成できます。右上の×で練習を終えましょう。',
-        'Duplicate chips can be used to level up or analyze. 5 fragments synthesize a higher rank. Tap × at the top right to finish.',
+        'メタルを1個用意しました。「1回 メタル1」をタップして回しましょう。',
+        'Here is 1 metal. Tap "1 pull  Metal 1" to pull.',
+      ),
+    ),
+    Tip(
+      'hacking-close',
+      tr('チップ入手', 'Chip get'),
+      tr(
+        '入手したチップはチップ一覧に入り、プログラムに組み込めます。「閉じる」でチュートリアル終了です。',
+        'New chips go to Chips and can be added to programs. Tap "Close" to finish the tutorial.',
       ),
     ),
   ];
@@ -155,6 +176,8 @@ class _PracticeState extends State<Practice>
   static void _prepare(GameState demo) {
     demo.removeBlockAt(demo.files.first, 0);
     demo.selectProgram(null);
+    // One metal for the rare gacha lesson.
+    demo.chips = 1;
   }
 
   /// Fades to black, then leaves the practice for the home screen.
@@ -164,6 +187,10 @@ class _PracticeState extends State<Practice>
     setState(() {}); // the black now takes the taps
     await done;
     if (!mounted) return;
+    final got = prize;
+    if (widget.keepPrize && got != null) {
+      GameScope.of(context).grantBlocks(got);
+    }
     if (widget.onFinish != null) {
       widget.onFinish!();
     } else {
@@ -179,13 +206,19 @@ class _PracticeState extends State<Practice>
       _prepare(demo);
       step = 0;
       complete = false;
+      pulling = false;
       run++;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
   void done(String target) {
+    if (target == 'hacking-revealed') {
+      if (pulling) setState(() => pulling = false);
+      return;
+    }
     if (complete || lessons[step].target != target) return;
+    if (target == 'pull-chip-1') pulling = true;
     if (step == lessons.length - 1) {
       setState(() => complete = true);
     } else {
@@ -205,6 +238,7 @@ class _PracticeState extends State<Practice>
     canPop: false,
     child: PracticeScope(
       complete: done,
+      pulled: (got) => prize ??= got,
       child: GameScope(
         state: demo,
         child: Stack(
@@ -216,8 +250,12 @@ class _PracticeState extends State<Practice>
                   MaterialPageRoute(builder: (_) => const HomeShell()),
             ),
             if (complete)
-              _PracticeEnd(onReplay: restart, onFinish: finish)
-            else
+              _PracticeEnd(
+                onReplay: restart,
+                onFinish: finish,
+                prize: widget.keepPrize ? prize : null,
+              )
+            else if (!pulling)
               GuideLayer(
                 key: ValueKey(('guide', run)),
                 root: context,
@@ -242,9 +280,16 @@ class _PracticeState extends State<Practice>
 
 /// Shown when every lesson is done: listen again, or finish.
 class _PracticeEnd extends StatelessWidget {
-  const _PracticeEnd({required this.onReplay, required this.onFinish});
+  const _PracticeEnd({
+    required this.onReplay,
+    required this.onFinish,
+    this.prize,
+  });
   final VoidCallback onReplay;
   final VoidCallback onFinish;
+
+  /// The chips from the rare gacha that the real save gets on finishing.
+  final List<BlockType>? prize;
 
   @override
   Widget build(BuildContext context) {
@@ -270,6 +315,18 @@ class _PracticeEnd extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                if (prize case final got?) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    tr(
+                      'レアガチャで入手した ${got.map((t) => '[${rarityOf(t).label}] ${t.label}').join('、')} は完了後もそのまま使えます。',
+                      'The ${got.map((t) => '[${rarityOf(t).label}] ${t.label}').join(', ')} from the Rare Gacha is yours to keep.',
+                    ),
+                    key: const Key('practice-prize'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: Fs.body, color: p.muted),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const Key('practice-complete'),

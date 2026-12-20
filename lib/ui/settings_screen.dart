@@ -4,6 +4,7 @@ import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import 'opening_story.dart';
+import 'practice.dart';
 import 'shop_screen.dart';
 import 'story_player.dart';
 import 'guide.dart';
@@ -183,6 +184,20 @@ class SettingsScreen extends StatelessWidget {
                         builder: (_) => const StoryScreen(pages: storyPages),
                       ),
                     ),
+                  ),
+                  ListTile(
+                    key: const Key('replay-tutorial'),
+                    leading: const Icon(Icons.school_outlined),
+                    title: Text(tr('チュートリアルを開始', 'Start the tutorial')),
+                    subtitle: Text(
+                      tr(
+                        '練習用データで遊ぶため、セーブデータは変わりません',
+                        'Played on practice data; your save does not change',
+                      ),
+                    ),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute(builder: (_) => const Practice())),
                   ),
                   if (game.endingSeen)
                     ListTile(
