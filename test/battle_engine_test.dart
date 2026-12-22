@@ -97,28 +97,33 @@ void main() {
       expect(damages(e.tick(1.5)), [120]);
     });
 
-    test('only chips that say so stack: three 集中 give +40% once', () {
+    test('copies of the same MOD add up: three 集中 give +120%', () {
       final e = engine([
         BlockType.focus,
         BlockType.focus,
         BlockType.focus,
         BlockType.heavyAttack,
       ]);
-      // 40 x 1.4 = 56, not 40 x 2.2 = 88.
-      expect(damages(e.tick(2.0)), [56]);
+      expect(damages(e.tick(2.0)), [88]);
     });
 
-    test('a repeated non-stacking chip does not add speed or hits', () {
-      final e = engine([
+    test('copies add hits and penalties too', () {
+      final hits = engine([
         BlockType.chain,
         BlockType.chain,
         BlockType.normalAttack,
       ]);
-      // 連鎖 twice still gives one extra hit: 2 hits, not 3.
-      expect(damages(e.tick(1.5)), [15, 15]);
+      expect(damages(hits.tick(1.5)), [15, 15, 15]);
+      final split = engine([
+        BlockType.split,
+        BlockType.split,
+        BlockType.heavyAttack,
+      ]);
+      // -50% twice stops at the lowest factor, x0.1.
+      expect(damages(split.tick(1.5)), [4, 4, 4]);
     });
 
-    test('different non-stacking chips still add up', () {
+    test('different MOD chips add up', () {
       final e = engine([
         BlockType.focus,
         BlockType.precise,
@@ -128,7 +133,7 @@ void main() {
       expect(damages(e.tick(1.5)), [88]);
     });
 
-    test('a non-stacking chip applies again after the attack uses it', () {
+    test('a stacked bonus is used up by one attack', () {
       final e = engine([
         BlockType.focus,
         BlockType.heavyAttack,
@@ -138,25 +143,28 @@ void main() {
       expect(damages(e.tick(2.0)), [56, 56]);
     });
 
-    test('loop of a non-stacking chip adds nothing', () {
+    test('loop of a MOD chip adds its bonus again', () {
       final e = engine([
         BlockType.focus,
         BlockType.loop,
         BlockType.heavyAttack,
       ]);
-      expect(damages(e.tick(1.5)), [56]);
+      expect(damages(e.tick(1.5)), [72]);
     });
 
-    test('stacking chips and non-stacking chips mix', () {
-      final e = engine([
-        BlockType.boost,
-        BlockType.focus,
-        BlockType.boost,
-        BlockType.focus,
-        BlockType.heavyAttack,
-      ]);
-      // +100% +40% +100% (second 集中 ignored): 40 x 3.4 = 136.
-      expect(damages(e.tick(2.5)), [136]);
+    test('copies at different fusion levels each count at their level', () {
+      final e = BattleEngine(
+        hardware: const Hardware(ramGb: [24], ssdBlocks: 16),
+        files: const [
+          ProgramFile(
+            'f',
+            [BlockType.focus, BlockType.focus, BlockType.heavyAttack],
+            levels: [0, 4],
+          ),
+        ],
+      );
+      // +40% and +80%: 40 x 2.2.
+      expect(damages(e.tick(1.5)), [88]);
     });
 
     test('loop re-runs the previous block', () {

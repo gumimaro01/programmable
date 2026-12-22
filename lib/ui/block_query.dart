@@ -6,21 +6,7 @@ import '../game/game_state.dart';
 import 'widgets.dart';
 import '../l10n/l10n.dart';
 
-/// Sort orders for the owned blocks (code list and program editor).
-enum BlockSort {
-  standard('入手順（標準）', 'Order acquired (default)'),
-  rarityDesc('レア度が高い順', 'Rarity: high to low'),
-  rarityAsc('レア度が低い順', 'Rarity: low to high'),
-  costAsc('コストが小さい順', 'Cost: low to high'),
-  costDesc('コストが大きい順', 'Cost: high to low'),
-  countDesc('所持数が多い順', 'Most owned'),
-  levelDesc('強化値が高い順', 'Level: high to low'),
-  name('名前順', 'Name');
-
-  const BlockSort(this._ja, this._en);
-  final String _ja, _en;
-  String get label => tr(_ja, _en);
-}
+export '../game/catalog.dart' show BlockSort;
 
 /// Filter and sort of the owned blocks. Empty sets mean "every category"
 /// and "every rarity".

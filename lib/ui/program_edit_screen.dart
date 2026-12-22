@@ -219,8 +219,11 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         child: _OwnedPanel(
                           game: game,
                           file: file,
-                          query: _query,
-                          onQuery: (q) => setState(() => _query = q),
+                          query: _query.copyWith(sort: game.editorSort),
+                          onQuery: (q) {
+                            setState(() => _query = q);
+                            game.setEditorSort(q.sort);
+                          },
                           onAdd: (c) => _place(game, c),
                         ),
                       ),

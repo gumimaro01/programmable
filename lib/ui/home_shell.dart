@@ -100,7 +100,7 @@ class _HomeShellState extends State<HomeShell>
               const ProgramListScreen(),
               TickerMode(
                 enabled: _tab == MainTab.code,
-                child: const CodeListScreen(),
+                child: CodeListScreen(active: _tab == MainTab.code),
               ),
               const ShopScreen(),
             ],

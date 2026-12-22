@@ -138,8 +138,8 @@ class _PracticeState extends State<Practice>
       'tab-shop',
       tr('04  /  レアガチャ', '04  /  Rare Gacha'),
       tr(
-        '最後にチップを手に入れましょう。下の「ショップ」をタップしてください。',
-        'Last, get a new chip. Tap "Shop" below.',
+        '新しいチップを手に入れましょう。下の「ショップ」をタップしてください。',
+        'Get a new chip. Tap "Shop" below.',
       ),
     ),
     Tip(
@@ -162,8 +162,61 @@ class _PracticeState extends State<Practice>
       'hacking-close',
       tr('チップ入手', 'Chip get'),
       tr(
-        '入手したチップはチップ一覧に入り、プログラムに組み込めます。「閉じる」でチュートリアル終了です。',
-        'New chips go to Chips and can be added to programs. Tap "Close" to finish the tutorial.',
+        '入手したチップはチップ一覧に入り、プログラムに組み込めます。「閉じる」をタップ。',
+        'New chips go to Chips and can be added to programs. Tap "Close".',
+      ),
+    ),
+    Tip(
+      'mining-back',
+      tr('ショップへ戻る', 'Back to the shop'),
+      tr('左上の矢印でショップへ戻りましょう。', 'Use the arrow at the top left to go back.'),
+    ),
+    Tip(
+      'tab-code',
+      tr('05  /  チップ強化', '05  /  Level up chips'),
+      tr(
+        '同じチップが重なったら強化できます。下の「チップ一覧」をタップ。',
+        'Duplicate chips can level each other up. Tap "Chips" below.',
+      ),
+    ),
+    Tip(
+      'chip-tweak-0',
+      tr('強化するチップを選ぶ', 'Pick a chip to level up'),
+      tr(
+        '練習用に「微調整」を3枚用意しました。タップして詳細を開きましょう。',
+        'Here are 3 Tweak chips for practice. Tap to open the details.',
+      ),
+    ),
+    Tip(
+      'fuse-chip',
+      tr('強化合成', 'Level up'),
+      tr(
+        '同じチップを1枚消費して強化値が+1され、効果が上がります（最大+$maxBlockLevel）。タップして強化しましょう。',
+        'Uses one copy of the same chip for +1 and a stronger effect (max +$maxBlockLevel). Tap to level up.',
+      ),
+    ),
+    Tip(
+      'chip-tweak-0',
+      tr('06  /  チップ解析', '06  /  Analyze chips'),
+      tr(
+        '「微調整」が+1になりました。使わないチップは解析できます。残った未強化の「微調整」をタップ。',
+        'Tweak is now +1. Chips you do not need can be analyzed. Tap the Tweak that is left without a level.',
+      ),
+    ),
+    Tip(
+      'analyze-chip',
+      tr('解析を選ぶ', 'Choose Analyze'),
+      tr(
+        '解析するとチップはなくなり、同じレア度の欠片になります。強化したチップほど欠片が増えます。',
+        'Analyzing turns a chip into fragments of its rarity. Leveled chips give more.',
+      ),
+    ),
+    Tip(
+      'analyze-ok',
+      tr('欠片を入手', 'Get fragments'),
+      tr(
+        '欠片5個で、図鑑から同じレア度のチップを複製するか、1ランク上のチップを合成できます。タップで解析してチュートリアル終了です。',
+        '5 fragments copy a chip of that rarity from the Archive, or make a chip one rank higher. Tap to analyze and finish the tutorial.',
       ),
     ),
   ];
@@ -178,6 +231,9 @@ class _PracticeState extends State<Practice>
     demo.selectProgram(null);
     // One metal for the rare gacha lesson.
     demo.chips = 1;
+    // With the starter one: a chip to level up, its material, and one to
+    // analyze.
+    demo.grantBlocks([BlockType.tweak, BlockType.tweak]);
   }
 
   /// Fades to black, then leaves the practice for the home screen.

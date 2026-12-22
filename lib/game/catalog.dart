@@ -3,6 +3,22 @@ import '../l10n/l10n.dart';
 
 export '../battle/blocks.dart' show Rarity;
 
+/// Sort orders for the owned blocks (code list and program editor).
+enum BlockSort {
+  standard('入手順（標準）', 'Order acquired (default)'),
+  rarityDesc('レア度が高い順', 'Rarity: high to low'),
+  rarityAsc('レア度が低い順', 'Rarity: low to high'),
+  costAsc('コストが小さい順', 'Cost: low to high'),
+  costDesc('コストが大きい順', 'Cost: high to low'),
+  countDesc('所持数が多い順', 'Most owned'),
+  levelDesc('強化値が高い順', 'Level: high to low'),
+  name('名前順', 'Name');
+
+  const BlockSort(this._ja, this._en);
+  final String _ja, _en;
+  String get label => tr(_ja, _en);
+}
+
 /// Short tag shown on a block chip, matching the wireframe (ATK / SP / EX).
 String blockTag(BlockType t) => switch (t.category) {
   BlockCategory.attack => 'ATK',
@@ -47,7 +63,7 @@ String blockDescription(BlockType t, [int level = 0]) {
     default:
       if (t.isAction) return t.desc.replaceFirst('威力${t.power}', '威力$power');
       final bonus = _n(t.powerBonusAt(level) * 100);
-      if (t.stacks) return '次の攻撃の威力+$bonus%。重ねると+$bonus%ずつ足される';
+      if (t == BlockType.boost) return '次の攻撃の威力+$bonus%。重ねると+$bonus%ずつ足される';
       return t.desc
           .replaceFirst(RegExp(r'威力\+\d+%'), '威力+$bonus%')
           .replaceFirst(
@@ -87,7 +103,7 @@ String _blockDescriptionEn(BlockType t, int level) {
         return t.desc.replaceFirst('Power ${t.power}', 'Power $power');
       }
       final bonus = _n(t.powerBonusAt(level) * 100);
-      if (t.stacks) {
+      if (t == BlockType.boost) {
         return 'Next attack: Power +$bonus%. Each copy adds +$bonus%';
       }
       return t.desc

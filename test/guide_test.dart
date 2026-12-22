@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/main.dart';
+import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/game/save_store.dart';
 import 'package:programmable/game/parts.dart';
@@ -67,7 +68,7 @@ void main() {
         expect(find.byType(Practice), findsOneWidget);
         await t.tapAt(const Offset(32, 210));
         await t.pumpAndSettle();
-        expect(find.text('1 / 16'), findsOneWidget);
+        expect(find.text('1 / 23'), findsOneWidget);
         // The tutorial does not dim the screen: only the frame and message.
         final backdrop = t.widget<ColoredBox>(
           find.descendant(
@@ -94,6 +95,13 @@ void main() {
             'shop-rare',
             'pull-chip-1',
             'hacking-close',
+            'mining-back',
+            'tab-code',
+            'chip-tweak-0',
+            'fuse-chip',
+            'chip-tweak-0',
+            'analyze-chip',
+            'analyze-ok',
           ]) {
             final target = find.byKey(Key(id));
             expect(target, findsOneWidget, reason: id);
@@ -124,7 +132,7 @@ void main() {
         expect(game.needsTutorial, isTrue);
         await t.tap(find.byKey(const Key('practice-replay')));
         await t.pumpAndSettle();
-        expect(find.text('1 / 16'), findsOneWidget);
+        expect(find.text('1 / 23'), findsOneWidget);
         expect(find.byKey(const Key('tab-customize')), findsOneWidget);
         // Finishing fades to black, then opens the home screen.
         await lessons();
@@ -142,6 +150,7 @@ void main() {
         expect(game.gold, startingGold);
         // Only the first pull's chip is kept, not the replay's.
         expect(game.inventory.length, owned + 1);
+        expect(game.fragments(Rarity.c), 0);
         expect(game.chips, 0);
         expect(game.bestFloor, 0);
         await autosave.flush();
@@ -198,7 +207,7 @@ void main() {
     await t.tap(find.byKey(const Key('replay-tutorial')));
     await t.pumpAndSettle();
     expect(find.byType(Practice), findsOneWidget);
-    expect(find.text('1 / 16'), findsOneWidget);
+    expect(find.text('1 / 23'), findsOneWidget);
     await t.tap(find.text('練習を終了'));
     await t.pumpAndSettle();
     expect(find.byType(Practice), findsNothing);

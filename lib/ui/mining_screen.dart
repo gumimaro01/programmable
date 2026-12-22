@@ -160,9 +160,13 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
           children: [
             ScreenHeader(
               leading: IconButton(
+                key: const Key('mining-back'),
                 tooltip: tr('戻る', 'Back'),
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () {
+                  PracticeScope.done(context, 'mining-back');
+                  Navigator.of(context).pop();
+                },
               ),
               title: tr('${_kind.label}ガチャ', '${_kind.label} Gacha'),
               gold: game.gold,

@@ -4,11 +4,10 @@
 /// - Every block takes the same processing time (0.5s at CPU 1.0x). Attack
 ///   and special blocks never change speed by themselves.
 /// - MOD blocks (特殊) change the next attack or special block. Their power
-///   and speed bonuses are percentages that add up while different MOD
-///   blocks are chained, and are used up by the next attack or special
-///   block. Copies of the same MOD chip add up only when its description
-///   says so ([BlockType.stacks]). Example: 増幅 → 増幅 → 重撃 hits with
-///   +200% power (x3), but 集中 → 集中 → 重撃 gets +40% only once.
+///   and speed bonuses are percentages that add up while MOD blocks are
+///   chained, copies of the same chip included, and are used up by the next
+///   attack or special block. Example: 集中 → 集中 → 重撃 hits with +80%
+///   power (x1.8).
 /// - Speed bonuses from MOD blocks change how long that next block takes.
 ///
 /// Values come from the spec where it gives them (通常攻撃 15, 重撃 40,
@@ -740,7 +739,7 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 0.5,
     powerBonus: 0.2,
-    desc: '次の攻撃の威力+20%',
+    desc: '次の攻撃の威力+20%。重ねがけ可',
   ),
   tuning(
     label: 'チューニング',
@@ -748,7 +747,7 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 0.5,
     speedBonus: 0.2,
-    desc: '次の攻撃の処理速度+20%',
+    desc: '次の攻撃の処理速度+20%。重ねがけ可',
   ),
   minify(
     label: 'ミニファイ',
@@ -757,7 +756,7 @@ enum BlockType {
     costGb: 0.5,
     powerBonus: 0.1,
     speedBonus: 0.1,
-    desc: '次の攻撃の威力+10%、処理速度+10%',
+    desc: '次の攻撃の威力+10%、処理速度+10%。重ねがけ可',
   ),
   compress(
     label: '圧縮',
@@ -766,7 +765,7 @@ enum BlockType {
     costGb: 0.5,
     powerBonus: -0.2,
     speedBonus: 0.4,
-    desc: '次の攻撃の処理速度+40%、威力-20%',
+    desc: '次の攻撃の処理速度+40%、威力-20%。重ねがけ可',
   ),
   underclock(
     label: 'アンダークロック',
@@ -775,7 +774,7 @@ enum BlockType {
     costGb: 0.5,
     powerBonus: 0.5,
     speedBonus: -0.4,
-    desc: '次の攻撃の威力+50%、処理速度-40%',
+    desc: '次の攻撃の威力+50%、処理速度-40%。重ねがけ可',
   ),
   focus(
     label: '集中',
@@ -783,7 +782,7 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 1,
     powerBonus: 0.4,
-    desc: '次の攻撃の威力+40%',
+    desc: '次の攻撃の威力+40%。重ねがけ可',
   ),
   lightweight(
     label: '軽量化',
@@ -792,7 +791,7 @@ enum BlockType {
     costGb: 1,
     powerBonus: -0.3,
     speedBonus: 0.6,
-    desc: '次の攻撃の処理速度+60%、威力-30%',
+    desc: '次の攻撃の処理速度+60%、威力-30%。重ねがけ可',
   ),
   split(
     label: '分割',
@@ -801,7 +800,7 @@ enum BlockType {
     costGb: 1,
     powerBonus: -0.5,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1、威力-50%',
+    desc: '次の攻撃のヒット数+1、威力-50%。重ねがけ可',
   ),
   cache(
     label: 'キャッシュ',
@@ -810,7 +809,7 @@ enum BlockType {
     costGb: 1,
     powerBonus: 0.2,
     speedBonus: 0.15,
-    desc: '次の攻撃の威力+20%、処理速度+15%',
+    desc: '次の攻撃の威力+20%、処理速度+15%。重ねがけ可',
   ),
   garbageCollect(
     label: 'ガベージコレクト',
@@ -819,7 +818,7 @@ enum BlockType {
     costGb: 1,
     powerBonus: 0.1,
     speedBonus: 0.3,
-    desc: '次の攻撃の威力+10%、処理速度+30%',
+    desc: '次の攻撃の威力+10%、処理速度+30%。重ねがけ可',
   ),
   idling(
     label: 'アイドリング',
@@ -839,7 +838,7 @@ enum BlockType {
     costGb: 1,
     powerBonus: 0.5,
     speedBonus: -0.2,
-    desc: '次の攻撃の威力+50%、処理速度-20%',
+    desc: '次の攻撃の威力+50%、処理速度-20%。重ねがけ可',
   ),
 
   /// spec: blocks one enemy disruption skill. Cost and shield cap are
@@ -861,7 +860,7 @@ enum BlockType {
     rarity: Rarity.uc,
     costGb: 1,
     speedBonus: clockUpSpeedBonus,
-    desc: '次の攻撃の処理速度+30%',
+    desc: '次の攻撃の処理速度+30%。重ねがけ可',
   ),
   prefetch(
     label: 'プリフェッチ',
@@ -869,7 +868,7 @@ enum BlockType {
     rarity: Rarity.uc,
     costGb: 1,
     speedBonus: 0.5,
-    desc: '次の攻撃の処理速度+50%',
+    desc: '次の攻撃の処理速度+50%。重ねがけ可',
   ),
   inlineExpand(
     label: 'インライン展開',
@@ -878,7 +877,7 @@ enum BlockType {
     costGb: 1,
     powerBonus: 0.7,
     speedBonus: -0.3,
-    desc: '次の攻撃の威力+70%、処理速度-30%',
+    desc: '次の攻撃の威力+70%、処理速度-30%。重ねがけ可',
   ),
   powerUp(
     label: 'パワーアップ',
@@ -886,7 +885,7 @@ enum BlockType {
     rarity: Rarity.uc,
     costGb: 1.5,
     powerBonus: 0.7,
-    desc: '次の攻撃の威力+70%',
+    desc: '次の攻撃の威力+70%。重ねがけ可',
   ),
   refactor(
     label: 'リファクタ',
@@ -895,7 +894,7 @@ enum BlockType {
     costGb: 1.5,
     powerBonus: 0.4,
     speedBonus: 0.2,
-    desc: '次の攻撃の威力+40%、処理速度+20%',
+    desc: '次の攻撃の威力+40%、処理速度+20%。重ねがけ可',
   ),
   pipeline(
     label: 'パイプライン',
@@ -905,7 +904,7 @@ enum BlockType {
     powerBonus: -0.4,
     speedBonus: 0.2,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1、威力-40%、処理速度+20%',
+    desc: '次の攻撃のヒット数+1、威力-40%、処理速度+20%。重ねがけ可',
   ),
   turbo(
     label: 'ターボ',
@@ -914,7 +913,7 @@ enum BlockType {
     costGb: 2,
     powerBonus: -0.3,
     speedBonus: 1.0,
-    desc: '次の攻撃の処理速度+100%、威力-30%',
+    desc: '次の攻撃の処理速度+100%、威力-30%。重ねがけ可',
   ),
   warmUp(
     label: 'ウォームアップ',
@@ -933,7 +932,7 @@ enum BlockType {
     costGb: 2,
     powerBonus: -0.3,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1、威力-30%',
+    desc: '次の攻撃のヒット数+1、威力-30%。重ねがけ可',
   ),
   precise(
     label: '精密',
@@ -941,7 +940,7 @@ enum BlockType {
     rarity: Rarity.r,
     costGb: 2,
     powerBonus: 0.8,
-    desc: '次の攻撃の威力+80%',
+    desc: '次の攻撃の威力+80%。重ねがけ可',
   ),
   backtrack(
     label: 'バックトラック',
@@ -960,7 +959,6 @@ enum BlockType {
     rarity: Rarity.r,
     costGb: 2,
     powerBonus: 1.0,
-    stacks: true,
     desc: '次の攻撃の威力+100%（x2）。重ねると+100%ずつ足される',
   ),
   heavyCharge(
@@ -970,7 +968,7 @@ enum BlockType {
     costGb: 3,
     powerBonus: 2.0,
     speedBonus: -0.4,
-    desc: '次の攻撃の威力+200%、処理速度-40%',
+    desc: '次の攻撃の威力+200%、処理速度-40%。重ねがけ可',
   ),
   chain(
     label: '連鎖',
@@ -978,7 +976,7 @@ enum BlockType {
     rarity: Rarity.sr,
     costGb: 3,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1',
+    desc: '次の攻撃のヒット数+1。重ねがけ可',
   ),
 
   /// spec: re-runs the previous block, cost 2GB.
@@ -998,7 +996,7 @@ enum BlockType {
     costGb: 2,
     powerBonus: 1.2,
     speedBonus: -0.2,
-    desc: '次の攻撃の威力+120%、処理速度-20%',
+    desc: '次の攻撃の威力+120%、処理速度-20%。重ねがけ可',
   ),
   overclock(
     label: 'オーバークロック',
@@ -1007,7 +1005,7 @@ enum BlockType {
     costGb: 2.5,
     powerBonus: 0.2,
     speedBonus: 0.6,
-    desc: '次の攻撃の威力+20%、処理速度+60%',
+    desc: '次の攻撃の威力+20%、処理速度+60%。重ねがけ可',
   ),
   threadSplit(
     label: 'スレッド分割',
@@ -1016,7 +1014,7 @@ enum BlockType {
     costGb: 2.5,
     powerBonus: -0.2,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1、威力-20%',
+    desc: '次の攻撃のヒット数+1、威力-20%。重ねがけ可',
   ),
   booster(
     label: 'ブースター',
@@ -1024,7 +1022,7 @@ enum BlockType {
     rarity: Rarity.sr,
     costGb: 2.5,
     powerBonus: 1.3,
-    desc: '次の攻撃の威力+130%',
+    desc: '次の攻撃の威力+130%。重ねがけ可',
   ),
   compile(
     label: 'コンパイル',
@@ -1033,7 +1031,7 @@ enum BlockType {
     costGb: 3,
     powerBonus: 1.0,
     speedBonus: 0.2,
-    desc: '次の攻撃の威力+100%、処理速度+20%',
+    desc: '次の攻撃の威力+100%、処理速度+20%。重ねがけ可',
   ),
 
   optimize(
@@ -1043,7 +1041,7 @@ enum BlockType {
     costGb: 3,
     powerBonus: 0.3,
     speedBonus: 0.3,
-    desc: '次の攻撃の威力+30%、処理速度+30%',
+    desc: '次の攻撃の威力+30%、処理速度+30%。重ねがけ可',
   ),
   jit(
     label: 'JITコンパイル',
@@ -1051,7 +1049,7 @@ enum BlockType {
     rarity: Rarity.lr,
     costGb: 2,
     speedBonus: 1.0,
-    desc: '次の攻撃の処理速度+100%',
+    desc: '次の攻撃の処理速度+100%。重ねがけ可',
   ),
   overdrive(
     label: 'オーバードライブ',
@@ -1060,7 +1058,7 @@ enum BlockType {
     costGb: 3,
     powerBonus: 1.5,
     speedBonus: -0.2,
-    desc: '次の攻撃の威力+150%、処理速度-20%',
+    desc: '次の攻撃の威力+150%、処理速度-20%。重ねがけ可',
   ),
   fullThrottle(
     label: 'フルスロットル',
@@ -1089,7 +1087,7 @@ enum BlockType {
     costGb: 4,
     powerBonus: 2.5,
     speedBonus: -0.5,
-    desc: '次の攻撃の威力+250%、処理速度-50%',
+    desc: '次の攻撃の威力+250%、処理速度-50%。重ねがけ可',
   ),
   multiplex(
     label: '多重化',
@@ -1098,7 +1096,7 @@ enum BlockType {
     costGb: 5,
     powerBonus: -0.5,
     extraHits: 2,
-    desc: '次の攻撃のヒット数+2、威力-50%',
+    desc: '次の攻撃のヒット数+2、威力-50%。重ねがけ可',
   ),
   hyperThread(
     label: 'ハイパースレッド',
@@ -1107,7 +1105,7 @@ enum BlockType {
     costGb: 4,
     powerBonus: 0.6,
     speedBonus: 0.6,
-    desc: '次の攻撃の威力+60%、処理速度+60%',
+    desc: '次の攻撃の威力+60%、処理速度+60%。重ねがけ可',
   ),
   eclipse(
     label: '黒蝕連星',
@@ -1134,7 +1132,7 @@ enum BlockType {
     costGb: 4,
     powerBonus: 2.5,
     speedBonus: 1,
-    desc: '次の攻撃の威力+250%、処理速度+100%',
+    desc: '次の攻撃の威力+250%、処理速度+100%。重ねがけ可',
   );
 
   bool get secret => rarity == Rarity.zr;
@@ -1158,7 +1156,6 @@ enum BlockType {
     this.ticks = 0,
     this.interval = 0,
     this.cap = 0,
-    this.stacks = false,
   });
 
   final String _label;
@@ -1207,10 +1204,9 @@ enum BlockType {
   /// Upper limit for stacking power, warm-up speed or extra time per floor.
   final double cap;
 
-  /// MOD: whether copies chained before one attack add up. Only chips whose
-  /// description says so (増幅) stack; for any other MOD chip a second copy
-  /// waiting for the same attack adds nothing.
-  final bool stacks;
+  /// MOD whose bonuses wait for the next attack. Copies chained before one
+  /// attack add up, and [desc] says so.
+  bool get stacks => !isAction && effect == BlockEffect.none;
 
   final String _desc;
 
@@ -1258,8 +1254,7 @@ const double warmUpMax = 0.50;
 const int maxBlockLevel = 10;
 
 /// Each +1 raises a block's effect numbers by this share of the base value,
-/// so +10 gives x3.5. Raised from 0.1 when only 増幅 kept stacking copies,
-/// so that a fused SSR build still clears 1000F (test/floor_curve_test.dart).
+/// so +10 gives x3.5. Tuned so that a fused SSR build clears 1000F (test/floor_curve_test.dart).
 const double levelStep = 0.25;
 
 /// Multiplier for the effect numbers of a block at fusion [level]:
