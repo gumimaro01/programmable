@@ -135,8 +135,8 @@ class _SynthesisState extends State<SynthesisScreen> {
                   const SizedBox(height: 6),
                   Text(
                     tr(
-                      '重複チップの「解析」で欠片を獲得。\n同じランクの欠片5個で、1ランク上のチップ1枚に。',
-                      '"Analyze" duplicate chips to get fragments.\\n5 fragments of one rank make 1 chip of the next rank.',
+                      'チップの「解析」で欠片を獲得。\n同じランクの欠片5個で、1ランク上のチップ1枚に。',
+                      '"Analyze" chips to get fragments.\n5 fragments of one rank make 1 chip of the next rank.',
                     ),
                   ),
                   const SizedBox(height: 12),

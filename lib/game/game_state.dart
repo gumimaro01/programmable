@@ -342,6 +342,11 @@ class GameState extends ChangeNotifier {
   double bgmVolume = 1;
   double seVolume = 1;
 
+  /// Chip order picked with 並び替え in the chip list and in the program
+  /// editor. Saved, so the choice stays after a restart.
+  BlockSort listSort = BlockSort.standard;
+  BlockSort editorSort = BlockSort.standard;
+
   /// Language picked in 設定 → 言語, or null to follow the device
   /// ([deviceLanguage]). Saved and carried over by a transfer.
   AppLanguage? languageChoice;
@@ -467,18 +472,25 @@ class GameState extends ChangeNotifier {
   bool discovered(BlockType t) => _discovered.contains(t);
   int fragments(Rarity rarity) => _fragments[rarity] ?? 0;
 
-  // Never spend an equipped chip, an upgrade, or the last copy of a type.
-  int analyzable(BlockType t) => t.secret
-      ? 0
-      : math.min(freeCountAt(t, 0), math.max(0, ownedCount(t) - 1));
-  bool analyzeChips(BlockType t, int count) {
-    if (count < 1 || count > analyzable(t)) return false;
-    final spare = copiesAt(
+  /// Copies of [t] at [level] that can be analyzed: every one not in a
+  /// file, the last copy included (the archive keeps its entry). Secret
+  /// chips have no fragments, so they cannot be analyzed.
+  int analyzable(BlockType t, [int level = 0]) =>
+      t.secret ? 0 : freeCountAt(t, level);
+
+  /// Fragments for one chip at [level]: reaching +N uses up at least N
+  /// extra copies, and those count too.
+  static int fragmentsPerChip(int level) => level + 1;
+
+  bool analyzeChips(BlockType t, int count, [int level = 0]) {
+    if (count < 1 || count > analyzable(t, level)) return false;
+    final spent = copiesAt(
       t,
-      0,
+      level,
     ).where((b) => fileUsing(b.id) == null).take(count).toSet();
-    inventory.removeWhere(spare.contains);
-    _fragments[t.rarity] = fragments(t.rarity) + count;
+    inventory.removeWhere(spent.contains);
+    _fragments[t.rarity] =
+        fragments(t.rarity) + count * fragmentsPerChip(level);
     notifyListeners();
     return true;
   }
@@ -900,6 +912,8 @@ class GameState extends ChangeNotifier {
       'se': seOn,
       'bgmVolume': bgmVolume,
       'seVolume': seVolume,
+      'listSort': listSort.name,
+      'editorSort': editorSort.name,
       if (languageChoice != null) 'language': languageChoice!.name,
     },
     'bestFloor': bestFloor,
@@ -1004,6 +1018,10 @@ class GameState extends ChangeNotifier {
     seOn = settings['se'] as bool? ?? true;
     bgmVolume = ((settings['bgmVolume'] as num?) ?? 1).toDouble().clamp(0, 1);
     seVolume = ((settings['seVolume'] as num?) ?? 1).toDouble().clamp(0, 1);
+    // Older saves have no chip order: the default.
+    final sorts = BlockSort.values.asNameMap();
+    listSort = sorts[settings['listSort']] ?? BlockSort.standard;
+    editorSort = sorts[settings['editorSort']] ?? BlockSort.standard;
     // Older saves have no language: follow the device.
     languageChoice = AppLanguage.values.asNameMap()[settings['language']];
     appLanguage = language;
@@ -1168,6 +1186,18 @@ class GameState extends ChangeNotifier {
   void setAccent(AccentChoice value) {
     if (accent == value) return;
     accent = value;
+    notifyListeners();
+  }
+
+  void setListSort(BlockSort value) {
+    if (listSort == value) return;
+    listSort = value;
+    notifyListeners();
+  }
+
+  void setEditorSort(BlockSort value) {
+    if (editorSort == value) return;
+    editorSort = value;
     notifyListeners();
   }
 

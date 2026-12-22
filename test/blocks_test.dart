@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/blocks.dart';
+import 'package:programmable/game/catalog.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/game/parts.dart';
 
@@ -55,14 +56,18 @@ void main() {
     expect(ids.toSet().length, ids.length);
   });
 
-  test('only MOD chips whose text says they stack are marked stacking', () {
+  test('every MOD that boosts the next attack says that it stacks', () {
     for (final b in BlockType.values) {
+      if (b.isAction) continue;
+      expect(b.stacks, b.desc.contains('次の攻撃'), reason: b.label);
       expect(
         b.stacks,
-        b.category == BlockCategory.mod && b.desc.contains('重ねると'),
+        b.desc.contains('重ねがけ可') || b.desc.contains('重ねると'),
         reason: b.label,
       );
+      if (b.stacks && b != BlockType.boost) {
+        expect(blockDescription(b, 3), endsWith('重ねがけ可'));
+      }
     }
-    expect(BlockType.boost.stacks, isTrue);
   });
 }

@@ -106,11 +106,6 @@ class ProgramRunner {
   double _pendingSpeed = 0;
   int _pendingHits = 0;
 
-  // Non-stacking MOD chips waiting for the next attack, with the fusion
-  // level whose bonus counts. A second copy adds nothing (a higher level
-  // copy replaces the lower one).
-  final Map<BlockType, int> _pendingOnce = {};
-
   // Bonuses locked in for the block being processed.
   double _currentPower = 0;
   int _currentHits = 0;
@@ -133,17 +128,10 @@ class ProgramRunner {
   double get progress => duration <= 0 ? 1 : (elapsed / duration).clamp(0, 1);
 
   /// Power bonus waiting for the next attack (+1.0 = +100%).
-  double get pendingPower =>
-      _pendingPower +
-      _pendingOnce.entries.fold(0.0, (s, e) => s + e.key.powerBonusAt(e.value));
+  double get pendingPower => _pendingPower;
 
   /// Speed bonus waiting for the next attack.
-  double get pendingSpeed =>
-      _pendingSpeed +
-      _pendingOnce.entries.fold(0.0, (s, e) => s + e.key.speedBonusAt(e.value));
-
-  int get _pendingHitsTotal =>
-      _pendingHits + _pendingOnce.keys.fold(0, (s, t) => s + t.extraHits);
+  double get pendingSpeed => _pendingSpeed;
 
   /// The block a loop-type block at [i] re-runs: the block
   /// [BlockType.ticks] places before it (ループ: 1, バックトラック: 2),
@@ -190,11 +178,10 @@ class ProgramRunner {
     if (eff != null && eff.isAction) {
       speed = pendingSpeed;
       _currentPower = pendingPower;
-      _currentHits = _pendingHitsTotal;
+      _currentHits = _pendingHits;
       _pendingPower = 0;
       _pendingSpeed = 0;
       _pendingHits = 0;
-      _pendingOnce.clear();
     }
     final warm = 1 + warmUp;
     duration = blockSeconds(cpuSpeed * warm, speedBonus: speed);
@@ -318,23 +305,10 @@ class ProgramRunner {
     }
     final powerBonus = eff.powerBonusAt(lv);
     final speedBonus = eff.speedBonusAt(lv);
-    if (eff.stacks) {
-      _pendingPower += powerBonus;
-      _pendingSpeed += speedBonus;
-      _pendingHits += eff.extraHits;
-    } else {
-      // Copies of a chip that does not say it stacks never add up.
-      final held = _pendingOnce[eff];
-      if (held != null && held >= lv) {
-        return BattleEvent(
-          tr(
-            '$prefix${eff.label}：効果は重複しない',
-            '$prefix${eff.label}: does not stack',
-          ),
-        );
-      }
-      _pendingOnce[eff] = lv;
-    }
+    // Every copy adds up until the next attack uses the bonuses.
+    _pendingPower += powerBonus;
+    _pendingSpeed += speedBonus;
+    _pendingHits += eff.extraHits;
     final parts = [
       if (powerBonus != 0)
         tr('威力${_signed(powerBonus)}', 'Power ${_signed(powerBonus)}'),

@@ -18,7 +18,10 @@ import '../l10n/l10n.dart';
 /// block and fusion level is its own card (重撃 and 重撃 +3 are listed
 /// apart). Fusion (強化合成) happens here: a spare duplicate gives a card +1.
 class CodeListScreen extends StatefulWidget {
-  const CodeListScreen({super.key});
+  const CodeListScreen({super.key, this.active = true});
+
+  /// Whether this tab is the one on screen. Leaving it closes the detail.
+  final bool active;
 
   @override
   State<CodeListScreen> createState() => _CodeListScreenState();
@@ -32,6 +35,38 @@ class _CodeListScreenState extends State<CodeListScreen> {
     _notice?.remove();
     _notice?.dispose();
     _notice = null;
+  }
+
+  void _closeDetail() {
+    _clear();
+    if (_selected != null) setState(() => _selected = null);
+  }
+
+  @override
+  void didUpdateWidget(CodeListScreen old) {
+    super.didUpdateWidget(old);
+    if (old.active && !widget.active) {
+      _selected = null;
+      // The overlay cannot change while the tree is building.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _clear());
+    }
+  }
+
+  Future<void> _analyze(GameState game, CardKind card) async {
+    if (game.analyzable(card.type, card.level) == 0) {
+      _notify(
+        card.type.secret
+            ? tr('合成限定チップは解析できません。', 'Synthesis-only chips cannot be analyzed.')
+            : tr(
+                'プログラムで使用中のチップは解析できません。プログラムから外すと解析できます。',
+                'Chips used in a program cannot be analyzed. Take it out of the program first.',
+              ),
+      );
+      return;
+    }
+    PracticeScope.done(context, 'analyze-chip');
+    final done = await analyzeDialog(context, game, card.type, card.level);
+    if (done && mounted) _closeDetail();
   }
 
   @override
@@ -81,7 +116,8 @@ class _CodeListScreenState extends State<CodeListScreen> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final game = GameScope.of(context);
-    final cards = _query.apply(game);
+    final query = _query.copyWith(sort: game.listSort);
+    final cards = query.apply(game);
     final selected = _selected;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,8 +145,8 @@ class _CodeListScreenState extends State<CodeListScreen> {
               'synthesize',
               tr('合成', 'Synthesize'),
               tr(
-                '余った未使用・未強化チップを解析し、同じレア度の欠片5個で上位チップに合成します。',
-                'Analyze spare unused, unleveled chips. 5 fragments of the same rarity synthesize a higher chip.',
+                '使っていないチップを解析し、同じレア度の欠片5個で上位チップに合成します。',
+                'Analyze chips you are not using. 5 fragments of the same rarity synthesize a higher chip.',
               ),
             ),
             Tip(
@@ -130,8 +166,11 @@ class _CodeListScreenState extends State<CodeListScreen> {
             key: const Key('archive'),
             icon: const Icon(Icons.menu_book, size: 18),
             label: Text(tr('図鑑', 'Archive')),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const ChipArchive())),
+            onPressed: () {
+              _closeDetail();
+              Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const ChipArchive()));
+            },
           ),
         ),
         Padding(
@@ -143,8 +182,11 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: BlockQueryBar(
-                    query: _query,
-                    onChanged: (q) => setState(() => _query = q),
+                    query: query,
+                    onChanged: (q) {
+                      setState(() => _query = q);
+                      game.setListSort(q.sort);
+                    },
                   ),
                 ),
               ),
@@ -156,9 +198,12 @@ class _CodeListScreenState extends State<CodeListScreen> {
                 icon: const Icon(Icons.auto_awesome, size: 16),
                 key: const Key('synthesize'),
                 label: Text(tr('合成', 'Synthesize')),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SynthesisScreen()),
-                ),
+                onPressed: () {
+                  _closeDetail();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SynthesisScreen()),
+                  );
+                },
               ),
             ],
           ),
@@ -235,6 +280,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   type: selected.type,
                   level: selected.level,
                   game: game,
+                  onAnalyze: () => _analyze(game, selected),
                   // The fused copy is now a +1 card, so follow it there.
                   onFuse: () {
                     final err = game.fuseCard(selected.type, selected.level);
@@ -252,6 +298,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                             : err,
                       );
                     } else {
+                      PracticeScope.done(context, 'fuse-chip');
                       setState(
                         () => _selected = (
                           type: selected.type,
@@ -275,12 +322,13 @@ class _Detail extends StatelessWidget {
     required this.level,
     required this.game,
     required this.onFuse,
+    required this.onAnalyze,
     required this.onClose,
   });
   final BlockType type;
   final int level;
   final GameState game;
-  final VoidCallback onFuse, onClose;
+  final VoidCallback onFuse, onAnalyze, onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -317,17 +365,16 @@ class _Detail extends StatelessWidget {
               ),
             ),
           ),
-          if (level == 0 && game.analyzable(type) > 0) ...[
-            const SizedBox(width: 6),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-              ),
-              onPressed: () => analyzeDialog(context, game, type),
-              child: Text(tr('解析', 'Analyze')),
+          const SizedBox(width: 6),
+          OutlinedButton(
+            key: const Key('analyze-chip'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
             ),
-          ],
+            onPressed: onAnalyze,
+            child: Text(tr('解析', 'Analyze')),
+          ),
         ],
       ),
     );
