@@ -47,29 +47,29 @@ void main() {
 
   test('breaker is x2 while the enemy has 70% HP or more', () {
     final e = engine([BlockType.breaker], startFloor: 50);
-    expect(e.damageOf(run(BlockType.breaker)), 44);
+    expect(e.damageOf(run(BlockType.breaker)), 60);
     e.enemyHp = (e.enemyMaxHp * 0.5).round();
-    expect(e.damageOf(run(BlockType.breaker)), 22);
+    expect(e.damageOf(run(BlockType.breaker)), 30);
   });
 
   test('last spurt is x3 with 10 seconds or less left', () {
     final e = engine([BlockType.lastSpurt]);
-    expect(e.damageOf(run(BlockType.lastSpurt)), 20);
+    expect(e.damageOf(run(BlockType.lastSpurt)), 25);
     e.timeLeft = 10;
-    expect(e.damageOf(run(BlockType.lastSpurt)), 60);
+    expect(e.damageOf(run(BlockType.lastSpurt)), 75);
   });
 
-  test('deep strike gains 1 power every 25 floors', () {
+  test('deep strike gains 1 power every 20 floors', () {
     final e = engine([BlockType.deepStrike]);
-    expect(e.damageOf(run(BlockType.deepStrike)), 12);
+    expect(e.damageOf(run(BlockType.deepStrike)), 15);
     e.floor = 1000;
-    expect(e.damageOf(run(BlockType.deepStrike)), 52);
+    expect(e.damageOf(run(BlockType.deepStrike)), 65);
   });
 
   test('parallel attack scales with fitted RAM sticks, not files', () {
     expect(
       engine([BlockType.parallelHit]).damageOf(run(BlockType.parallelHit)),
-      8,
+      10,
     );
     expect(
       () => engine([BlockType.parallelHit], files: 3),
@@ -81,21 +81,21 @@ void main() {
         ProgramFile('x', [BlockType.parallelHit]),
       ],
     );
-    expect(e.damageOf(run(BlockType.parallelHit)), 24);
+    expect(e.damageOf(run(BlockType.parallelHit)), 30);
     final mt = BattleEngine(
       hardware: const Hardware(ramGb: [6, 6]),
       files: const [
         ProgramFile('x', [BlockType.multiThread]),
       ],
     );
-    expect(mt.damageOf(run(BlockType.multiThread)), 40);
+    expect(mt.damageOf(run(BlockType.multiThread)), 50);
   });
 
-  test('solo is x2 only when it is the only block in the file', () {
+  test('solo is x3 only when it is the only block in the file', () {
     final alone = engine([BlockType.solo], startFloor: 50);
-    expect(damages(alone.tick(0.5)), [48]);
+    expect(damages(alone.tick(0.5)), [90]);
     final pair = engine([BlockType.solo, BlockType.jab], startFloor: 50);
-    expect(damages(pair.tick(0.5)), [24]);
+    expect(damages(pair.tick(0.5)), [30]);
   });
 
   test('accumulate gains +10 per run on a floor, up to 50', () {
@@ -114,8 +114,8 @@ void main() {
     e.enemyHp = 4;
     final events = e.tick(0.5);
     expect(e.floor, 2);
-    expect(damages(events), [34, 30]);
-    expect(e.enemyHp, enemyHpForFloor(2) - 30);
+    expect(damages(events), [45, 41]);
+    expect(e.enemyHp, enemyHpForFloor(2) - 41);
   });
 
   test('pierce does not carry overkill damage past a boss', () {
@@ -124,7 +124,7 @@ void main() {
       e.enemyHp = 4;
       final events = e.tick(0.5);
       expect(e.floor, floor + 1);
-      expect(damages(events), [34], reason: '${floor}F');
+      expect(damages(events), [45], reason: '${floor}F');
       expect(e.enemyHp, enemyHpForFloor(floor + 1), reason: '${floor}F');
     }
   });
@@ -189,9 +189,9 @@ void main() {
 
   test('worm and logic bomb use their own tick counts and intervals', () {
     final worm = engine([BlockType.worm, BlockType.idling], startFloor: 50);
-    // Each worm deals 5 every second, 8 times.
+    // Each worm deals 6 every second, 8 times.
     final w = damages(worm.tick(9.0));
-    expect(w.every((d) => d == 5), isTrue);
+    expect(w.every((d) => d == 6), isTrue);
     final bomb = engine([
       BlockType.logicBomb,
       BlockType.idling,

@@ -73,6 +73,39 @@ void main() {
     expect(hackZoom(Rarity.lr, 1), 1);
   });
 
+  testWidgets('the first card of a chip the player never had says "new"', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: HackingScreen(
+          pulled: [
+            BlockType.jab,
+            BlockType.tweak,
+            BlockType.jab,
+            BlockType.megaton,
+            BlockType.gigaBreak,
+          ],
+          fresh: {BlockType.jab, BlockType.megaton, BlockType.gigaBreak},
+          seed: 1,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('hacking')));
+    await tester.pumpAndSettle();
+    expect(find.text('図鑑に新規登録  +3種'), findsOneWidget);
+    for (final (i, says) in [true, false, false, true, true].indexed) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key('hacking-chip-$i')),
+          matching: find.text('new'),
+        ),
+        says ? findsOneWidget : findsNothing,
+        reason: 'card $i',
+      );
+    }
+  });
+
   testWidgets('results are chips; tapping one shows its effect', (
     tester,
   ) async {
@@ -103,6 +136,6 @@ void main() {
     await tester.tap(find.byKey(const Key('hacking-chip-0')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('block-detail')), findsOneWidget);
-    expect(find.text(c.desc), findsOneWidget);
+    expect(find.text(blockDescription(c)), findsOneWidget);
   });
 }

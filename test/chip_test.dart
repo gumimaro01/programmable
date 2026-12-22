@@ -10,14 +10,14 @@ void main() {
   test('every chip has an effect range', () {
     expect(blockRange(BlockType.normalAttack), '敵1体');
     expect(blockRange(BlockType.triple), '敵・3回');
-    expect(blockRange(BlockType.pierce), '敵＋貫通');
+    expect(blockRange(BlockType.pierce), '敵・貫通');
     expect(blockRange(BlockType.virus), '敵・継続');
-    expect(blockRange(BlockType.tweak), '次の攻撃');
-    expect(blockRange(BlockType.loop), '直前のチップ');
+    expect(blockRange(BlockType.tweak), '次の攻撃・必殺');
+    expect(blockRange(BlockType.loop), '1つ前のチップ');
     expect(blockRange(BlockType.backtrack), '2つ前のチップ');
-    expect(blockRange(BlockType.warmUp), 'このファイル');
+    expect(blockRange(BlockType.warmUp), 'プログラム全体');
     expect(blockRange(BlockType.timeExtend), '制限時間');
-    expect(blockRange(BlockType.firewall), '全ファイル');
+    expect(blockRange(BlockType.firewall), 'プログラム全体');
     for (final t in BlockType.values) {
       expect(blockRange(t), isNotEmpty);
     }

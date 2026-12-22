@@ -1055,7 +1055,7 @@ class _Cartridge extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                blockDescription(type, level),
+                blockSummary(type, level),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(

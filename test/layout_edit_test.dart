@@ -274,7 +274,7 @@ void main() {
       final desc = tester.widget<Text>(
         find.descendant(
           of: find.byKey(const Key('slot-0')),
-          matching: find.text(blockDescription(BlockType.boost)),
+          matching: find.text(blockSummary(BlockType.boost)),
         ),
       );
       expect(desc.maxLines, 2);
@@ -460,6 +460,20 @@ void main() {
         await g.up();
         await tester.pumpAndSettle();
         expect(state.toProgram(f).blocks[row], BlockType.loop);
+      });
+
+      testWidgets('a chip that was only lifted in the tray stays there', (
+        tester,
+      ) async {
+        final (state, f, _) = await open(tester);
+        final chip = find.byKey(const Key('owned-loop-0'));
+        final g = await tester.startGesture(tester.getCenter(chip));
+        await g.moveBy(const Offset(0, -20));
+        await hold(tester, 1000);
+        await g.up();
+        await tester.pumpAndSettle();
+        expect(f.blockIds, hasLength(9));
+        expect(state.toProgram(f).blocks, isNot(contains(BlockType.loop)));
       });
     });
 

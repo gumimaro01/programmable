@@ -35,8 +35,11 @@ void main() {
   });
 
   test('fusion descriptions scale only the battle values', () {
-    expect(blockDescription(BlockType.normalAttack, 1), '威力19の基本攻撃');
-    expect(blockDescription(BlockType.virus, 1), contains('15ダメージを5回'));
+    expect(blockDescription(BlockType.normalAttack, 1), '威力19で1回攻撃');
+    expect(
+      blockDescription(BlockType.virus, 1),
+      startsWith('1秒ごとに威力19のダメージを5回与える（合計95）'),
+    );
     expect(blockDescription(BlockType.boost, 2), contains('威力+150%'));
     expect(
       blockDescription(BlockType.compress, 1),
@@ -45,19 +48,23 @@ void main() {
     expect(blockDescription(BlockType.firewall, 5), contains('最大4'));
     expect(
       blockDescription(BlockType.timeExtend, 1),
-      contains('+2.5秒（1階層で最大+7.5秒）'),
+      'この階層の制限時間を2.5秒延ばす（1階層につき合計7.5秒まで）',
     );
-    expect(blockDescription(BlockType.deepStrike, 1), contains('B1000で55'));
-    expect(blockDescription(BlockType.loop, 10), BlockType.loop.desc);
+    expect(blockDescription(BlockType.deepStrike, 1), contains('B1000で威力69'));
+    expect(
+      blockDescription(BlockType.loop, 10),
+      blockDescription(BlockType.loop),
+    );
     expect(blockDescription(BlockType.combo, 1), contains('威力+15'));
     for (final b in BlockType.values.where((b) => b.isAction)) {
       for (var level = 1; level <= 10; level++) {
         final power = b.powerAt(level);
         expect(
           blockDescription(b, level),
-          contains(b.effect == BlockEffect.virus ? '$powerダメージ' : '威力$power'),
+          contains('威力$power'),
           reason: b.label,
         );
+        expect(blockSummary(b, level), startsWith('威力$power'), reason: b.label);
       }
     }
   });
@@ -74,7 +81,7 @@ void main() {
     final button = find.byKey(const Key('fuse-chip'));
     await t.tap(button);
     await t.pumpAndSettle();
-    expect(find.text('威力19の基本攻撃'), findsOneWidget);
+    expect(find.text('威力19で1回攻撃'), findsOneWidget);
     expect(find.textContaining('効果数値'), findsNothing);
     expect(find.textContaining('使用中'), findsNothing);
     expect(

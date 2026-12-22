@@ -228,7 +228,7 @@ void main() {
       final t = engine([BlockType.turbo, BlockType.heavyAttack]);
       expect(damages(t.tick(0.75)), [28]);
       final o = engine([BlockType.optimize, BlockType.heavyAttack]);
-      expect(damages(o.tick(0.5 + 0.5 / 1.3 + 0.001)), [52]);
+      expect(damages(o.tick(0.5 + 0.5 / 1.7 + 0.001)), [68]);
     });
 
     test('warm-up speeds up the whole file until the floor changes', () {
@@ -243,7 +243,7 @@ void main() {
   group('attack effects', () {
     test('rapid shot hits 3 times', () {
       final e = engine([BlockType.rapidShot]);
-      expect(damages(e.tick(0.5)), [7, 7, 7]);
+      expect(damages(e.tick(0.5)), [8, 8, 8]);
     });
 
     test('chain adds a hit', () {
@@ -258,7 +258,7 @@ void main() {
           ProgramFile('d', [BlockType.boost, BlockType.doubleStrike]),
         ],
       );
-      expect(damages(e.tick(1.0)), [70, 70]);
+      expect(damages(e.tick(1.0)), [80, 80]);
     });
 
     test('first strike is x4 only on the first hit of a floor', () {
@@ -276,12 +276,12 @@ void main() {
         ],
       );
       // 1F has 60 HP: heavy leaves 20 (33%), so execute is not boosted.
-      expect(damages(e.tick(1.0)), [40, 25]);
+      expect(damages(e.tick(1.0)), [40, 30]);
       final f2 = enemyHpForFloor(2);
       e.tick(0.5); // heavy on 2F
       expect(e.enemyHp, f2 - 40);
       final boosted = e.enemyHp <= f2 * executeHpRatio;
-      expect(damages(e.tick(0.5)), [boosted ? 75 : 25]);
+      expect(damages(e.tick(0.5)), [boosted ? 90 : 30]);
     });
 
     test('sniper is x2 against bosses', () {
@@ -342,9 +342,9 @@ void main() {
         ],
       );
       // Virus at 0.5s, ticks at 1.5, 2.5, ... ; second virus at 1.5s
-      // (boosted +40% by focus: 17 per tick).
-      expect(damages(e.tick(1.5)), [12]);
-      expect(damages(e.tick(1.0)), [12, 17]);
+      // (boosted +40% by focus: 21 per tick).
+      expect(damages(e.tick(1.5)), [15]);
+      expect(damages(e.tick(1.0)), [15, 21]);
     });
   });
 

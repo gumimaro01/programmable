@@ -7,6 +7,7 @@ import '../audio/sound.dart';
 import 'guide.dart';
 
 import '../battle/blocks.dart';
+import '../game/chip_text.dart';
 import '../game/game_state.dart';
 import 'chip_card.dart';
 import 'widgets.dart';
@@ -406,7 +407,7 @@ class _Reveal extends StatelessWidget {
                         Opacity(
                           opacity: reveal,
                           child: Text(
-                            reward.desc,
+                            blockDescription(reward),
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white),
                           ),

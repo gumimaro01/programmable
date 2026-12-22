@@ -89,18 +89,18 @@ int hackColorFrom(Rarity best) {
 }
 
 /// Opens the hacking animation for a gacha pull, then the blocks it got.
+/// [fresh] are the ones among them that the player never had before.
 /// Tapping skips the code; the close button returns to the gacha.
 Future<void> showHacking(
   BuildContext context,
   List<BlockType> pulled, {
-  int discoveries = 0,
+  Set<BlockType> fresh = const {},
 }) {
   return Navigator.of(context).push(
     PageRouteBuilder<void>(
       opaque: true,
       transitionDuration: const Duration(milliseconds: 150),
-      pageBuilder: (_, _, _) =>
-          HackingScreen(pulled: pulled, discoveries: discoveries),
+      pageBuilder: (_, _, _) => HackingScreen(pulled: pulled, fresh: fresh),
       transitionsBuilder: (_, a, _, child) =>
           FadeTransition(opacity: a, child: child),
     ),
@@ -114,10 +114,12 @@ class HackingScreen extends StatefulWidget {
     super.key,
     required this.pulled,
     this.seed,
-    this.discoveries = 0,
+    this.fresh = const {},
   });
-  final int discoveries;
   final List<BlockType> pulled;
+
+  /// Chips the player got for the first time. The first card of each says so.
+  final Set<BlockType> fresh;
   final int? seed;
 
   @override
@@ -335,11 +337,11 @@ class _HackingScreenState extends State<HackingScreen>
                       Row(
                         children: [
                           Text(
-                            widget.discoveries == 0
+                            widget.fresh.isEmpty
                                 ? '› ACCESS GRANTED'
                                 : tr(
-                                    '図鑑に新規登録  +${widget.discoveries}種',
-                                    'New in archive  +${widget.discoveries}',
+                                    '図鑑に新規登録  +${widget.fresh.length}種',
+                                    'New in archive  +${widget.fresh.length}',
                                   ),
                             style: const TextStyle(
                               color: Colors.white60,
@@ -475,13 +477,18 @@ class _HackingScreenState extends State<HackingScreen>
               1.0,
             );
         final height = pad * 2 + rowsCount * h + (rowsCount - 1) * gap;
-        // Rarer chips paint last so a zoomed chip stays on top.
+        // The chips that zoom paint last, the rarest on top. The others go row
+        // by row, so that no "new" is under the glow of the chip above it.
+        int layer(int i) {
+          final r = rarityOf(widget.pulled[i]).index;
+          return r < Rarity.lr.index ? -1 : r;
+        }
+
         final order = [for (var i = 0; i < n; i++) i]
-          ..sort(
-            (a, b) =>
-                rarityOf(widget.pulled[a]).index
-                    .compareTo(rarityOf(widget.pulled[b]).index),
-          );
+          ..sort((a, b) {
+            final byLayer = layer(a).compareTo(layer(b));
+            return byLayer != 0 ? byLayer : a.compareTo(b);
+          });
         return SingleChildScrollView(
           key: const Key('hacking-results'),
           child: SizedBox(
@@ -510,6 +517,9 @@ class _HackingScreenState extends State<HackingScreen>
                       child: _RevealChip(
                         key: Key('hacking-chip-$i'),
                         type: widget.pulled[i],
+                        fresh:
+                            widget.fresh.contains(widget.pulled[i]) &&
+                            widget.pulled.indexOf(widget.pulled[i]) == i,
                         t: progress(i),
                         onTap: () => showBlockPopup(context, widget.pulled[i]),
                       ),
@@ -557,11 +567,15 @@ class _RevealChip extends StatelessWidget {
   const _RevealChip({
     super.key,
     required this.type,
+    required this.fresh,
     required this.t,
     required this.onTap,
   });
 
   final BlockType type;
+
+  /// The player's first one: marked "new".
+  final bool fresh;
   final double t;
   final VoidCallback onTap;
 
@@ -569,7 +583,22 @@ class _RevealChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = rarityOf(type);
     final rare = context.pal.rarity(r);
-    final card = ChipCard(type: type, raised: true, onTap: onTap);
+    Widget card = ChipCard(type: type, raised: true, onTap: onTap);
+    if (fresh) {
+      card = Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          card,
+          const Positioned(
+            left: 0,
+            right: 0,
+            top: -8,
+            child: IgnorePointer(child: Center(child: NewTag())),
+          ),
+        ],
+      );
+    }
     if (r.index < Rarity.sr.index) return card;
     // A burst at the start that settles to a steady glow.
     final burst = 1 - (t / 0.6).clamp(0.0, 1.0);
@@ -619,6 +648,34 @@ class _RevealChip extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "new" on a chip that the player got for the first time.
+class NewTag extends StatelessWidget {
+  const NewTag({super.key});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xffe6003c),
+      borderRadius: BorderRadius.circular(9),
+      border: Border.all(color: Colors.white, width: 1.5),
+      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+    ),
+    child: const Padding(
+      padding: EdgeInsets.fromLTRB(8, 0, 8, 1),
+      child: Text(
+        'new',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 13,
+          height: 1.25,
+          fontWeight: FontWeight.w900,
+          letterSpacing: .5,
+        ),
+      ),
+    ),
+  );
 }
 
 /// A sealed chip rises edge-on and turns toward the player.
