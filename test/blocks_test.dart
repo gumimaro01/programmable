@@ -59,14 +59,10 @@ void main() {
   test('every MOD that boosts the next attack says that it stacks', () {
     for (final b in BlockType.values) {
       if (b.isAction) continue;
-      expect(b.stacks, b.desc.contains('次の攻撃'), reason: b.label);
-      expect(
-        b.stacks,
-        b.desc.contains('重ねがけ可') || b.desc.contains('重ねると'),
-        reason: b.label,
-      );
-      if (b.stacks && b != BlockType.boost) {
-        expect(blockDescription(b, 3), endsWith('重ねがけ可'));
+      for (final level in [0, 3]) {
+        final text = blockDescription(b, level);
+        expect(b.stacks, text.startsWith('次の攻撃・必殺の'), reason: b.label);
+        expect(b.stacks, text.contains('重ねがけ可'), reason: b.label);
       }
     }
   });

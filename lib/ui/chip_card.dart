@@ -279,6 +279,7 @@ class ChipCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Flexible(
                           child: FittedBox(
@@ -288,12 +289,9 @@ class ChipCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 2),
                         Flexible(
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: ChipBadge(type, rank: true),
-                            ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: ChipBadge(type, rank: true),
                           ),
                         ),
                       ],
@@ -337,14 +335,18 @@ class ChipCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    Text(
-                      blockRange(type),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        height: 1.2,
-                        color: white.withValues(alpha: 0.7),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        blockRange(type),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          height: 1.2,
+                          color: white.withValues(alpha: 0.7),
+                        ),
                       ),
                     ),
                   ],

@@ -62,7 +62,7 @@ void main() {
 
   test('every text of the game data has English', () {
     final texts = <String>{
-      for (final t in BlockType.values) ...[t.label, t.desc],
+      for (final t in BlockType.values) t.label,
       for (final c in BlockCategory.values) c.label,
       for (final k in PartKind.values) k.label,
       for (final d in DesignTheme.values) ...[d.label, d.note],
@@ -85,10 +85,11 @@ void main() {
     appLanguage = AppLanguage.en;
     for (final t in BlockType.values) {
       for (final level in [0, 1, 5, maxBlockLevel]) {
-        final en = blockDescription(t, level);
-        expect(en, isNot(matches(_japanese)), reason: '${t.name} +$level');
-        if (level > 0 && t.isAction && t.effect != BlockEffect.virus) {
-          expect(en, contains('${t.powerAt(level)}'), reason: t.name);
+        for (final en in [blockDescription(t, level), blockSummary(t, level)]) {
+          expect(en, isNot(matches(_japanese)), reason: '${t.name} +$level');
+          if (t.isAction) {
+            expect(en, contains('Power ${t.powerAt(level)}'), reason: t.name);
+          }
         }
       }
       expect(blockRange(t), isNot(matches(_japanese)));

@@ -72,6 +72,7 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
     final got = error == null
         ? game.mine(count, kind: _kind, currency: currency)
         : null;
+    final fresh = {...?got}.difference(known);
     Sound.fx(got == null ? Sfx.error : Sfx.gachaStart);
     setState(() {
       if (got == null) {
@@ -81,11 +82,12 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
         return;
       }
       _log.clear();
-      for (final BlockType t in got) {
+      for (final (i, t) in got.indexed) {
+        final tag = fresh.contains(t) && got.indexOf(t) == i ? ' new' : '';
         _log.add(
           tr(
-            '取得: [${rarityOf(t).label}] ${t.label}',
-            'Got: [${rarityOf(t).label}] ${t.label}',
+            '取得: [${rarityOf(t).label}] ${t.label}$tag',
+            'Got: [${rarityOf(t).label}] ${t.label}$tag',
           ),
         );
       }
@@ -97,11 +99,7 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
     // The hacking animation, then back here with the log above.
     if (got != null && got.isNotEmpty && mounted) {
       setState(() => _busy = true);
-      await showHacking(
-        context,
-        got,
-        discoveries: got.toSet().difference(known).length,
-      );
+      await showHacking(context, got, fresh: fresh);
       if (mounted) setState(() => _busy = false);
     }
   }

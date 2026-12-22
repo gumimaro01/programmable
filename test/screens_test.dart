@@ -8,6 +8,7 @@ import 'package:programmable/main.dart';
 import 'package:programmable/services/services.dart';
 import 'package:programmable/ui/customize_screen.dart';
 import 'package:programmable/ui/file_icons.dart';
+import 'package:programmable/ui/hacking_screen.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
 
 Future<void> openTab(WidgetTester tester, String label) async {
@@ -215,13 +216,20 @@ void main() {
     );
     expect(find.textContaining('広告で'), findsNothing);
     final before = state.chips;
+    final known = state.discoveredCount;
     await tester.tap(find.byKey(const Key('pull-chip-10')));
     await tester.pumpAndSettle();
+    // One "new" for each chip the player never had, on its card and below
+    // the gacha.
+    final fresh = state.discoveredCount - known;
+    expect(fresh, greaterThan(0));
+    expect(find.byType(NewTag), findsNWidgets(fresh));
     await tester.tap(find.byKey(const Key('hacking-close')));
     await tester.pumpAndSettle();
     expect(state.chips, before - 10);
     expect(find.textContaining('取得:'), findsNWidgets(10));
     expect(find.textContaining('取得: [C]'), findsNothing);
+    expect(find.textContaining(' new'), findsNWidgets(fresh));
   });
 
   testWidgets('buy a CPU in the shop and swap it in on customize', (

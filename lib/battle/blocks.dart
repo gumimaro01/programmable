@@ -14,10 +14,21 @@
 /// 増幅 x2, クロックアップ +30%, ループ). Everything else is a PLACEHOLDER to
 /// tune later.
 ///
-/// Rough budget used for the lineup: a plain attack deals about 15-20 power
-/// per GB, and no block that fits in 4GB deals more than クラッシャー (80) in
-/// one run. A MOD gives about +40-50% power (or speed) per GB. Higher rarity
-/// buys a better effect, not a much better number.
+/// Rough budget used for the lineup:
+/// - A plain attack deals about 15-20 power per GB, and blocks of the same
+///   rarity, kind and cost deal the same total, give or take 10%. One heavy
+///   hit gains more from MODs that add hits; many small hits lose less when
+///   an enemy falls halfway.
+/// - A block with a condition, or one that grows, deals more than the plain
+///   ones while the condition holds and less the rest of the time.
+/// - Damage over time adds up to 10-30% more, because it comes late and is
+///   lost when the enemy falls.
+/// - No block that fits in 4GB deals more than クラッシャー (80) without a
+///   condition, and a MOD gives about +40-60% power (or speed) per GB.
+/// - Higher rarity buys a better effect, not a much better number.
+///
+/// test/chip_balance_test.dart fails when a block is nothing but a weaker
+/// copy of another one of its rarity and kind.
 library;
 
 import '../l10n/l10n.dart';
@@ -143,7 +154,6 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 1,
     power: 15,
-    desc: '威力15の基本攻撃',
   ),
   jab(
     label: 'ジャブ',
@@ -151,16 +161,14 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 0.5,
     power: 10,
-    desc: '威力10。コスト0.5GBと軽い',
   ),
   rapidShot(
     label: '連打',
     category: BlockCategory.attack,
     rarity: Rarity.c,
     costGb: 1.5,
-    power: 7,
+    power: 8,
     hits: 3,
-    desc: '威力7を3回。撃破した後の残りは次の階層の敵に当たる（ボスは除く）',
   ),
   debugHit(
     label: 'デバッグ',
@@ -169,7 +177,6 @@ enum BlockType {
     costGb: 0.5,
     power: 5,
     hits: 2,
-    desc: '威力5を2回。軽くて連鎖と相性がいい',
   ),
   straight(
     label: 'ストレート',
@@ -177,16 +184,14 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 1.5,
     power: 24,
-    desc: '威力24。通常攻撃と重撃の間',
   ),
   doubleTap(
     label: 'ダブルタップ',
     category: BlockCategory.attack,
     rarity: Rarity.c,
     costGb: 1,
-    power: 7,
+    power: 8,
     hits: 2,
-    desc: '威力7を2回',
   ),
   mobSweep(
     label: '雑魚散らし',
@@ -196,7 +201,6 @@ enum BlockType {
     power: 13,
     effect: BlockEffect.mobHunter,
     mul: 1.5,
-    desc: '威力13。通常の敵にはx1.5',
   ),
   finisher(
     label: 'とどめ',
@@ -207,7 +211,6 @@ enum BlockType {
     effect: BlockEffect.execute,
     threshold: 0.3,
     mul: 3,
-    desc: '威力10。敵のHPが30%以下ならx3',
   ),
   ambush(
     label: '奇襲',
@@ -217,7 +220,6 @@ enum BlockType {
     power: 9,
     effect: BlockEffect.firstStrike,
     mul: 4,
-    desc: '威力9。その階層で最初の一撃ならx4',
   ),
   link(
     label: '連携',
@@ -226,7 +228,6 @@ enum BlockType {
     costGb: 1.5,
     power: 6,
     effect: BlockEffect.combo,
-    desc: '威力6。前の連携系以降に実行した攻撃・必殺1回につき威力+6',
   ),
 
   /// spec: power 40, cost 2GB. Same speed as every other block.
@@ -236,7 +237,6 @@ enum BlockType {
     rarity: Rarity.uc,
     costGb: 2,
     power: 40,
-    desc: '威力40の重い一撃',
   ),
   sniper(
     label: 'スナイプ',
@@ -246,18 +246,16 @@ enum BlockType {
     power: 25,
     effect: BlockEffect.sniper,
     mul: 2,
-    desc: '威力25。中ボスと大ボスにはx2',
   ),
   execute(
     label: '処刑',
     category: BlockCategory.attack,
     rarity: Rarity.uc,
     costGb: 2.5,
-    power: 25,
+    power: 30,
     effect: BlockEffect.execute,
     threshold: executeHpRatio,
     mul: executeMultiplier,
-    desc: '威力25。敵のHPが30%以下ならx3',
   ),
   firstStrike(
     label: '先制',
@@ -267,68 +265,61 @@ enum BlockType {
     power: 20,
     effect: BlockEffect.firstStrike,
     mul: 4,
-    desc: '威力20。その階層で最初の一撃ならx4',
   ),
   triple(
     label: 'トリプル',
     category: BlockCategory.attack,
     rarity: Rarity.r,
     costGb: 2.5,
-    power: 12,
+    power: 16,
     hits: 3,
-    desc: '威力12を3回',
   ),
   bossAim(
     label: 'ボス狙い',
     category: BlockCategory.attack,
     rarity: Rarity.uc,
     costGb: 1.5,
-    power: 16,
+    power: 13,
     effect: BlockEffect.sniper,
-    mul: 2,
-    desc: '威力16。中ボスと大ボスにはx2',
+    mul: 4,
   ),
   sweepAll(
     label: '掃討',
     category: BlockCategory.attack,
     rarity: Rarity.uc,
     costGb: 2,
-    power: 26,
+    power: 34,
     effect: BlockEffect.mobHunter,
     mul: 1.5,
-    desc: '威力26。通常の敵にはx1.5',
   ),
   breaker(
     label: 'ブレイカー',
     category: BlockCategory.attack,
     rarity: Rarity.uc,
     costGb: 2,
-    power: 22,
+    power: 30,
     effect: BlockEffect.opener,
     threshold: 0.7,
     mul: 2,
-    desc: '威力22。敵のHPが70%以上ならx2',
   ),
   lastSpurt(
     label: 'ラストスパート',
     category: BlockCategory.attack,
     rarity: Rarity.uc,
     costGb: 2,
-    power: 20,
+    power: 25,
     effect: BlockEffect.lastSpurt,
     threshold: 10,
     mul: 3,
-    desc: '威力20。残り時間が10秒以下ならx3',
   ),
   deepStrike(
     label: '深層アタック',
     category: BlockCategory.attack,
     rarity: Rarity.uc,
     costGb: 2,
-    power: 12,
+    power: 15,
     effect: BlockEffect.floorScale,
-    perUnit: 25,
-    desc: '威力12＋25階層ごとに+1（B1000で52）',
+    perUnit: 20,
   ),
   accumulate(
     label: '蓄積',
@@ -339,16 +330,14 @@ enum BlockType {
     effect: BlockEffect.stack,
     perUnit: 10,
     cap: 40,
-    desc: '威力10。この階層で実行するたびに威力+10（最大50）',
   ),
   pierce(
     label: '貫通',
     category: BlockCategory.attack,
     rarity: Rarity.r,
     costGb: 2.5,
-    power: 34,
+    power: 45,
     effect: BlockEffect.pierce,
-    desc: '威力34。撃破して余ったダメージは次の階層の敵に当たる（ボスは除く）',
   ),
   hardHit(
     label: 'ハードヒット',
@@ -356,7 +345,6 @@ enum BlockType {
     rarity: Rarity.r,
     costGb: 3,
     power: 55,
-    desc: '威力55',
   ),
 
   combo(
@@ -366,7 +354,6 @@ enum BlockType {
     costGb: 2,
     power: 12,
     effect: BlockEffect.combo,
-    desc: '威力12。前のコンボ系以降に実行した攻撃・必殺1回につき威力+12',
   ),
   crusher(
     label: 'クラッシャー',
@@ -374,16 +361,14 @@ enum BlockType {
     rarity: Rarity.sr,
     costGb: 4,
     power: 80,
-    desc: '威力80。RAMを大きく使う',
   ),
   machineGun(
     label: 'マシンガン',
     category: BlockCategory.attack,
     rarity: Rarity.sr,
     costGb: 3,
-    power: 5,
+    power: 7,
     hits: 8,
-    desc: '威力5を8回。撃破した後の残りは次の階層の敵に当たる（ボスは除く）',
   ),
   megaton(
     label: 'メガトン',
@@ -391,7 +376,6 @@ enum BlockType {
     rarity: Rarity.ssr,
     costGb: 5,
     power: 100,
-    desc: '威力100。5GBのRAMが必要',
   ),
   bossKiller(
     label: 'ボスキラー',
@@ -401,7 +385,6 @@ enum BlockType {
     power: 30,
     effect: BlockEffect.bossHunter,
     mul: 4,
-    desc: '威力30。大ボスにはx4',
   ),
   blitz(
     label: '電撃戦',
@@ -411,49 +394,44 @@ enum BlockType {
     power: 25,
     effect: BlockEffect.firstStrike,
     mul: 5,
-    desc: '威力25。その階層で最初の一撃ならx5',
   ),
   fullPower(
     label: 'フルパワー',
     category: BlockCategory.attack,
     rarity: Rarity.r,
     costGb: 2.5,
-    power: 24,
+    power: 32,
     effect: BlockEffect.opener,
     threshold: 1.0,
     mul: 3,
-    desc: '威力24。敵のHPが満タンならx3',
   ),
   lastStand(
     label: '背水',
     category: BlockCategory.attack,
     rarity: Rarity.r,
     costGb: 3,
-    power: 24,
+    power: 33,
     effect: BlockEffect.lastSpurt,
     threshold: 5,
     mul: 5,
-    desc: '威力24。残り時間が5秒以下ならx5',
   ),
   parallelHit(
     label: '並列攻撃',
     category: BlockCategory.attack,
     rarity: Rarity.r,
     costGb: 2,
-    power: 8,
+    power: 10,
     effect: BlockEffect.parallel,
-    desc: '威力8×装着しているRAMの枚数',
   ),
   solo(
     label: '一点集中',
     category: BlockCategory.attack,
     rarity: Rarity.r,
     costGb: 2,
-    power: 24,
+    power: 30,
     effect: BlockEffect.solo,
     threshold: 1,
-    mul: 2,
-    desc: '威力24。このファイルがこのチップだけならx2',
+    mul: 3,
   ),
 
   rush(
@@ -463,18 +441,16 @@ enum BlockType {
     costGb: 3,
     power: 20,
     effect: BlockEffect.combo,
-    desc: '威力20。前のコンボ系以降に実行した攻撃・必殺1回につき威力+20',
   ),
   judgement(
     label: '断罪',
     category: BlockCategory.attack,
     rarity: Rarity.ssr,
     costGb: 4,
-    power: 30,
+    power: 40,
     effect: BlockEffect.execute,
     threshold: 0.5,
     mul: 3,
-    desc: '威力30。敵のHPが50%以下ならx3',
   ),
   gigaBreak(
     label: 'ギガブレイク',
@@ -482,7 +458,6 @@ enum BlockType {
     rarity: Rarity.xr,
     costGb: 6,
     power: 130,
-    desc: '威力130。6GBのRAMが必要',
   ),
   hunter(
     label: 'ハンター',
@@ -492,16 +467,14 @@ enum BlockType {
     power: 40,
     effect: BlockEffect.sniper,
     mul: 3,
-    desc: '威力40。中ボスと大ボスにはx3',
   ),
   meteor(
     label: 'メテオ',
     category: BlockCategory.attack,
     rarity: Rarity.ssr,
     costGb: 5,
-    power: 30,
+    power: 25,
     hits: 4,
-    desc: '威力30を4回',
   ),
 
   // ==== 必殺 (special) =======================================================
@@ -511,11 +484,10 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.r,
     costGb: 2,
-    power: 5,
+    power: 6,
     effect: BlockEffect.virus,
     ticks: 8,
     interval: 1,
-    desc: '1秒ごとに5ダメージを8回。階層が変わると消える。重ねがけ可',
   ),
 
   /// spec: 2連撃 = two attack blocks' worth of damage.
@@ -524,9 +496,8 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.sr,
     costGb: 4,
-    power: 35,
+    power: 40,
     hits: 2,
-    desc: '威力35を2回',
   ),
 
   /// spec: 全体ウイルス攻撃 (damage over time).
@@ -535,22 +506,20 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.sr,
     costGb: 3,
-    power: 12,
+    power: 15,
     effect: BlockEffect.virus,
     ticks: 5,
     interval: 1,
-    desc: '1秒ごとに12ダメージを5回。階層が変わると消える。重ねがけ可',
   ),
   trojan(
     label: 'トロイの木馬',
     category: BlockCategory.special,
     rarity: Rarity.sr,
     costGb: 4,
-    power: 25,
+    power: 30,
     effect: BlockEffect.virus,
     ticks: 3,
     interval: 1,
-    desc: '1秒ごとに25ダメージを3回。階層が変わると消える。重ねがけ可',
   ),
   logicBomb(
     label: 'ロジックボム',
@@ -561,38 +530,34 @@ enum BlockType {
     effect: BlockEffect.virus,
     ticks: 1,
     interval: 2,
-    desc: '2秒後に70ダメージ。階層が変わると消える。重ねがけ可',
   ),
   bufferOverrun(
     label: 'バッファオーバーラン',
     category: BlockCategory.special,
     rarity: Rarity.r,
     costGb: 3,
-    power: 5,
+    power: 15,
     effect: BlockEffect.overflow,
     perUnit: 2,
-    desc: '威力5＋残り時間1秒につき+2（30秒なら65）',
   ),
   guillotine(
     label: 'ギロチン',
     category: BlockCategory.special,
     rarity: Rarity.sr,
     costGb: 4,
-    power: 30,
+    power: 36,
     effect: BlockEffect.execute,
     threshold: 0.4,
     mul: 4,
-    desc: '威力30。敵のHPが40%以下ならx4',
   ),
   wipeOut(
     label: '一掃',
     category: BlockCategory.special,
     rarity: Rarity.sr,
     costGb: 4,
-    power: 50,
+    power: 68,
     effect: BlockEffect.mobHunter,
     mul: 1.5,
-    desc: '威力50。通常の敵にはx1.5',
   ),
   ddos(
     label: 'DDoS',
@@ -601,7 +566,6 @@ enum BlockType {
     costGb: 4,
     power: 4,
     hits: 20,
-    desc: '威力4を20回。撃破した後の残りは次の階層の敵に当たる（ボスは除く）',
   ),
   stackOverflow(
     label: 'スタックオーバーフロー',
@@ -612,17 +576,15 @@ enum BlockType {
     effect: BlockEffect.stack,
     perUnit: 20,
     cap: 80,
-    desc: '威力20。この階層で実行するたびに威力+20（最大100）',
   ),
   deepDive(
     label: 'ディープダイブ',
     category: BlockCategory.special,
     rarity: Rarity.ssr,
     costGb: 5,
-    power: 20,
+    power: 40,
     effect: BlockEffect.floorScale,
     perUnit: 10,
-    desc: '威力20＋10階層ごとに+1（B1000で120）',
   ),
 
   /// spec: オーバーフロー (stronger the more time is left).
@@ -634,7 +596,6 @@ enum BlockType {
     power: 10,
     effect: BlockEffect.overflow,
     perUnit: overflowPerSecond,
-    desc: '威力10＋残り時間1秒につき+3（30秒なら100）',
   ),
   finale(
     label: 'フィナーレ',
@@ -643,27 +604,24 @@ enum BlockType {
     costGb: 4,
     power: 15,
     effect: BlockEffect.finale,
-    desc: '威力15×このファイルのチップ数',
   ),
   tripleStrike(
     label: '3連撃',
     category: BlockCategory.special,
     rarity: Rarity.lr,
     costGb: 6,
-    power: 35,
+    power: 40,
     hits: 3,
-    desc: '威力35を3回',
   ),
   ransomware(
     label: 'ランサムウェア',
     category: BlockCategory.special,
     rarity: Rarity.lr,
     costGb: 5,
-    power: 11,
+    power: 13,
     effect: BlockEffect.virus,
     ticks: 10,
     interval: 1,
-    desc: '1秒ごとに11ダメージを10回。階層が変わると消える。重ねがけ可',
   ),
   grandFinale(
     label: 'グランドフィナーレ',
@@ -672,7 +630,6 @@ enum BlockType {
     costGb: 6,
     power: 22,
     effect: BlockEffect.finale,
-    desc: '威力22×このファイルのチップ数',
   ),
   hyperCombo(
     label: 'ハイパーコンボ',
@@ -681,7 +638,6 @@ enum BlockType {
     costGb: 5,
     power: 30,
     effect: BlockEffect.combo,
-    desc: '威力30。前のコンボ系以降に実行した攻撃・必殺1回につき威力+30',
   ),
   bossBuster(
     label: 'ボスバスター',
@@ -691,7 +647,6 @@ enum BlockType {
     power: 60,
     effect: BlockEffect.sniper,
     mul: 3,
-    desc: '威力60。中ボスと大ボスにはx3',
   ),
   fullBurst(
     label: 'フルバースト',
@@ -700,25 +655,22 @@ enum BlockType {
     costGb: 6,
     power: 20,
     hits: 6,
-    desc: '威力20を6回',
   ),
   kernelPanic(
     label: 'カーネルパニック',
     category: BlockCategory.special,
     rarity: Rarity.xr,
     costGb: 6,
-    power: 110,
+    power: 130,
     effect: BlockEffect.pierce,
-    desc: '威力110。撃破して余ったダメージは次の階層の敵に当たる（ボスは除く）',
   ),
   multiThread(
     label: 'マルチスレッド',
     category: BlockCategory.special,
     rarity: Rarity.ssr,
     costGb: 6,
-    power: 20,
+    power: 25,
     effect: BlockEffect.parallel,
-    desc: '威力20×装着しているRAMの枚数',
   ),
   zeroDay(
     label: 'ゼロデイ',
@@ -728,7 +680,6 @@ enum BlockType {
     power: 30,
     effect: BlockEffect.firstStrike,
     mul: 6,
-    desc: '威力30。その階層で最初の一撃ならx6',
   ),
 
   // ==== 特殊 (MOD) ===========================================================
@@ -739,7 +690,6 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 0.5,
     powerBonus: 0.2,
-    desc: '次の攻撃の威力+20%。重ねがけ可',
   ),
   tuning(
     label: 'チューニング',
@@ -747,7 +697,6 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 0.5,
     speedBonus: 0.2,
-    desc: '次の攻撃の処理速度+20%。重ねがけ可',
   ),
   minify(
     label: 'ミニファイ',
@@ -756,7 +705,6 @@ enum BlockType {
     costGb: 0.5,
     powerBonus: 0.1,
     speedBonus: 0.1,
-    desc: '次の攻撃の威力+10%、処理速度+10%。重ねがけ可',
   ),
   compress(
     label: '圧縮',
@@ -765,7 +713,6 @@ enum BlockType {
     costGb: 0.5,
     powerBonus: -0.2,
     speedBonus: 0.4,
-    desc: '次の攻撃の処理速度+40%、威力-20%。重ねがけ可',
   ),
   underclock(
     label: 'アンダークロック',
@@ -774,7 +721,6 @@ enum BlockType {
     costGb: 0.5,
     powerBonus: 0.5,
     speedBonus: -0.4,
-    desc: '次の攻撃の威力+50%、処理速度-40%。重ねがけ可',
   ),
   focus(
     label: '集中',
@@ -782,7 +728,6 @@ enum BlockType {
     rarity: Rarity.c,
     costGb: 1,
     powerBonus: 0.4,
-    desc: '次の攻撃の威力+40%。重ねがけ可',
   ),
   lightweight(
     label: '軽量化',
@@ -791,7 +736,6 @@ enum BlockType {
     costGb: 1,
     powerBonus: -0.3,
     speedBonus: 0.6,
-    desc: '次の攻撃の処理速度+60%、威力-30%。重ねがけ可',
   ),
   split(
     label: '分割',
@@ -800,7 +744,6 @@ enum BlockType {
     costGb: 1,
     powerBonus: -0.5,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1、威力-50%。重ねがけ可',
   ),
   cache(
     label: 'キャッシュ',
@@ -809,7 +752,6 @@ enum BlockType {
     costGb: 1,
     powerBonus: 0.2,
     speedBonus: 0.15,
-    desc: '次の攻撃の威力+20%、処理速度+15%。重ねがけ可',
   ),
   garbageCollect(
     label: 'ガベージコレクト',
@@ -818,7 +760,6 @@ enum BlockType {
     costGb: 1,
     powerBonus: 0.1,
     speedBonus: 0.3,
-    desc: '次の攻撃の威力+10%、処理速度+30%。重ねがけ可',
   ),
   idling(
     label: 'アイドリング',
@@ -828,7 +769,6 @@ enum BlockType {
     effect: BlockEffect.warmUp,
     perUnit: 0.05,
     cap: 0.25,
-    desc: 'この階層の間、このファイルの処理速度+5%（最大+25%）',
   ),
 
   overload(
@@ -838,7 +778,6 @@ enum BlockType {
     costGb: 1,
     powerBonus: 0.5,
     speedBonus: -0.2,
-    desc: '次の攻撃の威力+50%、処理速度-20%。重ねがけ可',
   ),
 
   /// spec: blocks one enemy disruption skill. Cost and shield cap are
@@ -850,17 +789,15 @@ enum BlockType {
     costGb: 1.5,
     effect: BlockEffect.firewall,
     cap: firewallShieldCap,
-    desc: 'シールド+1（最大2）。ボスの妨害スキルを1回防ぐ。階層が変わると消える',
   ),
 
-  /// spec: next block's processing speed +30%. Cost 1GB is a PLACEHOLDER.
+  /// spec: next block's processing speed +30%. The cost is a PLACEHOLDER.
   clockUp(
     label: 'クロックアップ',
     category: BlockCategory.mod,
     rarity: Rarity.uc,
-    costGb: 1,
+    costGb: 0.5,
     speedBonus: clockUpSpeedBonus,
-    desc: '次の攻撃の処理速度+30%。重ねがけ可',
   ),
   prefetch(
     label: 'プリフェッチ',
@@ -868,7 +805,6 @@ enum BlockType {
     rarity: Rarity.uc,
     costGb: 1,
     speedBonus: 0.5,
-    desc: '次の攻撃の処理速度+50%。重ねがけ可',
   ),
   inlineExpand(
     label: 'インライン展開',
@@ -877,7 +813,6 @@ enum BlockType {
     costGb: 1,
     powerBonus: 0.7,
     speedBonus: -0.3,
-    desc: '次の攻撃の威力+70%、処理速度-30%。重ねがけ可',
   ),
   powerUp(
     label: 'パワーアップ',
@@ -885,7 +820,6 @@ enum BlockType {
     rarity: Rarity.uc,
     costGb: 1.5,
     powerBonus: 0.7,
-    desc: '次の攻撃の威力+70%。重ねがけ可',
   ),
   refactor(
     label: 'リファクタ',
@@ -894,7 +828,6 @@ enum BlockType {
     costGb: 1.5,
     powerBonus: 0.4,
     speedBonus: 0.2,
-    desc: '次の攻撃の威力+40%、処理速度+20%。重ねがけ可',
   ),
   pipeline(
     label: 'パイプライン',
@@ -904,7 +837,6 @@ enum BlockType {
     powerBonus: -0.4,
     speedBonus: 0.2,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1、威力-40%、処理速度+20%。重ねがけ可',
   ),
   turbo(
     label: 'ターボ',
@@ -913,7 +845,6 @@ enum BlockType {
     costGb: 2,
     powerBonus: -0.3,
     speedBonus: 1.0,
-    desc: '次の攻撃の処理速度+100%、威力-30%。重ねがけ可',
   ),
   warmUp(
     label: 'ウォームアップ',
@@ -923,7 +854,6 @@ enum BlockType {
     effect: BlockEffect.warmUp,
     perUnit: warmUpStep,
     cap: warmUpMax,
-    desc: 'この階層の間、このファイルの処理速度+10%（最大+50%）',
   ),
   duplex(
     label: '二重化',
@@ -932,15 +862,13 @@ enum BlockType {
     costGb: 2,
     powerBonus: -0.3,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1、威力-30%。重ねがけ可',
   ),
   precise(
     label: '精密',
     category: BlockCategory.mod,
     rarity: Rarity.r,
-    costGb: 2,
+    costGb: 1.5,
     powerBonus: 0.8,
-    desc: '次の攻撃の威力+80%。重ねがけ可',
   ),
   backtrack(
     label: 'バックトラック',
@@ -949,7 +877,6 @@ enum BlockType {
     costGb: 2,
     effect: BlockEffect.loop,
     ticks: 2,
-    desc: '2つ前のチップをもう一度実行',
   ),
 
   /// spec: next block's attack power x2, cost 2GB.
@@ -959,7 +886,6 @@ enum BlockType {
     rarity: Rarity.r,
     costGb: 2,
     powerBonus: 1.0,
-    desc: '次の攻撃の威力+100%（x2）。重ねると+100%ずつ足される',
   ),
   heavyCharge(
     label: 'ヘビーチャージ',
@@ -968,7 +894,6 @@ enum BlockType {
     costGb: 3,
     powerBonus: 2.0,
     speedBonus: -0.4,
-    desc: '次の攻撃の威力+200%、処理速度-40%。重ねがけ可',
   ),
   chain(
     label: '連鎖',
@@ -976,7 +901,6 @@ enum BlockType {
     rarity: Rarity.sr,
     costGb: 3,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1。重ねがけ可',
   ),
 
   /// spec: re-runs the previous block, cost 2GB.
@@ -987,7 +911,6 @@ enum BlockType {
     costGb: 2,
     effect: BlockEffect.loop,
     ticks: 1,
-    desc: '直前のチップをもう一度実行',
   ),
   focusBeam(
     label: '集束',
@@ -996,7 +919,6 @@ enum BlockType {
     costGb: 2,
     powerBonus: 1.2,
     speedBonus: -0.2,
-    desc: '次の攻撃の威力+120%、処理速度-20%。重ねがけ可',
   ),
   overclock(
     label: 'オーバークロック',
@@ -1005,7 +927,6 @@ enum BlockType {
     costGb: 2.5,
     powerBonus: 0.2,
     speedBonus: 0.6,
-    desc: '次の攻撃の威力+20%、処理速度+60%。重ねがけ可',
   ),
   threadSplit(
     label: 'スレッド分割',
@@ -1014,7 +935,6 @@ enum BlockType {
     costGb: 2.5,
     powerBonus: -0.2,
     extraHits: 1,
-    desc: '次の攻撃のヒット数+1、威力-20%。重ねがけ可',
   ),
   booster(
     label: 'ブースター',
@@ -1022,7 +942,6 @@ enum BlockType {
     rarity: Rarity.sr,
     costGb: 2.5,
     powerBonus: 1.3,
-    desc: '次の攻撃の威力+130%。重ねがけ可',
   ),
   compile(
     label: 'コンパイル',
@@ -1031,7 +950,6 @@ enum BlockType {
     costGb: 3,
     powerBonus: 1.0,
     speedBonus: 0.2,
-    desc: '次の攻撃の威力+100%、処理速度+20%。重ねがけ可',
   ),
 
   optimize(
@@ -1039,9 +957,8 @@ enum BlockType {
     category: BlockCategory.mod,
     rarity: Rarity.ssr,
     costGb: 3,
-    powerBonus: 0.3,
-    speedBonus: 0.3,
-    desc: '次の攻撃の威力+30%、処理速度+30%。重ねがけ可',
+    powerBonus: 0.7,
+    speedBonus: 0.7,
   ),
   jit(
     label: 'JITコンパイル',
@@ -1049,7 +966,6 @@ enum BlockType {
     rarity: Rarity.lr,
     costGb: 2,
     speedBonus: 1.0,
-    desc: '次の攻撃の処理速度+100%。重ねがけ可',
   ),
   overdrive(
     label: 'オーバードライブ',
@@ -1058,7 +974,6 @@ enum BlockType {
     costGb: 3,
     powerBonus: 1.5,
     speedBonus: -0.2,
-    desc: '次の攻撃の威力+150%、処理速度-20%。重ねがけ可',
   ),
   fullThrottle(
     label: 'フルスロットル',
@@ -1068,7 +983,6 @@ enum BlockType {
     effect: BlockEffect.warmUp,
     perUnit: 0.2,
     cap: 0.6,
-    desc: 'この階層の間、このファイルの処理速度+20%（最大+60%）',
   ),
   timeExtend(
     label: 'タイムエクステンド',
@@ -1078,7 +992,6 @@ enum BlockType {
     effect: BlockEffect.timeExtend,
     perUnit: 2,
     cap: 6,
-    desc: '階層の制限時間+2秒（1階層で最大+6秒）',
   ),
   limitBreak(
     label: 'リミッター解除',
@@ -1087,7 +1000,6 @@ enum BlockType {
     costGb: 4,
     powerBonus: 2.5,
     speedBonus: -0.5,
-    desc: '次の攻撃の威力+250%、処理速度-50%。重ねがけ可',
   ),
   multiplex(
     label: '多重化',
@@ -1096,16 +1008,14 @@ enum BlockType {
     costGb: 5,
     powerBonus: -0.5,
     extraHits: 2,
-    desc: '次の攻撃のヒット数+2、威力-50%。重ねがけ可',
   ),
   hyperThread(
     label: 'ハイパースレッド',
     category: BlockCategory.mod,
     rarity: Rarity.lr,
     costGb: 4,
-    powerBonus: 0.6,
-    speedBonus: 0.6,
-    desc: '次の攻撃の威力+60%、処理速度+60%。重ねがけ可',
+    powerBonus: 1.0,
+    speedBonus: 1.0,
   ),
   eclipse(
     label: '黒蝕連星',
@@ -1114,7 +1024,6 @@ enum BlockType {
     costGb: 5,
     power: 150,
     hits: 4,
-    desc: '威力150の4連撃。撃破後の残りは次の敵へ（ボスは除く）',
   ),
   singularity(
     label: '特異点崩壊',
@@ -1123,7 +1032,6 @@ enum BlockType {
     costGb: 6,
     power: 40,
     effect: BlockEffect.finale,
-    desc: '威力40×このファイルのチップ数',
   ),
   infinityCore(
     label: '無限機関',
@@ -1132,7 +1040,6 @@ enum BlockType {
     costGb: 4,
     powerBonus: 2.5,
     speedBonus: 1,
-    desc: '次の攻撃の威力+250%、処理速度+100%。重ねがけ可',
   );
 
   bool get secret => rarity == Rarity.zr;
@@ -1143,7 +1050,6 @@ enum BlockType {
     required this.category,
     required this.rarity,
     required this.costGb,
-    required this._desc,
     this.power = 0,
     this.hits = 1,
     this.powerBonus = 0,
@@ -1205,13 +1111,8 @@ enum BlockType {
   final double cap;
 
   /// MOD whose bonuses wait for the next attack. Copies chained before one
-  /// attack add up, and [desc] says so.
+  /// attack add up.
   bool get stacks => !isAction && effect == BlockEffect.none;
-
-  final String _desc;
-
-  /// One-line effect text for the code list.
-  String get desc => trData(_desc);
 
   /// Attack and special blocks use up the pending MOD bonuses.
   bool get isAction => category != BlockCategory.mod;
@@ -1294,6 +1195,14 @@ extension BlockLevel on BlockType {
   double capAt(int level) => _scalesPerUnit || effect == BlockEffect.firewall
       ? cap * levelFactor(level)
       : cap;
+
+  /// False when fusion changes nothing about the block (分割, 連鎖, ループ).
+  bool get growsWithLevel =>
+      power > 0 ||
+      powerBonus > 0 ||
+      speedBonus > 0 ||
+      _scalesPerUnit ||
+      effect == BlockEffect.firewall;
 
   /// ファイアウォール: most shields held at fusion [level].
   int shieldCapAt(int level) => (capAt(level) + 1e-9).floor();

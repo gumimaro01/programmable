@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/battle/hardware.dart';
 import 'package:programmable/battle/program.dart';
+import 'package:programmable/game/catalog.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
 import 'package:programmable/ui/battle_screen.dart';
@@ -132,7 +133,7 @@ void main() {
       expect(
         find.descendant(
           of: detail,
-          matching: find.text(BlockType.heavyAttack.desc),
+          matching: find.text(blockDescription(BlockType.heavyAttack)),
         ),
         findsOneWidget,
       );
