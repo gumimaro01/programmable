@@ -50,6 +50,10 @@ class SavedFile {
   final List<int> blockIds;
 }
 
+/// The blocks of a file at one moment, and whether it was the program picked
+/// to run (undo / redo in the editor).
+typedef FileLayout = ({List<int> blockIds, bool selected});
+
 /// Icon a new file gets unless another is picked.
 const defaultFileIcon = 'file';
 
@@ -813,6 +817,20 @@ class GameState extends ChangeNotifier {
     if (to < 0 || to >= f.blockIds.length) return;
     final id = f.blockIds.removeAt(from);
     f.blockIds.insert(to, id);
+    notifyListeners();
+  }
+
+  FileLayout layoutOf(SavedFile f) =>
+      (blockIds: [...f.blockIds], selected: _selectedProgram == f);
+
+  /// Puts the blocks of [f] back to [layout]. An edit that went over the RAM
+  /// also deselected the file, so undoing it selects the file again.
+  void restoreLayout(SavedFile f, FileLayout layout) {
+    f.blockIds
+      ..clear()
+      ..addAll(layout.blockIds);
+    if (layout.selected && _selectedProgram == null) _selectedProgram = f;
+    _unassignIfOverRam(f);
     notifyListeners();
   }
 

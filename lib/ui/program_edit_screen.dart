@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
 import 'guide.dart';
 
@@ -22,10 +24,11 @@ const double programRowHeight = 58;
 const double _rowGap = 6;
 const int visibleProgramRows = 5;
 
-/// A placed block being dragged, by its position in the file.
+/// A placed block being dragged, by its id: its position can change while it
+/// is in the air (undo with another finger).
 class _PlacedDrag {
-  const _PlacedDrag(this.index);
-  final int index;
+  const _PlacedDrag(this.id);
+  final int id;
 }
 
 /// 03 プログラム編集: the file's blocks in run order (five rows show, the
@@ -41,6 +44,49 @@ class ProgramEditScreen extends StatefulWidget {
 
 class _ProgramEditScreenState extends State<ProgramEditScreen> {
   BlockQuery _query = const BlockQuery();
+  final _rowsKey = GlobalKey<_ProgramRowsState>();
+
+  /// Block layouts before each edit made on this screen, and the ones taken
+  /// back by undo. Both are gone once the screen closes.
+  final List<FileLayout> _undo = [];
+  final List<FileLayout> _redo = [];
+
+  /// Every change to the blocks goes through here so that it can be undone.
+  void _edit(GameState game, VoidCallback change) {
+    final before = game.layoutOf(widget.file);
+    change();
+    if (listEquals(before.blockIds, widget.file.blockIds)) return;
+    setState(() {
+      _undo.add(before);
+      _redo.clear();
+    });
+  }
+
+  /// Takes the last layout off [from], and leaves the current one on [to].
+  void _step(GameState game, List<FileLayout> from, List<FileLayout> to) {
+    final now = game.layoutOf(widget.file);
+    final next = from.last;
+    setState(() {
+      from.removeLast();
+      to.add(now);
+    });
+    game.restoreLayout(widget.file, next);
+    Sound.fx(Sfx.drop);
+    // Show the row that changed if it is scrolled out of view.
+    final a = now.blockIds, b = next.blockIds;
+    var i = 0;
+    while (i < a.length && i < b.length && a[i] == b[i]) {
+      i++;
+    }
+    _rowsKey.currentState?.reveal(i);
+  }
+
+  void _remove(GameState game, int id) {
+    final i = widget.file.blockIds.indexOf(id);
+    if (i < 0) return;
+    _edit(game, () => game.removeBlockAt(widget.file, i));
+    Sound.fx(Sfx.unequip);
+  }
 
   void _toast(String msg) {
     ScaffoldMessenger.of(context)
@@ -85,9 +131,13 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
   }
 
   void _place(GameState game, CardKind c, {int? at}) {
-    final err = game.addBlock(widget.file, c.type, level: c.level, at: at);
+    String? err;
+    _edit(
+      game,
+      () => err = game.addBlock(widget.file, c.type, level: c.level, at: at),
+    );
     Sound.fx(err == null ? Sfx.drop : Sfx.error);
-    if (err != null) _toast(err);
+    if (err case final e?) _toast(e);
   }
 
   /// Something was dropped on row [i].
@@ -95,9 +145,11 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
     final file = widget.file;
     final len = file.blockIds.length;
     switch (data) {
-      case _PlacedDrag(:final index):
+      case _PlacedDrag(:final id):
+        final from = file.blockIds.indexOf(id);
+        if (from < 0) return;
         // Onto another block: takes its place. Onto an empty row: goes last.
-        game.moveBlock(file, index, i < len ? i : len - 1);
+        _edit(game, () => game.moveBlock(file, from, i < len ? i : len - 1));
         Sound.fx(Sfx.drop);
       case final CardKind c:
         _place(game, c, at: i < len ? i : null);
@@ -133,15 +185,29 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                 children: [
                   Row(
                     children: [
+                      _historyButton(
+                        const Key('edit-undo'),
+                        Icons.undo,
+                        tr('元に戻す', 'Undo'),
+                        _undo.isEmpty ? null : () => _step(game, _undo, _redo),
+                      ),
+                      const SizedBox(width: 6),
+                      _historyButton(
+                        const Key('edit-redo'),
+                        Icons.redo,
+                        tr('やり直す', 'Redo'),
+                        _redo.isEmpty ? null : () => _step(game, _redo, _undo),
+                      ),
+                      const SizedBox(width: 16),
                       Expanded(
                         child: Meter(
-                          label: tr('SSD（チップ容量）', 'SSD (chip slots)'),
+                          label: tr('SSD（チップ）', 'SSD (chips)'),
                           valueText:
                               '${file.blockIds.length} / ${hw.ssdBlocks}',
                           value: file.blockIds.length / hw.ssdBlocks,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Meter(
                           label: tr('RAM（GB）', 'RAM (GB)'),
@@ -211,7 +277,13 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         child: DeviceCase(
                           child: Padding(
                             padding: const EdgeInsets.only(top: 5),
-                            child: _rows(game, file),
+                            child: _ProgramRows(
+                              key: _rowsKey,
+                              game: game,
+                              file: file,
+                              onDrop: (data, i) => _drop(game, data, i),
+                              onRemove: (id) => _remove(game, id),
+                            ),
                           ),
                         ),
                       ),
@@ -235,6 +307,31 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _historyButton(
+    Key key,
+    IconData icon,
+    String tip,
+    VoidCallback? onTap,
+  ) {
+    final p = context.pal;
+    return IconButton(
+      key: key,
+      tooltip: tip,
+      style: IconButton.styleFrom(
+        padding: EdgeInsets.zero,
+        fixedSize: const Size(42, 38),
+        minimumSize: const Size(42, 38),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: p.accent,
+        disabledForegroundColor: p.muted.withValues(alpha: .45),
+        side: BorderSide(color: p.line),
+        shape: RoundedRectangleBorder(borderRadius: p.br),
+      ),
+      icon: Icon(icon, size: 22),
+      onPressed: onTap,
     );
   }
 
@@ -324,134 +421,274 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
       ),
     );
   }
+}
 
-  /// One row per SSD slot: the placed blocks, then empty slots. Five rows
-  /// show; more scroll. Owned blocks dropped on a placed block go in its
-  /// place (the rest move down), on an empty row at the end. Placed blocks
-  /// can be dragged to another row, or out of the list to remove them.
-  Widget _rows(GameState game, SavedFile file) {
-    final slots = math.max(game.hardware.ssdBlocks, file.blockIds.length);
+/// One row per SSD slot: the placed blocks, then empty slots. Five rows
+/// show; more scroll, also while a chip is held near the top or bottom edge.
+/// Owned blocks dropped on a placed block go in its place (the rest move
+/// down), on an empty row at the end. Placed blocks can be dragged to another
+/// row, or out of the list to remove them.
+class _ProgramRows extends StatefulWidget {
+  const _ProgramRows({
+    super.key,
+    required this.game,
+    required this.file,
+    required this.onDrop,
+    required this.onRemove,
+  });
+
+  final GameState game;
+  final SavedFile file;
+
+  /// A dragged [CardKind] or [_PlacedDrag] was let go on row `i`.
+  final void Function(Object data, int i) onDrop;
+
+  /// The X of a block, or a drag that ended outside the rows.
+  final ValueChanged<int> onRemove;
+
+  @override
+  State<_ProgramRows> createState() => _ProgramRowsState();
+}
+
+class _ProgramRowsState extends State<_ProgramRows>
+    with SingleTickerProviderStateMixin {
+  static const double _extent = programRowHeight + _rowGap;
+
+  /// How close to an edge a held chip starts the scroll, the wait before it
+  /// starts (so that a chip on its way in from the tray does not set it off),
+  /// and the speed in px/s at the inner and outer end of that zone.
+  static const double _edge = 44;
+  static const Duration _edgeDelay = Duration(milliseconds: 200);
+  static const double _minSpeed = 90;
+  static const double _maxSpeed = 520;
+
+  final _scroll = ScrollController();
+  late final Ticker _ticker = createTicker(_tick);
+
+  /// Last frame that scrolled; null until [_edgeDelay] is over.
+  Duration? _lastTick;
+
+  /// Where the held chip is, from the top of the visible rows. Null when no
+  /// chip is over them.
+  double? _dragY;
+
+  /// The row under the held chip.
+  int? _hover;
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  int get _slots =>
+      math.max(widget.game.hardware.ssdBlocks, widget.file.blockIds.length);
+
+  /// Scrolls just far enough to show row [i].
+  void reveal(int i) {
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final top = math.min(i, _slots - 1) * _extent;
+    final low = math.min(top, top + _extent - pos.viewportDimension);
+    final target = math.min(
+      math.max(math.max(low, 0.0), math.min(top, pos.pixels)),
+      pos.maxScrollExtent,
+    );
+    if ((target - pos.pixels).abs() < 1) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      _scroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  /// Scroll speed for a chip held at [y]: 0 away from the edges, negative
+  /// (up) near the top.
+  double _speedAt(double y) {
+    final height = _scroll.position.viewportDimension;
+    final edge = math.min(_edge, height / 4);
+    double speed(double depth) =>
+        _minSpeed + (_maxSpeed - _minSpeed) * (depth / edge).clamp(0.0, 1.0);
+    if (y < edge) return -speed(edge - y);
+    if (y > height - edge) return speed(y - (height - edge));
+    return 0;
+  }
+
+  /// The chip is held at [global]. The row comes from the position and the
+  /// scroll offset, because the rows can move under a finger that is still.
+  void _dragTo(Offset global) {
+    final box = context.findRenderObject()! as RenderBox;
+    _dragY = box.globalToLocal(global).dy;
+    _updateHover();
+    if (_speedAt(_dragY!) == 0) {
+      _stopScroll();
+    } else if (!_ticker.isActive) {
+      _ticker.start();
+    }
+  }
+
+  void _updateHover() {
+    final i = ((_dragY! + _scroll.offset) / _extent).floor().clamp(
+      0,
+      _slots - 1,
+    );
+    if (i != _hover) setState(() => _hover = i);
+  }
+
+  void _stopScroll() {
+    _ticker.stop();
+    _lastTick = null;
+  }
+
+  void _endDrag() {
+    _stopScroll();
+    _dragY = null;
+    if (_hover != null) setState(() => _hover = null);
+  }
+
+  void _tick(Duration elapsed) {
+    if (elapsed < _edgeDelay) return;
+    final last = _lastTick ?? elapsed;
+    _lastTick = elapsed;
+    final pos = _scroll.position;
+    final dt = (elapsed - last).inMicroseconds / Duration.microsecondsPerSecond;
+    final to = (pos.pixels + _speedAt(_dragY!) * dt).clamp(
+      pos.minScrollExtent,
+      pos.maxScrollExtent,
+    );
+    if (to == pos.pixels) return;
+    _scroll.jumpTo(to);
+    _updateHover();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     const height =
         programRowHeight * visibleProgramRows +
         _rowGap * (visibleProgramRows - 1);
-    // Dropping a placed block in the gaps between rows keeps it.
-    return DragTarget<_PlacedDrag>(
-      builder: (context, _, _) => SizedBox(
+    return DragTarget<Object>(
+      onWillAcceptWithDetails: (d) =>
+          d.data is CardKind || d.data is _PlacedDrag,
+      onMove: (d) => _dragTo(d.offset),
+      onLeave: (_) => _endDrag(),
+      onAcceptWithDetails: (d) {
+        _dragTo(d.offset);
+        final row = _hover!;
+        _endDrag();
+        widget.onDrop(d.data, row);
+      },
+      builder: (context, candidates, _) => SizedBox(
         height: height,
         child: ListView.builder(
           key: const Key('program-rows'),
+          controller: _scroll,
           padding: EdgeInsets.zero,
-          itemCount: slots,
-          itemExtent: programRowHeight + _rowGap,
+          // Every row stays built, so the row a chip was picked up from still
+          // shows as empty when it scrolls out of view and back.
+          scrollCacheExtent: ScrollCacheExtent.pixels(_slots * _extent),
+          itemCount: _slots,
+          itemExtent: _extent,
           itemBuilder: (context, i) => Padding(
             padding: const EdgeInsets.only(bottom: _rowGap),
-            child: DragTarget<Object>(
+            child: KeyedSubtree(
               key: Key('slot-$i'),
-              onWillAcceptWithDetails: (d) =>
-                  d.data is CardKind ||
-                  (d.data is _PlacedDrag && (d.data as _PlacedDrag).index != i),
-              onAcceptWithDetails: (d) => _drop(game, d.data, i),
-              builder: (context, candidates, _) {
-                final hover = candidates.isNotEmpty;
-                if (hover) {
-                  final incoming = candidates.first;
-                  final source = incoming is _PlacedDrag
-                      ? game.block(file.blockIds[incoming.index])
-                      : null;
-                  final kind = incoming is CardKind
-                      ? incoming
-                      : (type: source!.type, level: source.level);
-                  return Row(
-                    children: [
-                      _RowNumber(i, type: kind.type),
-                      Expanded(
-                        child: _Cartridge(
-                          type: kind.type,
-                          level: kind.level,
-                          highlight: true,
-                        ),
-                      ),
-                    ],
-                  );
-                }
-                if (i >= file.blockIds.length) {
-                  return _EmptySlot(index: i, highlight: false);
-                }
-                final b = game.block(file.blockIds[i]);
-                return Row(
-                  children: [
-                    Expanded(
-                      child: LongPressDraggable<_PlacedDrag>(
-                        key: Key('placed-$i'),
-                        data: _PlacedDrag(i),
-                        maxSimultaneousDrags: 1,
-                        dragAnchorStrategy: pointerDragAnchorStrategy,
-                        delay: const Duration(milliseconds: 150),
-                        // Let go outside the rows: the block comes off.
-                        onDragStarted: () => Sound.fx(Sfx.dragStart),
-                        onDraggableCanceled: (_, _) {
-                          if (i < file.blockIds.length) {
-                            game.removeBlockAt(file, i);
-                            Sound.fx(Sfx.unequip);
-                          }
-                        },
-                        feedback: _FloatingChip(type: b.type, level: b.level),
-                        childWhenDragging: _EmptySlot(
-                          index: i,
-                          highlight: false,
-                        ),
-                        child: GestureDetector(
-                          onTap: () =>
-                              showBlockPopup(context, b.type, level: b.level),
-                          child: Row(
-                            children: [
-                              _RowNumber(i, type: b.type),
-                              Expanded(
-                                child: TweenAnimationBuilder<double>(
-                                  key: ValueKey(b.id),
-                                  duration: Duration(
-                                    milliseconds:
-                                        MediaQuery.disableAnimationsOf(context)
-                                        ? 0
-                                        : 190,
-                                  ),
-                                  curve: Curves.easeOutCubic,
-                                  tween: Tween(begin: 1, end: 0),
-                                  builder: (_, v, child) => Transform.translate(
-                                    offset: Offset(15 * v, 0),
-                                    child: child,
-                                  ),
-                                  child: _Cartridge(
-                                    type: b.type,
-                                    level: b.level,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: tr('外す', 'Remove'),
-                      icon: const Icon(
-                        Icons.close,
-                        size: 18,
-                        color: Colors.white70,
-                      ),
-                      onPressed: () {
-                        game.removeBlockAt(file, i);
-                        Sound.fx(Sfx.unequip);
-                      },
-                    ),
-                  ],
-                );
-              },
+              child: _row(
+                context,
+                i,
+                i == _hover && candidates.isNotEmpty ? candidates.first : null,
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Row [i], with the chip held over it ([incoming]) if there is one.
+  Widget _row(BuildContext context, int i, Object? incoming) {
+    final game = widget.game;
+    final file = widget.file;
+    final id = i < file.blockIds.length ? file.blockIds[i] : null;
+    final kind = switch (incoming) {
+      final CardKind c => c,
+      // Back over its own row: nothing would change.
+      _PlacedDrag(id: final held) when held != id => (
+        type: game.block(held).type,
+        level: game.block(held).level,
+      ),
+      _ => null,
+    };
+    if (kind != null) {
+      return Row(
+        children: [
+          _RowNumber(i, type: kind.type),
+          Expanded(
+            child: _Cartridge(
+              type: kind.type,
+              level: kind.level,
+              highlight: true,
+            ),
+          ),
+        ],
+      );
+    }
+    if (id == null) {
+      return _EmptySlot(index: i, highlight: false);
+    }
+    final b = game.block(id);
+    return Row(
+      children: [
+        Expanded(
+          child: LongPressDraggable<_PlacedDrag>(
+            key: Key('placed-$i'),
+            data: _PlacedDrag(id),
+            maxSimultaneousDrags: 1,
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            delay: const Duration(milliseconds: 150),
+            // Let go outside the rows: the block comes off.
+            onDragStarted: () => Sound.fx(Sfx.dragStart),
+            onDraggableCanceled: (_, _) => widget.onRemove(id),
+            feedback: _FloatingChip(type: b.type, level: b.level),
+            childWhenDragging: _EmptySlot(index: i, highlight: false),
+            child: GestureDetector(
+              onTap: () => showBlockPopup(context, b.type, level: b.level),
+              child: Row(
+                children: [
+                  _RowNumber(i, type: b.type),
+                  Expanded(
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(b.id),
+                      duration: Duration(
+                        milliseconds: MediaQuery.disableAnimationsOf(context)
+                            ? 0
+                            : 190,
+                      ),
+                      curve: Curves.easeOutCubic,
+                      tween: Tween(begin: 1, end: 0),
+                      builder: (_, v, child) => Transform.translate(
+                        offset: Offset(15 * v, 0),
+                        child: child,
+                      ),
+                      child: _Cartridge(type: b.type, level: b.level),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: tr('外す', 'Remove'),
+          icon: const Icon(Icons.close, size: 18, color: Colors.white70),
+          onPressed: () => widget.onRemove(id),
+        ),
+      ],
     );
   }
 }

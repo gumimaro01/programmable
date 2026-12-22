@@ -13,7 +13,7 @@ import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
 import 'package:programmable/ui/theme.dart';
-import 'package:programmable/ui/widgets.dart' show cornerCurveGap;
+import 'package:programmable/ui/widgets.dart' show Meter, cornerCurveGap;
 
 void phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2400);
@@ -359,6 +359,220 @@ void main() {
       await tester.tap(find.byTooltip('外す').first);
       await tester.pumpAndSettle();
       expect(state.toProgram(f).blocks, [BlockType.boost]);
+    });
+
+    group('holding a chip at the edge of the rows', () {
+      Future<(GameState, SavedFile, Rect)> open(WidgetTester tester) async {
+        phone(tester);
+        final state = GameState(
+          hardware: const Hardware(ssdBlocks: 10),
+          inventory: [
+            BlockType.boost,
+            for (var i = 0; i < 9; i++) BlockType.normalAttack,
+            BlockType.loop,
+          ],
+          files: [],
+        );
+        final f = state.createFile();
+        state.addBlock(f, BlockType.boost);
+        for (var i = 0; i < 8; i++) {
+          state.addBlock(f, BlockType.normalAttack);
+        }
+        await openEditor(tester, state, f);
+        return (
+          state,
+          f,
+          tester.getRect(find.byKey(const Key('program-rows'))),
+        );
+      }
+
+      Future<void> hold(WidgetTester tester, int ms) async {
+        for (var t = 0; t < ms; t += 16) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      testWidgets('scrolls down to the last row and up again', (tester) async {
+        final (state, f, rows) = await open(tester);
+        final g = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('placed-0'))),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        // The finger stays still at the bottom edge.
+        await g.moveTo(Offset(rows.center.dx, rows.bottom - 8));
+        await hold(tester, 3000);
+        final last = tester.getRect(find.byKey(const Key('slot-9')));
+        expect(last.bottom, lessThanOrEqualTo(rows.bottom + 7));
+        // Dropped without another move: it lands on the row that is under
+        // the finger now, which is an empty one, so it goes last.
+        await g.up();
+        await tester.pumpAndSettle();
+        expect(state.toProgram(f).blocks.last, BlockType.boost);
+        expect(f.blockIds, hasLength(9));
+
+        // Back up from the bottom to the first row.
+        final up = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('placed-8'))),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await up.moveTo(Offset(rows.center.dx, rows.top + 8));
+        await hold(tester, 3000);
+        await up.up();
+        await tester.pumpAndSettle();
+        expect(state.toProgram(f).blocks.first, BlockType.boost);
+        expect(f.blockIds, hasLength(9));
+      });
+
+      testWidgets('scrolls for owned chips, and stops away from the edge', (
+        tester,
+      ) async {
+        final (state, f, rows) = await open(tester);
+        double offset() => tester
+            .state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byKey(const Key('program-rows')),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position
+            .pixels;
+        final g = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('owned-loop-0'))),
+        );
+        await g.moveBy(const Offset(0, -30));
+        await tester.pump();
+        await g.moveTo(Offset(rows.center.dx, rows.bottom - 8));
+        await tester.pump();
+        // Passing through the edge does not scroll.
+        await hold(tester, 100);
+        expect(offset(), 0);
+        await hold(tester, 500);
+        expect(offset(), greaterThan(0));
+        await g.moveTo(rows.center);
+        await tester.pump();
+        final stopped = offset();
+        await hold(tester, 500);
+        expect(offset(), stopped);
+        final row = ((rows.height / 2 + stopped) / (programRowHeight + 6))
+            .floor();
+        await g.up();
+        await tester.pumpAndSettle();
+        expect(state.toProgram(f).blocks[row], BlockType.loop);
+      });
+    });
+
+    group('undo and redo', () {
+      IconButton button(WidgetTester tester, String key) =>
+          tester.widget<IconButton>(find.byKey(Key(key)));
+      Future<void> tap(WidgetTester tester, String key) async {
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('step through placing, moving and removing', (tester) async {
+        phone(tester);
+        final state = GameState(inventory: withSpares);
+        final f = state.createFile();
+        state.addBlock(f, BlockType.normalAttack);
+        await openEditor(tester, state, f);
+        expect(button(tester, 'edit-undo').onPressed, isNull);
+        expect(button(tester, 'edit-redo').onPressed, isNull);
+
+        final steps = [
+          [...f.blockIds],
+        ];
+        await drag(
+          tester,
+          find.byKey(const Key('owned-boost-0')),
+          find.byKey(const Key('slot-1')),
+        );
+        steps.add([...f.blockIds]);
+        await drag(
+          tester,
+          find.byKey(const Key('placed-1')),
+          find.byKey(const Key('slot-0')),
+          longPress: true,
+        );
+        steps.add([...f.blockIds]);
+        await tester.tap(find.byTooltip('外す').first);
+        await tester.pumpAndSettle();
+        steps.add([...f.blockIds]);
+        expect(steps.map((s) => s.length), [1, 2, 2, 1]);
+
+        for (final want in steps.reversed.skip(1)) {
+          await tap(tester, 'edit-undo');
+          expect(f.blockIds, want);
+        }
+        expect(button(tester, 'edit-undo').onPressed, isNull);
+        for (final want in steps.skip(1)) {
+          await tap(tester, 'edit-redo');
+          expect(f.blockIds, want);
+        }
+        expect(button(tester, 'edit-redo').onPressed, isNull);
+
+        // A new edit after an undo drops what could be redone.
+        await tap(tester, 'edit-undo');
+        await tester.tap(find.byTooltip('外す').last);
+        await tester.pumpAndSettle();
+        expect(button(tester, 'edit-redo').onPressed, isNull);
+      });
+
+      testWidgets('dropping a block back on its own row is not a step', (
+        tester,
+      ) async {
+        phone(tester);
+        final state = GameState(inventory: withSpares);
+        final f = state.createFile();
+        state.addBlock(f, BlockType.normalAttack);
+        await openEditor(tester, state, f);
+        await drag(
+          tester,
+          find.byKey(const Key('placed-0')),
+          find.byKey(const Key('slot-0')),
+          longPress: true,
+        );
+        expect(f.blockIds, hasLength(1));
+        expect(button(tester, 'edit-undo').onPressed, isNull);
+      });
+
+      testWidgets(
+        'undoing a chip that went over the RAM picks the file again',
+        (tester) async {
+          phone(tester);
+          final state = GameState(
+            inventory: [BlockType.heavyAttack, BlockType.boost, BlockType.loop],
+            files: [],
+          );
+          final f = state.createFile();
+          state.addBlock(f, BlockType.heavyAttack);
+          state.addBlock(f, BlockType.boost);
+          expect(state.selectProgram(f), isNull);
+          await openEditor(tester, state, f);
+          await drag(
+            tester,
+            find.byKey(const Key('owned-loop-0')),
+            find.byKey(const Key('slot-3')),
+          );
+          expect(state.selectedProgram, isNull);
+          await tap(tester, 'edit-undo');
+          expect(state.selectedProgram, f);
+        },
+      );
+
+      testWidgets('sit left of the SSD and RAM meters', (tester) async {
+        phone(tester);
+        final state = GameState();
+        await openEditor(tester, state, state.createFile());
+        final undo = tester.getRect(find.byKey(const Key('edit-undo')));
+        final redo = tester.getRect(find.byKey(const Key('edit-redo')));
+        final ssd = tester.getRect(find.byType(Meter).first);
+        final ram = tester.getRect(find.byType(Meter).last);
+        expect(undo.right, lessThan(redo.left));
+        expect(redo.right, lessThan(ssd.left));
+        expect(ssd.right, lessThan(ram.left));
+      });
     });
 
     testWidgets('going over the RAM is allowed and shown in red', (
