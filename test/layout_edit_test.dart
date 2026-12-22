@@ -463,6 +463,50 @@ void main() {
       });
     });
 
+    // The held chip is drawn above the finger: with the chip at the bottom
+    // edge, the finger is already below the rows.
+    for (final from in ['placed-0', 'owned-loop-0']) {
+      testWidgets('a finger just below the rows scrolls down ($from)', (
+        tester,
+      ) async {
+        phone(tester);
+        final state = GameState(
+          hardware: const Hardware(ssdBlocks: 10),
+          inventory: [
+            BlockType.boost,
+            for (var i = 0; i < 9; i++) BlockType.normalAttack,
+            BlockType.loop,
+          ],
+          files: [],
+        );
+        final f = state.createFile();
+        state.addBlock(f, BlockType.boost);
+        for (var i = 0; i < 7; i++) {
+          state.addBlock(f, BlockType.normalAttack);
+        }
+        await openEditor(tester, state, f);
+        final rows = tester.getRect(find.byKey(const Key('program-rows')));
+        final moved = from == 'placed-0' ? BlockType.boost : BlockType.loop;
+        final g = await tester.startGesture(
+          tester.getCenter(find.byKey(Key(from))),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await g.moveBy(const Offset(0, -30));
+        await tester.pump();
+        await g.moveTo(Offset(rows.center.dx, rows.bottom + 37));
+        for (var t = 0; t < 3000; t += 16) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(
+          tester.getRect(find.byKey(const Key('slot-9'))).bottom,
+          lessThanOrEqualTo(rows.bottom + 7),
+        );
+        await g.up();
+        await tester.pumpAndSettle();
+        expect(state.toProgram(f).blocks.last, moved);
+      });
+    }
+
     group('undo and redo', () {
       IconButton button(WidgetTester tester, String key) =>
           tester.widget<IconButton>(find.byKey(Key(key)));

@@ -140,8 +140,17 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
     if (err case final e?) _toast(e);
   }
 
-  /// Something was dropped on row [i].
-  void _drop(GameState game, Object data, int i) {
+  /// Something was dropped on row [i], or outside the rows (null): a placed
+  /// block comes off, an owned one goes back.
+  void _drop(GameState game, Object data, int? i) {
+    if (i == null) {
+      if (data case _PlacedDrag(:final id)) {
+        _remove(game, id);
+      } else {
+        Sound.fx(Sfx.cancel);
+      }
+      return;
+    }
     final file = widget.file;
     final len = file.blockIds.length;
     switch (data) {
@@ -266,8 +275,10 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
+                  // One target for the rows and the owned chips: the rows
+                  // also take a chip held a little below them.
                   // Keep a full drag source visible on short screens.
-                  return Column(
+                  final column = Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ConstrainedBox(
@@ -281,7 +292,6 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                               key: _rowsKey,
                               game: game,
                               file: file,
-                              onDrop: (data, i) => _drop(game, data, i),
                               onRemove: (id) => _remove(game, id),
                             ),
                           ),
@@ -300,6 +310,19 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         ),
                       ),
                     ],
+                  );
+                  return DragTarget<Object>(
+                    onWillAcceptWithDetails: (d) =>
+                        d.data is CardKind || d.data is _PlacedDrag,
+                    onMove: (d) =>
+                        _rowsKey.currentState?.hold(d.data, d.offset),
+                    onLeave: (_) => _rowsKey.currentState?.letGo(),
+                    onAcceptWithDetails: (d) {
+                      final rows = _rowsKey.currentState!;
+                      rows.hold(d.data, d.offset);
+                      _drop(game, d.data, rows.letGo());
+                    },
+                    builder: (_, _, _) => column,
                   );
                 },
               ),
@@ -433,15 +456,11 @@ class _ProgramRows extends StatefulWidget {
     super.key,
     required this.game,
     required this.file,
-    required this.onDrop,
     required this.onRemove,
   });
 
   final GameState game;
   final SavedFile file;
-
-  /// A dragged [CardKind] or [_PlacedDrag] was let go on row `i`.
-  final void Function(Object data, int i) onDrop;
 
   /// The X of a block, or a drag that ended outside the rows.
   final ValueChanged<int> onRemove;
@@ -458,9 +477,14 @@ class _ProgramRowsState extends State<_ProgramRows>
   /// starts (so that a chip on its way in from the tray does not set it off),
   /// and the speed in px/s at the inner and outer end of that zone.
   static const double _edge = 44;
-  static const Duration _edgeDelay = Duration(milliseconds: 200);
+  static const Duration _edgeDelay = Duration(milliseconds: 300);
   static const double _minSpeed = 90;
   static const double _maxSpeed = 520;
+
+  /// How far below the rows a finger still counts as on the last visible
+  /// one. The held chip is drawn above the finger, so with the chip at the
+  /// bottom edge the finger is already past it. Ends above the owned chips.
+  static const double _below = 56;
 
   final _scroll = ScrollController();
   late final Ticker _ticker = createTicker(_tick);
@@ -468,9 +492,12 @@ class _ProgramRowsState extends State<_ProgramRows>
   /// Last frame that scrolled; null until [_edgeDelay] is over.
   Duration? _lastTick;
 
-  /// Where the held chip is, from the top of the visible rows. Null when no
-  /// chip is over them.
+  /// Where the finger holding a chip is, from the top of the visible rows.
+  /// Null when it is not over them.
   double? _dragY;
+
+  /// The chip held over the rows: a [CardKind] or a [_PlacedDrag].
+  Object? _held;
 
   /// The row under the held chip.
   int? _hover;
@@ -515,17 +542,26 @@ class _ProgramRowsState extends State<_ProgramRows>
     double speed(double depth) =>
         _minSpeed + (_maxSpeed - _minSpeed) * (depth / edge).clamp(0.0, 1.0);
     if (y < edge) return -speed(edge - y);
-    if (y > height - edge) return speed(y - (height - edge));
+    if (y > height - edge) {
+      // Speeds up all the way down through the strip below the rows.
+      return speed((y - (height - edge)) * edge / (edge + _below));
+    }
     return 0;
   }
 
-  /// The chip is held at [global]. The row comes from the position and the
+  /// [data] is held at [global]. The row comes from the position and the
   /// scroll offset, because the rows can move under a finger that is still.
-  void _dragTo(Offset global) {
+  void hold(Object data, Offset global) {
     final box = context.findRenderObject()! as RenderBox;
-    _dragY = box.globalToLocal(global).dy;
+    final y = box.globalToLocal(global).dy;
+    if (y > box.size.height + _below) {
+      letGo();
+      return;
+    }
+    _dragY = y;
+    if (_held != data) setState(() => _held = data);
     _updateHover();
-    if (_speedAt(_dragY!) == 0) {
+    if (_speedAt(y) == 0) {
       _stopScroll();
     } else if (!_ticker.isActive) {
       _ticker.start();
@@ -533,10 +569,8 @@ class _ProgramRowsState extends State<_ProgramRows>
   }
 
   void _updateHover() {
-    final i = ((_dragY! + _scroll.offset) / _extent).floor().clamp(
-      0,
-      _slots - 1,
-    );
+    final y = _dragY!.clamp(0.0, _scroll.position.viewportDimension - 1);
+    final i = ((y + _scroll.offset) / _extent).floor().clamp(0, _slots - 1);
     if (i != _hover) setState(() => _hover = i);
   }
 
@@ -545,10 +579,18 @@ class _ProgramRowsState extends State<_ProgramRows>
     _lastTick = null;
   }
 
-  void _endDrag() {
+  /// The chip left the rows or was dropped. Returns the row it was over.
+  int? letGo() {
     _stopScroll();
+    final row = _hover;
     _dragY = null;
-    if (_hover != null) setState(() => _hover = null);
+    if (row != null) {
+      setState(() {
+        _hover = null;
+        _held = null;
+      });
+    }
+    return row;
   }
 
   void _tick(Duration elapsed) {
@@ -571,38 +613,22 @@ class _ProgramRowsState extends State<_ProgramRows>
     const height =
         programRowHeight * visibleProgramRows +
         _rowGap * (visibleProgramRows - 1);
-    return DragTarget<Object>(
-      onWillAcceptWithDetails: (d) =>
-          d.data is CardKind || d.data is _PlacedDrag,
-      onMove: (d) => _dragTo(d.offset),
-      onLeave: (_) => _endDrag(),
-      onAcceptWithDetails: (d) {
-        _dragTo(d.offset);
-        final row = _hover!;
-        _endDrag();
-        widget.onDrop(d.data, row);
-      },
-      builder: (context, candidates, _) => SizedBox(
-        height: height,
-        child: ListView.builder(
-          key: const Key('program-rows'),
-          controller: _scroll,
-          padding: EdgeInsets.zero,
-          // Every row stays built, so the row a chip was picked up from still
-          // shows as empty when it scrolls out of view and back.
-          scrollCacheExtent: ScrollCacheExtent.pixels(_slots * _extent),
-          itemCount: _slots,
-          itemExtent: _extent,
-          itemBuilder: (context, i) => Padding(
-            padding: const EdgeInsets.only(bottom: _rowGap),
-            child: KeyedSubtree(
-              key: Key('slot-$i'),
-              child: _row(
-                context,
-                i,
-                i == _hover && candidates.isNotEmpty ? candidates.first : null,
-              ),
-            ),
+    return SizedBox(
+      height: height,
+      child: ListView.builder(
+        key: const Key('program-rows'),
+        controller: _scroll,
+        padding: EdgeInsets.zero,
+        // Every row stays built, so the row a chip was picked up from still
+        // shows as empty when it scrolls out of view and back.
+        scrollCacheExtent: ScrollCacheExtent.pixels(_slots * _extent),
+        itemCount: _slots,
+        itemExtent: _extent,
+        itemBuilder: (context, i) => Padding(
+          padding: const EdgeInsets.only(bottom: _rowGap),
+          child: KeyedSubtree(
+            key: Key('slot-$i'),
+            child: _row(context, i, i == _hover ? _held : null),
           ),
         ),
       ),
