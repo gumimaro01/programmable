@@ -159,6 +159,15 @@ void main() {
     await tester.tap(find.byTooltip('戻る'));
     await tester.pumpAndSettle();
 
+    // 複製 adds a copy right after the file.
+    await tester.tap(find.text('z.prg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('複製'));
+    await tester.pumpAndSettle();
+    expect(state.files[state.files.indexOf(f) + 1].name, 'z_2.prg');
+    expect(find.text('z_2.prg'), findsOneWidget);
+    expect(find.text('z_2.prg を作成しました'), findsOneWidget);
+
     // 削除 asks first.
     final count = state.files.length;
     await tester.tap(find.text('z.prg'));

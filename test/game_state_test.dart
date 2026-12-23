@@ -192,6 +192,48 @@ void main() {
       expect(a.name, 'boss_killer.prg');
     });
 
+    test('a duplicate has the same contents and is edited separately', () {
+      final s = emptyState(
+        inventory: [BlockType.boost, BlockType.normalAttack],
+      );
+      final f = s.createFile(name: 'boss', note: 'ボス用', icon: 'bolt', color: 3);
+      final other = s.createFile(name: 'other');
+      s.addBlock(f, BlockType.boost);
+      s.addBlock(f, BlockType.normalAttack);
+      expect(s.selectProgram(f), isNull);
+
+      final copy = s.duplicateFile(f);
+      expect(s.files, [f, copy, other]);
+      expect(copy.name, 'boss_2.prg');
+      expect((copy.note, copy.icon, copy.color), ('ボス用', 'bolt', 3));
+      expect(copy.blockIds, f.blockIds);
+      expect(s.selectedProgram, f);
+      expect(s.selectProgram(copy), isNull); // it can run as it is
+
+      s.removeBlockAt(copy, 0);
+      expect(s.toProgram(copy).blocks, [BlockType.normalAttack]);
+      expect(s.toProgram(f).blocks, [BlockType.boost, BlockType.normalAttack]);
+
+      final loaded = emptyState()..restore(s.toJson());
+      expect(loaded.files.map((f) => f.name), [
+        'boss.prg',
+        'boss_2.prg',
+        'other.prg',
+      ]);
+      expect(loaded.files[1].blockIds, copy.blockIds);
+    });
+
+    test('duplicates get free names within the length limit', () {
+      final s = emptyState();
+      final f = s.createFile(name: 'boss');
+      expect(s.duplicateFile(f).name, 'boss_2.prg');
+      final third = s.duplicateFile(f);
+      expect(third.name, 'boss_3.prg');
+      expect(s.duplicateFile(third).name, 'boss_4.prg');
+      final long = s.createFile(name: 'あ' * maxFileName);
+      expect(s.duplicateFile(long).name, '${'あ' * (maxFileName - 2)}_2.prg');
+    });
+
     test('deleting a file frees its blocks and its RAM slot', () {
       final s = emptyState(inventory: [BlockType.normalAttack]);
       final f = s.createFile();

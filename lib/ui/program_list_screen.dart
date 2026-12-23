@@ -11,7 +11,7 @@ import 'widgets.dart';
 import '../l10n/l10n.dart';
 
 /// 02 プログラムファイル一覧: the files as icons, three to a row. Tapping one
-/// offers コード編集, ファイル情報編集 and 削除.
+/// offers コード編集, ファイル情報編集, 複製 and 削除.
 class ProgramListScreen extends StatelessWidget {
   const ProgramListScreen({super.key});
 
@@ -35,47 +35,56 @@ class ProgramListScreen extends StatelessWidget {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (ctx) => CurveSafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                f.name,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: Fs.title,
-                  fontWeight: FontWeight.bold,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  f.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: Fs.title,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
-            ListTile(
-              key: const Key('menu-edit-code'),
-              leading: const Icon(Icons.code),
-              title: Text(tr('コード編集', 'Edit code')),
-              onTap: () {
-                PracticeScope.done(context, 'menu-edit-code');
-                Navigator.pop(ctx, 'code');
-              },
-            ),
-            ListTile(
-              key: const Key('menu-edit-info'),
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(tr('ファイル情報編集', 'Edit file info')),
-              onTap: () => Navigator.pop(ctx, 'info'),
-            ),
-            ListTile(
-              key: const Key('menu-delete'),
-              leading: Icon(Icons.delete_outline, color: p.danger),
-              title: Text(
-                tr('削除', 'Delete'),
-                style: TextStyle(color: p.danger),
+              ListTile(
+                key: const Key('menu-edit-code'),
+                leading: const Icon(Icons.code),
+                title: Text(tr('コード編集', 'Edit code')),
+                onTap: () {
+                  PracticeScope.done(context, 'menu-edit-code');
+                  Navigator.pop(ctx, 'code');
+                },
               ),
-              onTap: () => Navigator.pop(ctx, 'delete'),
-            ),
-          ],
+              ListTile(
+                key: const Key('menu-edit-info'),
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(tr('ファイル情報編集', 'Edit file info')),
+                onTap: () => Navigator.pop(ctx, 'info'),
+              ),
+              ListTile(
+                key: const Key('menu-duplicate'),
+                leading: const Icon(Icons.copy_outlined),
+                title: Text(tr('複製', 'Duplicate')),
+                onTap: () => Navigator.pop(ctx, 'duplicate'),
+              ),
+              ListTile(
+                key: const Key('menu-delete'),
+                leading: Icon(Icons.delete_outline, color: p.danger),
+                title: Text(
+                  tr('削除', 'Delete'),
+                  style: TextStyle(color: p.danger),
+                ),
+                onTap: () => Navigator.pop(ctx, 'delete'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -85,6 +94,15 @@ class ProgramListScreen extends StatelessWidget {
         _openEditor(context, f);
       case 'info':
         await _openInfo(context, f);
+      case 'duplicate':
+        final copy = GameScope.of(context).duplicateFile(f);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(tr('${copy.name} を作成しました', 'Created ${copy.name}')),
+            ),
+          );
       case 'delete':
         await confirmDeleteFile(context, f);
     }
@@ -114,8 +132,8 @@ class ProgramListScreen extends StatelessWidget {
                 'first-file',
                 tr('プログラム編集', 'Edit programs'),
                 tr(
-                  'ファイルをタップするとコードの編集、名前・アイコンの変更、削除ができます。',
-                  'Tap a file to edit its code, change its name or icon, or delete it.',
+                  'ファイルをタップするとコードの編集、名前・アイコンの変更、複製、削除ができます。',
+                  'Tap a file to edit its code, change its name or icon, duplicate it, or delete it.',
                 ),
               ),
           ],
