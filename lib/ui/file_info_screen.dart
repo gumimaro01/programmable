@@ -131,7 +131,7 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
                     key: const Key('file-name'),
                     controller: _name,
                     autofocus: _isNew,
-                    maxLength: 24,
+                    maxLength: maxFileName,
                     decoration: InputDecoration(
                       hintText: game.nextFileName().replaceFirst('.prg', ''),
                       suffixText: '.prg',

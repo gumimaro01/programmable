@@ -57,6 +57,9 @@ typedef FileLayout = ({List<int> blockIds, bool selected});
 /// Icon a new file gets unless another is picked.
 const defaultFileIcon = 'file';
 
+/// Longest file name, in characters, without the `.prg`.
+const maxFileName = 24;
+
 /// What a gacha pull is paid with. Normal gacha: gold or an ad.
 /// Rare gacha: gold or chips (spec on Notion, 5.3).
 enum GachaCurrency { gold, chip, ad }
@@ -742,6 +745,41 @@ class GameState extends ChangeNotifier {
     files.add(f);
     notifyListeners();
     return f;
+  }
+
+  /// Adds a copy of [f] right after it: same chips in the same order, note,
+  /// icon and colour, under a free name. The two files share the chips but
+  /// are edited separately. The copy is not picked to run.
+  SavedFile duplicateFile(SavedFile f) {
+    final copy = SavedFile(
+      name: _copyName(f.name),
+      note: f.note,
+      icon: f.icon,
+      color: f.color,
+      blockIds: [...f.blockIds],
+    );
+    files.insert(files.indexOf(f) + 1, copy);
+    notifyListeners();
+    return copy;
+  }
+
+  /// Free name for a copy of the file [name]: `boss.prg` gives `boss_2.prg`,
+  /// then `boss_3.prg`. Long names are cut to stay within [maxFileName].
+  String _copyName(String name) {
+    var base = name.replaceFirst(RegExp(r'\.prg$'), '');
+    var n = 2;
+    final numbered = RegExp(r'^(.+)_(\d{1,6})$').firstMatch(base);
+    if (numbered != null) {
+      base = numbered[1]!;
+      n = int.parse(numbered[2]!) + 1;
+    }
+    while (true) {
+      final suffix = '_$n';
+      final kept = base.characters.take(maxFileName - suffix.length);
+      final candidate = '$kept$suffix.prg';
+      if (!files.any((f) => f.name == candidate)) return candidate;
+      n++;
+    }
   }
 
   /// Changes a file's name, description, icon and icon colour. A blank
