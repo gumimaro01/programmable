@@ -3,6 +3,7 @@ import 'package:programmable/battle/battle_engine.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/battle/hardware.dart';
 import 'package:programmable/battle/program.dart';
+import 'package:programmable/game/chip_text.dart';
 import 'package:programmable/game/game_state.dart';
 
 BattleEngine engine(List<BlockType> blocks, List<int> levels) => BattleEngine(
@@ -84,6 +85,24 @@ void main() {
       // 増幅 +10: +350%, so 通常攻撃 +0 hits for 15 x 4.5 = 67.5.
       final e = engine([BlockType.boost, BlockType.normalAttack], [10, 0]);
       expect(damages(e.tick(1.0)), [68]);
+    });
+
+    test('the preview lists every number that grows, and only those', () {
+      for (final b in BlockType.values) {
+        final rows = fusionChanges(b, 0);
+        expect(rows.isNotEmpty, b.growsWithLevel, reason: b.label);
+        // Rounding can hide one step, but not all ten.
+        final later = fusionChanges(b, 9);
+        for (var i = 0; i < rows.length; i++) {
+          expect(later[i].after, isNot(rows[i].before), reason: b.label);
+        }
+      }
+      expect(fusionChanges(BlockType.heavyAttack, 0), [
+        (label: '威力', before: '40', after: '50'),
+      ]);
+      expect(fusionChanges(BlockType.boost, 0), [
+        (label: '威力', before: '+100%', after: '+125%'),
+      ]);
     });
 
     test('a loop re-runs its target at the target level', () {

@@ -11,6 +11,7 @@ import '../game/game_state.dart';
 import 'block_query.dart';
 import 'chip_card.dart';
 import 'chip_archive.dart';
+import 'fusion.dart';
 import 'widgets.dart';
 import '../l10n/l10n.dart';
 
@@ -31,6 +32,12 @@ class _CodeListScreenState extends State<CodeListScreen> {
   BlockQuery _query = const BlockQuery();
   CardKind? _selected;
   OverlayEntry? _notice;
+  final _scroll = ScrollController();
+
+  /// The card the last fusion made, and the key that finds it in the list.
+  CardKind? _fused;
+  final _fusedKey = GlobalKey();
+
   void _clear() {
     _notice?.remove();
     _notice?.dispose();
@@ -69,9 +76,73 @@ class _CodeListScreenState extends State<CodeListScreen> {
     if (done && mounted) _closeDetail();
   }
 
+  /// 強化合成: preview, fusion, result. The detail closes behind the result
+  /// and the list scrolls to the fused chip.
+  Future<void> _fuse(GameState game, CardKind card) async {
+    final (:type, :level) = card;
+    final error = game.fuseCardError(type, level);
+    if (error != null) {
+      Sound.fx(Sfx.error);
+      final inUse = game
+          .copiesAt(type, level)
+          .any((b) => game.fileUsing(b.id) != null);
+      _notify(
+        inUse && level < maxBlockLevel
+            ? tr(
+                '使用中のチップは素材にできません。同じ強化値以下の未使用チップがもう1枚必要です。',
+                'Chips in use cannot be material. You need another unused copy at the same level or lower.',
+              )
+            : error,
+      );
+      return;
+    }
+    _clear();
+    PracticeScope.done(context, 'fuse-chip');
+    if (!await confirmFusion(context, game, type, level) || !mounted) return;
+    if (game.fuseCard(type, level) != null) return;
+    Sound.fx(Sfx.fuse);
+    PracticeScope.done(context, 'fuse-ok');
+    final fused = (type: type, level: level + 1);
+    setState(() {
+      _selected = null;
+      _fused = fused;
+      // The raised copy may be one in a file, which 空きがあるものだけ would hide.
+      if (!_query.matches(game, fused)) {
+        _query = _query.copyWith(freeOnly: false);
+      }
+    });
+    _scrollToFused();
+    await showFusionResult(context, game, type, level);
+    if (mounted) PracticeScope.done(context, 'fusion-closed');
+  }
+
+  /// Brings the fused chip into view. The list builds its categories only
+  /// near the screen, so if the chip's one is not there, this pages through
+  /// the list from the top until it is.
+  void _scrollToFused({bool paging = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final card = _fusedKey.currentContext;
+      if (card != null) {
+        Scrollable.ensureVisible(card, alignment: .5);
+        return;
+      }
+      final at = _scroll.position;
+      if (paging && at.pixels >= at.maxScrollExtent) return;
+      _scroll.jumpTo(
+        paging
+            ? (at.pixels + at.viewportDimension).clamp(0, at.maxScrollExtent)
+            : 0,
+      );
+      _scrollToFused(paging: true);
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   @override
   void dispose() {
     _clear();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -219,6 +290,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   ),
                 )
               : ListView(
+                  controller: _scroll,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   children: [
                     for (final category in BlockCategory.values)
@@ -242,20 +314,23 @@ class _CodeListScreenState extends State<CodeListScreen> {
                             for (final c in cards.where(
                               (c) => c.type.category == category,
                             ))
-                              ChipCard(
-                                raised: true,
-                                key: Key('chip-${c.type.name}-${c.level}'),
-                                type: c.type,
-                                count: game.ownedCountAt(c.type, c.level),
-                                level: c.level,
-                                selected: c == selected,
-                                onTap: () {
-                                  setState(() => _selected = c);
-                                  PracticeScope.done(
-                                    context,
-                                    'chip-${c.type.name}-${c.level}',
-                                  );
-                                },
+                              KeyedSubtree(
+                                key: c == _fused ? _fusedKey : null,
+                                child: ChipCard(
+                                  raised: true,
+                                  key: Key('chip-${c.type.name}-${c.level}'),
+                                  type: c.type,
+                                  count: game.ownedCountAt(c.type, c.level),
+                                  level: c.level,
+                                  selected: c == selected,
+                                  onTap: () {
+                                    setState(() => _selected = c);
+                                    PracticeScope.done(
+                                      context,
+                                      'chip-${c.type.name}-${c.level}',
+                                    );
+                                  },
+                                ),
                               ),
                           ],
                         ),
@@ -281,32 +356,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   level: selected.level,
                   game: game,
                   onAnalyze: () => _analyze(game, selected),
-                  // The fused copy is now a +1 card, so follow it there.
-                  onFuse: () {
-                    final err = game.fuseCard(selected.type, selected.level);
-                    Sound.fx(err == null ? Sfx.fuse : Sfx.error);
-                    if (err != null) {
-                      final inUse = game
-                          .copiesAt(selected.type, selected.level)
-                          .any((b) => game.fileUsing(b.id) != null);
-                      _notify(
-                        inUse && selected.level < maxBlockLevel
-                            ? tr(
-                                '使用中のチップは素材にできません。同じ強化値以下の未使用チップがもう1枚必要です。',
-                                'Chips in use cannot be material. You need another unused copy at the same level or lower.',
-                              )
-                            : err,
-                      );
-                    } else {
-                      PracticeScope.done(context, 'fuse-chip');
-                      setState(
-                        () => _selected = (
-                          type: selected.type,
-                          level: selected.level + 1,
-                        ),
-                      );
-                    }
-                  },
+                  onFuse: () => _fuse(game, selected),
                 ),
               ),
             ),

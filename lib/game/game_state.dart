@@ -218,7 +218,7 @@ const int adTenPullsPerWeek = 1;
 const int dailyBonusGold = 1000;
 
 /// Gold a brand-new game starts with.
-const int startingGold = 6000;
+const int startingGold = 20000;
 
 /// Floors with a big boss.
 const int bigBossInterval = 100;
@@ -607,12 +607,15 @@ class GameState extends ChangeNotifier {
 
   /// The copy of [t] that fusion uses up: a lowest-level copy that is not
   /// [target], not in a file and not above [target]'s level, or null.
-  OwnedBlock? fusionMaterial(BlockType t, OwnedBlock target) {
-    final spares = copiesOf(t).reversed.where(
-      (b) => b != target && fileUsing(b.id) == null && b.level <= target.level,
-    );
-    return spares.isEmpty ? null : spares.first;
-  }
+  OwnedBlock? fusionMaterial(BlockType t, OwnedBlock target) =>
+      _fusionMaterials(t, target).firstOrNull;
+
+  /// Every copy of [t] that fusion could use up for [target], lowest first.
+  Iterable<OwnedBlock> _fusionMaterials(BlockType t, OwnedBlock target) =>
+      copiesOf(t).reversed.where(
+        (b) =>
+            b != target && fileUsing(b.id) == null && b.level <= target.level,
+      );
 
   /// Why [target] cannot be fused with [material], or null if it can.
   String? fuseError(OwnedBlock target, OwnedBlock? material) {
@@ -668,9 +671,14 @@ class GameState extends ChangeNotifier {
     );
   }
 
-  /// Fuses the card [t] +[level] once: one copy at that level gets +1 and
-  /// a spare duplicate (picked as [fusionMaterial] does) is used up.
-  String? fuseCard(BlockType t, int level) {
+  /// How many copies could be used up to raise the card [t] +[level].
+  int cardFusionMaterials(BlockType t, int level) {
+    final target = cardFusionTarget(t, level);
+    return target == null ? 0 : _fusionMaterials(t, target).length;
+  }
+
+  /// Why the card [t] +[level] cannot be fused, or null if it can.
+  String? fuseCardError(BlockType t, int level) {
     final target = cardFusionTarget(t, level);
     if (target == null) {
       return tr(
@@ -678,6 +686,15 @@ class GameState extends ChangeNotifier {
         'You don\'t have ${blockName(t, level)}',
       );
     }
+    return fuseError(target, fusionMaterial(t, target));
+  }
+
+  /// Fuses the card [t] +[level] once: one copy at that level gets +1 and
+  /// a spare duplicate (picked as [fusionMaterial] does) is used up.
+  String? fuseCard(BlockType t, int level) {
+    final error = fuseCardError(t, level);
+    if (error != null) return error;
+    final target = cardFusionTarget(t, level)!;
     return fuse(target, fusionMaterial(t, target));
   }
 

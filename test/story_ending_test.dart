@@ -56,8 +56,8 @@ void main() {
       expect(GameState().storySeen, isFalse);
     });
 
-    test('a new game starts with 6000 G', () {
-      expect(GameState().gold, 6000);
+    test('a new game starts with 20000 G', () {
+      expect(GameState().gold, 20000);
     });
   });
 
