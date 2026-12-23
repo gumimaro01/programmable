@@ -441,7 +441,7 @@ String withCommas(int n) {
   return buf.toString();
 }
 
-/// Small bordered tag, e.g. "ATK" or "SR". [color] defaults to the ink
+/// Small bordered tag, e.g. "攻撃" or "SR". [color] defaults to the ink
 /// colour; [inverted] draws it for use on the accent colour.
 class Tag extends StatelessWidget {
   const Tag(this.text, {super.key, this.inverted = false, this.color});
@@ -472,7 +472,7 @@ class Tag extends StatelessWidget {
   }
 }
 
-/// Category tag of a block (ATK / SP / MOD) in the category colour.
+/// Category tag of a block (攻撃 / 特殊 / 補助) in the category colour.
 class BlockTag extends StatelessWidget {
   const BlockTag(this.type, {super.key, this.inverted = false});
   final BlockType type;

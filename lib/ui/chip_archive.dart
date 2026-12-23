@@ -20,9 +20,9 @@ class CategoryBar extends StatelessWidget {
     final p = context.pal;
     final tint = p.category(category);
     final name = switch (category) {
-      BlockCategory.attack => tr('ATK  /  攻撃', 'ATK  /  Attack'),
-      BlockCategory.special => tr('SP  /  必殺', 'SP  /  Special'),
-      BlockCategory.mod => tr('MOD  /  補助', 'MOD  /  Support'),
+      BlockCategory.attack => tr(category.label, 'ATK  /  Attack'),
+      BlockCategory.special => tr(category.label, 'SP  /  Special'),
+      BlockCategory.mod => tr(category.label, 'MOD  /  Support'),
     };
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),

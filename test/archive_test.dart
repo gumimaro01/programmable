@@ -4,6 +4,7 @@ import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/game/catalog.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/main.dart';
+import 'package:programmable/ui/chip_archive.dart';
 import 'package:programmable/ui/duel.dart';
 import 'package:programmable/ui/battle_screen.dart';
 import 'package:programmable/battle/hardware.dart';
@@ -143,7 +144,10 @@ void main() {
     await t.pumpWidget(ProgrammableApp(state: game));
     await t.tap(find.text('チップ一覧'));
     await t.pumpAndSettle();
-    expect(find.textContaining('ATK  /'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(CategoryBar), matching: find.text('攻撃')),
+      findsOneWidget,
+    );
     await t.tap(find.byKey(const Key('chip-normalAttack-0')));
     await t.pumpAndSettle();
     await t.tap(find.text('解析'));

@@ -12,7 +12,7 @@ void main() {
     expect(blockRange(BlockType.triple), '敵・3回');
     expect(blockRange(BlockType.pierce), '敵・貫通');
     expect(blockRange(BlockType.virus), '敵・継続');
-    expect(blockRange(BlockType.tweak), '次の攻撃・必殺');
+    expect(blockRange(BlockType.tweak), '次の攻撃・特殊');
     expect(blockRange(BlockType.loop), '1つ前のチップ');
     expect(blockRange(BlockType.backtrack), '2つ前のチップ');
     expect(blockRange(BlockType.warmUp), 'プログラム全体');
@@ -46,7 +46,7 @@ void main() {
     expect(tester.widget<ChipCard>(chip).raised, isTrue);
     Finder inChip(String s) =>
         find.descendant(of: chip, matching: find.text(s));
-    expect(inChip('ATK'), findsOneWidget);
+    expect(inChip('攻撃'), findsOneWidget);
     expect(inChip('C'), findsOneWidget);
     expect(inChip('通常攻撃'), findsOneWidget);
     expect(inChip('1GB'), findsOneWidget);

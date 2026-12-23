@@ -91,7 +91,7 @@ void main() {
         expect(hits, List.filled(b.hits, one), reason: '${b.label} +$level');
         expect(
           blockDescription(b, level),
-          allOf(contains('威力${b.powerAt(level)}'), contains('${b.hits}回攻撃')),
+          allOf(contains('威力${b.powerAt(level)}'), contains('${b.hits}回ヒット')),
         );
       }
     }
@@ -235,5 +235,17 @@ void main() {
       }
     }
     expect(long, isEmpty);
+  });
+
+  test('攻撃 in a Japanese description is always the kind of chip', () {
+    for (final b in BlockType.values) {
+      final text = blockDescription(b);
+      expect(text, isNot(contains('必殺')), reason: b.label);
+      expect(
+        text.replaceAll('「攻撃」', ''),
+        isNot(contains('攻撃')),
+        reason: b.label,
+      );
+    }
   });
 }

@@ -1,5 +1,5 @@
 // No chip may be just a weaker copy of another one: against every chip of the
-// same rarity and kind (攻撃 / 必殺 / MOD) that costs no more RAM, it has to
+// same rarity and kind (攻撃 / 特殊 / 補助) that costs no more RAM, it has to
 // be better at something.
 import 'dart:math' as math;
 

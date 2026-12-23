@@ -96,7 +96,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Card frame colour: the rarity.
   Color rarity(Rarity r) => rarityColors[r]!;
 
-  /// Tag colour: the category (攻撃 / 必殺 / MOD).
+  /// Tag colour: the category (攻撃 / 特殊 / 補助).
   Color category(BlockCategory c) => categoryColors[c]!;
 
   BorderRadius get br => BorderRadius.circular(radius);

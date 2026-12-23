@@ -26,7 +26,7 @@ void main() {
     await t.tap(find.byKey(const Key('chip-normalAttack-0')));
     await t.pumpAndSettle();
     final detail = find.byType(BlockDetailBody);
-    final category = find.descendant(of: detail, matching: find.text('ATK'));
+    final category = find.descendant(of: detail, matching: find.text('攻撃'));
     final rank = find.descendant(of: detail, matching: find.text('C'));
     expect(t.getCenter(category).dx, lessThan(t.getCenter(rank).dx));
     await t.tap(find.byTooltip('詳細を閉じる'));
@@ -35,7 +35,7 @@ void main() {
   });
 
   test('fusion descriptions scale only the battle values', () {
-    expect(blockDescription(BlockType.normalAttack, 1), '威力19で1回攻撃');
+    expect(blockDescription(BlockType.normalAttack, 1), '威力19で1回ヒット');
     expect(
       blockDescription(BlockType.virus, 1),
       startsWith('1秒ごとに威力19のダメージを5回与える（合計95）'),
@@ -81,7 +81,7 @@ void main() {
     final button = find.byKey(const Key('fuse-chip'));
     await t.tap(button);
     await t.pumpAndSettle();
-    expect(find.text('威力19で1回攻撃'), findsOneWidget);
+    expect(find.text('威力19で1回ヒット'), findsOneWidget);
     expect(find.textContaining('効果数値'), findsNothing);
     expect(find.textContaining('使用中'), findsNothing);
     expect(
