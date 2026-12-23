@@ -68,7 +68,7 @@ void main() {
         expect(find.byType(Practice), findsOneWidget);
         await t.tapAt(const Offset(32, 210));
         await t.pumpAndSettle();
-        expect(find.text('1 / 23'), findsOneWidget);
+        expect(find.text('1 / 24'), findsOneWidget);
         // The tutorial does not dim the screen: only the frame and message.
         final backdrop = t.widget<ColoredBox>(
           find.descendant(
@@ -99,6 +99,7 @@ void main() {
             'tab-code',
             'chip-tweak-0',
             'fuse-chip',
+            'fuse-ok',
             'chip-tweak-0',
             'analyze-chip',
             'analyze-ok',
@@ -119,6 +120,12 @@ void main() {
             );
             await t.tap(target);
             await t.pumpAndSettle();
+            if (id == 'fuse-ok') {
+              // The guide leaves the fusion result alone until it is closed.
+              expect(find.byKey(const Key('guide-focus')), findsNothing);
+              await t.tap(find.byKey(const Key('fusion-result')));
+              await t.pumpAndSettle();
+            }
             expect(t.takeException(), isNull, reason: id);
           }
         }
@@ -132,7 +139,7 @@ void main() {
         expect(game.needsTutorial, isTrue);
         await t.tap(find.byKey(const Key('practice-replay')));
         await t.pumpAndSettle();
-        expect(find.text('1 / 23'), findsOneWidget);
+        expect(find.text('1 / 24'), findsOneWidget);
         expect(find.byKey(const Key('tab-customize')), findsOneWidget);
         // Finishing fades to black, then opens the home screen.
         await lessons();
@@ -207,7 +214,7 @@ void main() {
     await t.tap(find.byKey(const Key('replay-tutorial')));
     await t.pumpAndSettle();
     expect(find.byType(Practice), findsOneWidget);
-    expect(find.text('1 / 23'), findsOneWidget);
+    expect(find.text('1 / 24'), findsOneWidget);
     await t.tap(find.text('練習を終了'));
     await t.pumpAndSettle();
     expect(find.byType(Practice), findsNothing);

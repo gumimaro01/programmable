@@ -28,9 +28,10 @@ class _PracticeState extends State<Practice>
   /// Every lesson is done: the end card (もう一度聞く / 完了する) shows.
   bool complete = false;
 
-  /// The rare gacha's pull is playing: the guide hides until the reveal
-  /// is over, so the animation can be skipped with a tap.
-  bool pulling = false;
+  /// The rare gacha's pull or a fusion is playing: the guide hides until
+  /// the reveal is over (the fusion result is closed), so the animation can
+  /// be skipped with a tap.
+  bool playing = false;
 
   /// The chips of the first rare gacha pull, kept over restarts.
   List<BlockType>? prize;
@@ -191,8 +192,16 @@ class _PracticeState extends State<Practice>
       'fuse-chip',
       tr('強化合成', 'Level up'),
       tr(
-        '同じチップを1枚消費して強化値が+1され、効果が上がります（最大+$maxBlockLevel）。タップして強化しましょう。',
-        'Uses one copy of the same chip for +1 and a stronger effect (max +$maxBlockLevel). Tap to level up.',
+        '同じチップを1枚消費して強化値が+1され、効果が上がります（最大+$maxBlockLevel）。タップして強化後の能力を確認しましょう。',
+        'Uses one copy of the same chip for +1 and a stronger effect (max +$maxBlockLevel). Tap to see what changes.',
+      ),
+    ),
+    Tip(
+      'fuse-ok',
+      tr('強化を実行', 'Confirm'),
+      tr(
+        '能力の変化と消費する素材を確認したら、「強化する」をタップ。',
+        'Check what changes and what is used, then tap "Level up".',
       ),
     ),
     Tip(
@@ -262,19 +271,19 @@ class _PracticeState extends State<Practice>
       _prepare(demo);
       step = 0;
       complete = false;
-      pulling = false;
+      playing = false;
       run++;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
   void done(String target) {
-    if (target == 'hacking-revealed') {
-      if (pulling) setState(() => pulling = false);
+    if (target == 'hacking-revealed' || target == 'fusion-closed') {
+      if (playing) setState(() => playing = false);
       return;
     }
     if (complete || lessons[step].target != target) return;
-    if (target == 'pull-chip-1') pulling = true;
+    if (target == 'pull-chip-1' || target == 'fuse-ok') playing = true;
     if (step == lessons.length - 1) {
       setState(() => complete = true);
     } else {
@@ -311,7 +320,7 @@ class _PracticeState extends State<Practice>
                 onFinish: finish,
                 prize: widget.keepPrize ? prize : null,
               )
-            else if (!pulling)
+            else if (!playing)
               GuideLayer(
                 key: ValueKey(('guide', run)),
                 root: context,

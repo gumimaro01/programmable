@@ -6,6 +6,7 @@ import 'package:programmable/game/game_state.dart';
 import 'package:programmable/game/parts.dart';
 import 'package:programmable/main.dart';
 import 'package:programmable/services/services.dart';
+import 'package:programmable/ui/code_list_screen.dart';
 import 'package:programmable/ui/customize_screen.dart';
 import 'package:programmable/ui/file_icons.dart';
 import 'package:programmable/ui/hacking_screen.dart';
@@ -317,10 +318,81 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('fuse-chip')));
     await tester.pumpAndSettle();
+    // The preview shows the change; nothing is fused until it is confirmed.
+    expect(find.byKey(const Key('fusion-preview')), findsOneWidget);
+    expect(find.text('15'), findsOneWidget);
+    expect(find.text('19'), findsOneWidget);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(state.bestLevel(BlockType.normalAttack), 0);
+    expect(state.ownedCount(BlockType.normalAttack), 4);
+
+    await tester.tap(find.byKey(const Key('fuse-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fuse-ok')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(state.bestLevel(BlockType.normalAttack), 1);
     expect(state.ownedCount(BlockType.normalAttack), 3);
-    // The detail follows the fused card to its new level.
-    expect(find.text('通常攻撃 強化+1'), findsOneWidget);
+    // A tap skips the animation, the next one closes the result.
+    final result = find.byKey(const Key('fusion-result'));
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+    expect(find.text('強化成功'), findsOneWidget);
+    expect(find.text('3枚'), findsOneWidget);
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+    expect(result, findsNothing);
+    expect(find.byKey(const Key('fuse-chip')), findsNothing);
+    expect(
+      find.byKey(const Key('chip-normalAttack-1')).hitTestable(),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the list scrolls to the fused chip, even from far away', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = GameState(
+      inventory: [...BlockType.values, BlockType.boost, BlockType.boost],
+      files: [],
+    );
+    // The raised copy is in a file, so 空きがあるものだけ would hide it.
+    state.addBlock(state.createFile(), BlockType.boost);
+    await tester.pumpWidget(ProgrammableApp(state: state));
+    await openTab(tester, 'チップ一覧');
+    await tester.tap(find.text('フィルタ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('空きがあるものだけ'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    final list = find.descendant(
+      of: find.byType(CodeListScreen),
+      matching: find.byType(ListView),
+    );
+    final chip = find.byKey(const Key('chip-boost-0'));
+    await tester.dragUntilVisible(chip, list, const Offset(0, -150));
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    // Back to the top with the detail still open: the chip is not built.
+    await tester.fling(list, const Offset(0, 3000), 9000);
+    await tester.pumpAndSettle();
+    expect(chip, findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('fuse-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fuse-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fuse-ok')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fusion-result')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chip-boost-1')).hitTestable(), findsOneWidget);
   });
 
   testWidgets('each fusion level is its own card in the code list', (

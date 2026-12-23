@@ -81,6 +81,12 @@ void main() {
     final button = find.byKey(const Key('fuse-chip'));
     await t.tap(button);
     await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('fuse-ok')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('fusion-result')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('chip-normalAttack-1')));
+    await t.pumpAndSettle();
     expect(find.text('威力19で1回ヒット'), findsOneWidget);
     expect(find.textContaining('効果数値'), findsNothing);
     expect(find.textContaining('使用中'), findsNothing);

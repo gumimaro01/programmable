@@ -22,6 +22,68 @@ String trimNumber(double v) => (v - v.roundToDouble()).abs() < 1e-9
     ? v.toStringAsFixed(0)
     : v.toStringAsFixed(1);
 
+/// One number of a chip before and after a fusion.
+typedef FusionChange = ({String label, String before, String after});
+
+/// The numbers of [t] that fusion raises, at +[level] and one level higher.
+/// A number can stay the same for one level (rounding, ファイアウォール).
+/// Empty for a chip that fusion does not change.
+List<FusionChange> fusionChanges(BlockType t, int level) {
+  FusionChange row(String label, String Function(int level) at) =>
+      (label: label, before: at(level), after: at(level + 1));
+  final max = tr('最大', 'Max');
+  return [
+    if (t.power > 0) row(tr('威力', 'Power'), (l) => '${t.powerAt(l)}'),
+    ...switch (t.effect) {
+      BlockEffect.stack => [
+        row(
+          tr('実行ごとの威力', 'Power per run'),
+          (l) => '+${trimNumber(t.perUnitAt(l))}',
+        ),
+        row(
+          tr('最大威力', 'Max power'),
+          (l) => '${t.powerAt(l) + t.capAt(l).round()}',
+        ),
+      ],
+      BlockEffect.overflow => [
+        row(
+          tr('残り1秒ごとの威力', 'Power per second left'),
+          (l) => '+${trimNumber(t.perUnitAt(l))}',
+        ),
+      ],
+      BlockEffect.warmUp => [
+        row(tr('処理速度', 'Speed'), (l) => _signed(t.perUnitAt(l))),
+        row(max, (l) => _signed(t.capAt(l))),
+      ],
+      BlockEffect.timeExtend => [
+        row(
+          tr('制限時間', 'Time limit'),
+          (l) => tr(
+            '+${trimNumber(t.perUnitAt(l))}秒',
+            '+${trimNumber(t.perUnitAt(l))}s',
+          ),
+        ),
+        row(
+          max,
+          (l) =>
+              tr('+${trimNumber(t.capAt(l))}秒', '+${trimNumber(t.capAt(l))}s'),
+        ),
+      ],
+      BlockEffect.firewall => [
+        row(
+          tr('シールドの最大数', 'Max shields'),
+          (l) => tr('${t.shieldCapAt(l)}枚', '${t.shieldCapAt(l)}'),
+        ),
+      ],
+      _ => const <FusionChange>[],
+    },
+    if (t.powerBonus > 0)
+      row(tr('威力', 'Power'), (l) => _signed(t.powerBonusAt(l))),
+    if (t.speedBonus > 0)
+      row(tr('処理速度', 'Speed'), (l) => _signed(t.speedBonusAt(l))),
+  ];
+}
+
 typedef _Text = ({String full, String short});
 
 String _sentences(Iterable<String> parts) => parts.join(tr('。', '. '));
