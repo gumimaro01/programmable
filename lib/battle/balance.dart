@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../l10n/l10n.dart';
+import 'blocks.dart';
 
 /// Tunable numbers for the battle loop.
 ///
@@ -186,7 +187,7 @@ String disruptDetail(DisruptSkill s) => switch (s) {
     'Processing speed drops by ${_percentLess(clockDownSpeedFactor)}% for ${_secs(clockDownSeconds)}s. Casting again resets the timer.',
   ),
   DisruptSkill.corrupt => tr(
-    '${_secs(corruptSeconds)}秒間、対象となる攻撃・必殺チップの威力が${_percentLess(corruptPowerFactor)}%低下します。重なると対象が増えます。',
+    '${_secs(corruptSeconds)}秒間、対象となる${BlockCategory.attackOrSpecialJa}チップの威力が${_percentLess(corruptPowerFactor)}%低下します。重なると対象が増えます。',
     'The targeted attack or special chip loses ${_percentLess(corruptPowerFactor)}% power for ${_secs(corruptSeconds)}s. Repeats hit more chips.',
   ),
 };

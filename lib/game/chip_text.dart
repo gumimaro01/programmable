@@ -46,7 +46,7 @@ _Text _text(BlockType t, int level) => switch (t.effect) {
   _ => _mod(t, level),
 };
 
-// ---- 攻撃・必殺 ---------------------------------------------------------------
+// ---- 攻撃・特殊 ---------------------------------------------------------------
 
 _Text _action(BlockType t, int level) {
   final power = t.powerAt(level);
@@ -73,13 +73,13 @@ _Text _action(BlockType t, int level) {
   return (
     full: _sentences([
       tr(
-        '威力$power${times.full}で$hits回攻撃$example',
+        '威力$power${times.full}で$hits回ヒット$example',
         'Power $power${times.full}, $hits hit${hits > 1 ? 's' : ''}$example',
       ),
       ?trait?.full,
       if (hits > 1)
         tr(
-          '途中で敵を倒すと、残りの攻撃は次の階層の敵に当たる（ボスを倒した時は消える）',
+          '途中で敵を倒すと、残りのヒットは次の階層の敵に当たる（ボスを倒した時は消える）',
           "Hits left after a kill strike the next floor's enemy (lost after a boss)",
         ),
     ]),
@@ -146,10 +146,10 @@ _Text? _trait(BlockType t, int level) {
     case BlockEffect.firstStrike:
       return (
         full: tr(
-          'その階層で最初に当たる攻撃なら威力$mul倍',
+          'その階層で最初のヒットなら威力$mul倍',
           'x$mul power if it is the first hit of the floor',
         ),
-        short: tr('階層の最初の攻撃なら$mul倍', 'x$mul on the first hit'),
+        short: tr('階層の初ヒットなら$mul倍', 'x$mul on the first hit'),
       );
     case BlockEffect.lastSpurt:
       final left = trimNumber(t.threshold);
@@ -165,7 +165,7 @@ _Text? _trait(BlockType t, int level) {
       return (
         full: _sentences([
           tr(
-            'これより前に実行した攻撃・必殺1回につき威力+$power（3回なら威力${power * 4}）',
+            'これより前に実行した${BlockCategory.attackOrSpecialJa}チップ1回につき威力+$power（3回なら威力${power * 4}）',
             '+$power power for each attack or special run before it (${power * 4} after 3)',
           ),
           tr(
@@ -173,7 +173,7 @@ _Text? _trait(BlockType t, int level) {
             'Running $names sets the count back to 0',
           ),
         ]),
-        short: tr('前の攻撃ごとに+$power', '+$power per past attack'),
+        short: tr('攻撃・特殊ごとに+$power', '+$power per past attack'),
       );
     case BlockEffect.overflow:
       final full = (power + 30 * t.perUnitAt(level)).round();
@@ -264,7 +264,7 @@ _Text _virus(BlockType t, int level) {
   );
 }
 
-// ---- MOD ----------------------------------------------------------------------
+// ---- 補助 ----------------------------------------------------------------------
 
 _Text _mod(BlockType t, int level) {
   final step = t.perUnitAt(level);
@@ -334,7 +334,7 @@ _Text _mod(BlockType t, int level) {
 /// Bonuses that wait for the next attack: gains first, then the price.
 (String, String) _bonus(BlockType t, int level) {
   final gains = <String>[
-    if (t.extraHits > 0) tr('攻撃回数+${t.extraHits}', 'Hits +${t.extraHits}'),
+    if (t.extraHits > 0) tr('ヒット数+${t.extraHits}', 'Hits +${t.extraHits}'),
   ];
   final costs = <String>[];
   for (final (name, v) in [
@@ -346,7 +346,10 @@ _Text _mod(BlockType t, int level) {
   final all = [...gains, ...costs].join(tr('、', ', '));
   return (
     _sentences([
-      tr('次の攻撃・必殺の$all', 'Next attack or special: $all'),
+      tr(
+        '次の${BlockCategory.attackOrSpecialJa}チップの$all',
+        'Next attack or special: $all',
+      ),
       tr('重ねがけ可', 'Stacks'),
     ]),
     all,
@@ -355,7 +358,7 @@ _Text _mod(BlockType t, int level) {
 
 /// Where a chip's effect lands (効果範囲), shown on the chip list:
 /// 敵1体, 敵・3回 (multi-hit: hits left after a kill go on to the next
-/// enemy), 敵・貫通, 敵・継続 (damage over time), 次の攻撃・必殺 (most MODs),
+/// enemy), 敵・貫通, 敵・継続 (damage over time), 次の攻撃・特殊 (most MODs),
 /// 1つ前のチップ / 2つ前のチップ (loops), プログラム全体, 制限時間.
 String blockRange(BlockType t) {
   if (t.isAction) {
@@ -374,6 +377,6 @@ String blockRange(BlockType t) {
     BlockEffect.warmUp ||
     BlockEffect.firewall => tr('プログラム全体', 'Whole program'),
     BlockEffect.timeExtend => tr('制限時間', 'Time limit'),
-    _ => tr('次の攻撃・必殺', 'Next ATK or SP'),
+    _ => tr('次の攻撃・特殊', 'Next ATK or SP'),
   };
 }

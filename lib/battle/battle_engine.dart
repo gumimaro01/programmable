@@ -319,7 +319,7 @@ class ProgramRunner {
     ];
     return BattleEvent(
       tr(
-        '$prefix${eff.label}：次の攻撃 ${parts.join('、')}',
+        '$prefix${eff.label}：次の攻撃・特殊 ${parts.join('、')}',
         '$prefix${eff.label}: next attack ${parts.join(', ')}',
       ),
     );

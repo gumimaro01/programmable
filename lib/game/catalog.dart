@@ -21,12 +21,13 @@ enum BlockSort {
   String get label => tr(_ja, _en);
 }
 
-/// Short tag shown on a block chip, matching the wireframe (ATK / SP / EX).
-String blockTag(BlockType t) => switch (t.category) {
+/// Short tag shown on a block chip: 攻撃 / 特殊 / 補助 in Japanese,
+/// ATK / SP / MOD in English.
+String blockTag(BlockType t) => tr(t.category.label, switch (t.category) {
   BlockCategory.attack => 'ATK',
   BlockCategory.special => 'SP',
   BlockCategory.mod => 'MOD',
-};
+});
 
 /// Rarity of each block. PLACEHOLDER: the spec does not assign rarities yet.
 Rarity rarityOf(BlockType t) => t.rarity;

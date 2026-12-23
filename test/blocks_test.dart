@@ -61,7 +61,7 @@ void main() {
       if (b.isAction) continue;
       for (final level in [0, 3]) {
         final text = blockDescription(b, level);
-        expect(b.stacks, text.startsWith('次の攻撃・必殺の'), reason: b.label);
+        expect(b.stacks, text.startsWith('次の「攻撃」「特殊」チップの'), reason: b.label);
         expect(b.stacks, text.contains('重ねがけ可'), reason: b.label);
       }
     }

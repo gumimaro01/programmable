@@ -3,7 +3,7 @@
 /// Rules every block follows:
 /// - Every block takes the same processing time (0.5s at CPU 1.0x). Attack
 ///   and special blocks never change speed by themselves.
-/// - MOD blocks (特殊) change the next attack or special block. Their power
+/// - MOD blocks (補助) change the next attack or special block. Their power
 ///   and speed bonuses are percentages that add up while MOD blocks are
 ///   chained, copies of the same chip included, and are used up by the next
 ///   attack or special block. Example: 集中 → 集中 → 重撃 hits with +80%
@@ -33,14 +33,21 @@ library;
 
 import '../l10n/l10n.dart';
 
+/// The kinds of chips. The Japanese texts write these names in 「」 where they
+/// mean the kind ([attackOrSpecialJa]), and say ヒット for the blows of a chip,
+/// so that 攻撃 is never both.
 enum BlockCategory {
   attack('攻撃'),
-  special('必殺'),
-  mod('MOD');
+  special('特殊'),
+  mod('補助');
 
   const BlockCategory(this._label);
   final String _label;
   String get label => trData(_label);
+
+  /// 「攻撃」「特殊」: the kinds that deal damage, for the Japanese texts.
+  static String get attackOrSpecialJa =>
+      '「${attack._label}」「${special._label}」';
 }
 
 /// Rarity (レア度) used by the code list and data mining screens.
@@ -477,7 +484,7 @@ enum BlockType {
     hits: 4,
   ),
 
-  // ==== 必殺 (special) =======================================================
+  // ==== 特殊 (special) =======================================================
 
   worm(
     label: 'ワーム',
@@ -682,7 +689,7 @@ enum BlockType {
     mul: 6,
   ),
 
-  // ==== 特殊 (MOD) ===========================================================
+  // ==== 補助 (MOD) ===========================================================
 
   tweak(
     label: '微調整',
