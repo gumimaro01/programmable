@@ -170,6 +170,10 @@ IconData chipGlyph(BlockType type) => switch (type) {
   BlockType.hyperThread => Icons.dynamic_feed,
 };
 
+/// Width of a chip card in the grids, about what four across give on a
+/// phone. Used with [columnsFor].
+const double chipCardWidth = 100;
+
 /// A chip (チップ) drawn as a cartridge: a dark label window framed in the
 /// rarity colour with the category, rarity, emblem, name and effect range,
 /// a plate with the cost in GB, and gold contacts at the bottom.

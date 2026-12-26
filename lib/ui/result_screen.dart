@@ -26,6 +26,8 @@ class ResultScreen extends StatefulWidget {
     required this.hardware,
     required this.files,
     this.startFloor = 1,
+    this.tower = Tower.front,
+    this.reverseOpened = false,
     this.goldEarned,
     this.chipsEarned,
     this.chipDrops = const [],
@@ -39,6 +41,12 @@ class ResultScreen extends StatefulWidget {
 
   /// Floor the run started on; もう一度 starts there again.
   final int startFloor;
+
+  /// The side the run was on.
+  final Tower tower;
+
+  /// Whether this run was the first to clear B1000, which opens 裏.
+  final bool reverseOpened;
   final int? goldEarned;
 
   /// Chips from first big boss clears; shown only when above zero.
@@ -148,7 +156,7 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
               ),
               Center(
                 child: Text(
-                  floorLabel(floorReached),
+                  floorLabel(floorReached, widget.tower),
                   style: const TextStyle(
                     fontSize: 72,
                     fontWeight: FontWeight.w900,
@@ -161,6 +169,23 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                   style: TextStyle(fontSize: Fs.body, color: p.muted),
                 ),
               ),
+              if (widget.reverseOpened) ...[
+                const SizedBox(height: 16),
+                Panel(
+                  key: const Key('reverse-opened'),
+                  child: Text(
+                    tr(
+                      '裏の1000層への道が開きました。\nホームで表と裏を切り替えられます。',
+                      'The way to the reverse 1000 floors is open.\nSwitch sides on the Home screen.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: p.accent,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
               if (goldEarned != null) ...[
                 const SizedBox(height: 24),
                 Panel(
@@ -262,10 +287,12 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                     diveRoute(
                       context,
                       floor: widget.startFloor,
+                      tower: widget.tower,
                       builder: (_) => BattleScreen(
                         hardware: widget.hardware,
                         files: widget.files,
                         startFloor: widget.startFloor,
+                        tower: widget.tower,
                         onRunEnd: widget.onRunEnd,
                       ),
                     ),

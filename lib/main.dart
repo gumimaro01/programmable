@@ -27,14 +27,16 @@ Future<void> main() async {
   final (state, store) = await openGame(PrefsSaveStore());
   GameAutosave(state, store);
   final services = AppServices.fromEnvironment();
-  final ads = services.ads;
-  if (ads is AdMobAdService) unawaited(ads.start());
   // Sounds are made on the device (audio/sounds.dart). Phones play them
   // from launch, so the opening has its music; browsers allow no sound
   // before the first touch, which starts it there (SoundBridge).
   Sound.instance.backend = SoLoudSoundBackend();
   if (!kIsWeb) unawaited(Sound.instance.unlock());
   runApp(ProgrammableApp(state: state, services: services, opening: true));
+  // After runApp, so the consent and tracking dialogs show over the opening
+  // screen. Players without ads are not asked.
+  final ads = services.ads;
+  if (ads is AdMobAdService && !state.adsRemoved) unawaited(ads.start());
   // Ad removal follows the store (refunds, purchases on another device
   // with the same store account). Unknown keeps the saved value.
   final removed = await services.purchases.removeAdsActive();

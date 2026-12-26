@@ -188,6 +188,16 @@ class ProgramRunner {
     elapsed = 0;
   }
 
+  /// ロールバック: the bonuses waiting for the next attack are lost. Returns
+  /// whether there were any. The block being processed keeps its own.
+  bool rollback() {
+    final had = _pendingPower != 0 || _pendingSpeed != 0 || _pendingHits != 0;
+    _pendingPower = 0;
+    _pendingSpeed = 0;
+    _pendingHits = 0;
+    return had;
+  }
+
   /// Called by the engine when a new floor starts.
   void enterFloor() {
     warmUp = 0;
@@ -349,6 +359,7 @@ class BattleEngine {
     required List<ProgramFile> files,
     this.startFloor = 1,
     this.singleFloor = false,
+    this.tower = Tower.front,
   }) : runners = [
          if (files.length == 1) ProgramRunner(files.single, hardware.cpuSpeed),
        ] {
@@ -376,6 +387,9 @@ class BattleEngine {
   /// Floor the run starts on.
   final int startFloor;
   final bool singleFloor;
+
+  /// The side of cyberspace this run is on.
+  final Tower tower;
   final List<ProgramRunner> runners;
 
   int floor = 1;
@@ -419,7 +433,7 @@ class BattleEngine {
 
   /// The skill the boss uses next, or null on normal floors.
   DisruptSkill? get nextSkill {
-    final skills = bossSkillsFor(floor);
+    final skills = bossSkillsFor(floor, tower);
     return skills.isEmpty ? null : skills[skillsUsed % skills.length];
   }
 
@@ -428,7 +442,7 @@ class BattleEngine {
 
   void _enterFloor(int f) {
     floor = f;
-    enemyMaxHp = enemyHpForFloor(f);
+    enemyMaxHp = enemyHpForFloor(f, tower);
     enemyHp = enemyMaxHp;
     timeLeft = floorTimeLimit;
     _dots.clear();
@@ -518,8 +532,8 @@ class BattleEngine {
         events.add(
           BattleEvent(
             tr(
-              'タイムオーバー（${floorLabel(floor)}）',
-              'Time over (${floorLabel(floor)})',
+              'タイムオーバー（${floorLabel(floor, tower)}）',
+              'Time over (${floorLabel(floor, tower)})',
             ),
           ),
         );
@@ -701,6 +715,21 @@ class BattleEngine {
             ),
           ),
         );
+      case DisruptSkill.rollback:
+        var lost = false;
+        for (final r in runners) {
+          if (r.rollback()) lost = true;
+        }
+        events.add(
+          BattleEvent(
+            lost
+                ? tr(
+                    '$who：溜めた補助の効果が消えた',
+                    '$who: saved-up support effects are gone',
+                  )
+                : tr('$who：消せる補助の効果がない', '$who: no support effects to wipe'),
+          ),
+        );
       case DisruptSkill.corrupt:
         final hit = [
           for (final r in runners)
@@ -755,7 +784,10 @@ class BattleEngine {
     if (enemyHp > 0) return;
     events.add(
       BattleEvent(
-        tr('${floorLabel(floor)} 撃破', '${floorLabel(floor)} cleared'),
+        tr(
+          '${floorLabel(floor, tower)} 撃破',
+          '${floorLabel(floor, tower)} cleared',
+        ),
       ),
     );
     if (singleFloor || floor >= maxFloor) {

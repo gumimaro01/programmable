@@ -193,6 +193,12 @@ class StoryScreen extends StatefulWidget {
       keyPrefix = 'ending',
       title = 'ENDING';
 
+  /// The story after 裏B1000, shown once.
+  const StoryScreen.reverseEnding({super.key, this.onDone})
+    : pages = reverseEndingPages,
+      keyPrefix = 'reverse-ending',
+      title = 'TRUE ENDING';
+
   final List<List<StoryPanel>> pages;
   final void Function(BuildContext context)? onDone;
   final String keyPrefix, title;

@@ -17,7 +17,23 @@ const double floorTimeLimit = 30.0;
 
 /// How a floor is shown to the player. The story goes underground, so
 /// floors read as basement levels: B1, B2 … B1000.
-String floorLabel(int floor) => 'B$floor';
+/// The reverse side marks its floors: 裏B1 … 裏B1000.
+String floorLabel(int floor, [Tower tower = Tower.front]) => switch (tower) {
+  Tower.front => 'B$floor',
+  Tower.reverse => tr('裏B$floor', 'Rev B$floor'),
+};
+
+/// The two sides of cyberspace. 裏 opens once 表's B1000 has been cleared
+/// and keeps its own records: the same 1000 floors with far tougher enemies
+/// ([reverseHpMultiplier]), one more disruption skill, and better rewards.
+enum Tower {
+  front('表'),
+  reverse('裏');
+
+  const Tower(this._label);
+  final String _label;
+  String get label => trData(_label);
+}
 
 /// Highest floor (spec: 1000).
 const int maxFloor = 1000;
@@ -89,10 +105,17 @@ const double enemyHpLateExponent = 2;
 const double midBossHpMultiplier = 3.0;
 const double bossHpMultiplier = 8.0;
 
-/// Enemy HP for a floor, x3 for mid-bosses and x8 for big bosses.
+/// Enemy HP on the reverse side, as a multiple of the same front floor
+/// (spec 5.6). 裏B1000 has 2,874,840 HP, so it takes about 100,000 damage
+/// per second: only a stacked build on the fullest rig, fused close to +10,
+/// gets there (test/reverse_tower_test.dart).
+const double reverseHpMultiplier = 10;
+
+/// Enemy HP for a floor, x3 for mid-bosses and x8 for big bosses, and
+/// x[reverseHpMultiplier] on the reverse side.
 /// Examples: 1F 60, 10F mid-boss 517, 20F mid-boss 673, 100F boss 6,692,
 /// 995F 35,504, 1000F boss 287,484.
-int enemyHpForFloor(int floor) {
+int enemyHpForFloor(int floor, [Tower tower = Tower.front]) {
   final late =
       1 +
       enemyHpLateBoost *
@@ -108,7 +131,8 @@ int enemyHpForFloor(int floor) {
     EnemyRank.midBoss => midBossHpMultiplier,
     EnemyRank.boss => bossHpMultiplier,
   };
-  return (base * mult).round();
+  final front = (base * mult).round();
+  return tower == Tower.reverse ? (front * reverseHpMultiplier).round() : front;
 }
 
 // ---- 妨害スキル (boss disruption, spec 4.3) ----------------------------------
@@ -128,7 +152,11 @@ enum DisruptSkill {
   /// The strongest attack or special block not yet corrupted
   /// deals x[corruptPowerFactor] for [corruptSeconds]. A new cast corrupts
   /// one more block and restarts the timer for all of them.
-  corrupt('データ破損');
+  corrupt('データ破損'),
+
+  /// 裏 big bosses only: every support effect saved up for the next attack
+  /// is lost. Hits builds that stack many boosts onto one attack.
+  rollback('ロールバック');
 
   const DisruptSkill(this._label);
   final String _label;
@@ -174,6 +202,10 @@ String disruptSummary(DisruptSkill s) => switch (s) {
     'データ破損  ${_secs(corruptSeconds)}秒間、対象の威力−${_percentLess(corruptPowerFactor)}%',
     'Data Corruption  target power −${_percentLess(corruptPowerFactor)}% for ${_secs(corruptSeconds)}s',
   ),
+  DisruptSkill.rollback => tr(
+    'ロールバック  溜めた補助の効果を消去',
+    'Rollback  wipes saved-up support effects',
+  ),
 };
 
 /// Longer help text for [s].
@@ -190,19 +222,40 @@ String disruptDetail(DisruptSkill s) => switch (s) {
     '${_secs(corruptSeconds)}秒間、対象となる${BlockCategory.attackOrSpecialJa}チップの威力が${_percentLess(corruptPowerFactor)}%低下します。重なると対象が増えます。',
     'The targeted attack or special chip loses ${_percentLess(corruptPowerFactor)}% power for ${_secs(corruptSeconds)}s. Repeats hit more chips.',
   ),
+  DisruptSkill.rollback => tr(
+    '次の攻撃・特殊のために溜めた補助チップの効果が、すべて消えます。裏の大ボスだけが使います。',
+    'Every support effect saved up for the next attack or special is lost. Only big bosses on the reverse side use it.',
+  ),
 };
 
 /// Skills the boss on [floor] uses, in order; it repeats the list. Normal
 /// floors have none. Each mid-boss uses one skill (10F フリーズ, 20F
 /// クロックダウン, 30F データ破損, 40F フリーズ...). Big bosses use all three
-/// in turn.
-List<DisruptSkill> bossSkillsFor(int floor) => switch (rankForFloor(floor)) {
-  EnemyRank.normal => const [],
-  EnemyRank.midBoss => [
-    DisruptSkill.values[(floor ~/ 10 - 1) % DisruptSkill.values.length],
-  ],
-  EnemyRank.boss => DisruptSkill.values,
-};
+/// in turn. On the reverse side mid-bosses use two, and big bosses add
+/// ロールバック.
+List<DisruptSkill> bossSkillsFor(int floor, [Tower tower = Tower.front]) {
+  const basic = [
+    DisruptSkill.freeze,
+    DisruptSkill.clockDown,
+    DisruptSkill.corrupt,
+  ];
+  final reverse = tower == Tower.reverse;
+  final i = floor ~/ 10 - 1;
+  return switch (rankForFloor(floor)) {
+    EnemyRank.normal => const [],
+    EnemyRank.midBoss => [
+      basic[i % basic.length],
+      if (reverse) basic[(i + 1) % basic.length],
+    ],
+    EnemyRank.boss when reverse => const [
+      DisruptSkill.freeze,
+      DisruptSkill.rollback,
+      DisruptSkill.clockDown,
+      DisruptSkill.corrupt,
+    ],
+    EnemyRank.boss => basic,
+  };
+}
 
 /// Seconds into the floor of the first skill, and between skills, for
 /// [rank]. Null for normal enemies.

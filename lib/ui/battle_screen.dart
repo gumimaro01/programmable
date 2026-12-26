@@ -11,6 +11,7 @@ import '../battle/program.dart';
 import '../game/game_state.dart';
 import '../battle/attack_cue.dart';
 import 'attack_fx.dart';
+import 'cyber_space.dart';
 import 'duel.dart';
 import 'emergency.dart';
 import 'enemy_attack_fx.dart';
@@ -27,6 +28,7 @@ typedef RunEnd = RunReward Function(
   int floorReached, {
   int startFloor,
   int? floorsCleared,
+  Tower tower,
 });
 
 /// Seconds the ship takes to move on to the next floor after a win, at
@@ -49,6 +51,7 @@ class BattleScreen extends StatefulWidget {
     required this.hardware,
     required this.files,
     this.startFloor = 1,
+    this.tower = Tower.front,
     this.onRunEnd,
   });
 
@@ -57,6 +60,9 @@ class BattleScreen extends StatefulWidget {
 
   /// Floor the run starts on.
   final int startFloor;
+
+  /// 表 or 裏.
+  final Tower tower;
 
   /// Called once when the run ends; returns the reward. Null for debug
   /// runs, which give no reward.
@@ -139,7 +145,7 @@ class _BattleScreenState extends State<BattleScreen>
   /// Sets off for the next floor from the beaten one.
   void _setOff(int beatenFloor) {
     _beatenFloor = beatenFloor;
-    _beatenMaxHp = enemyHpForFloor(beatenFloor);
+    _beatenMaxHp = enemyHpForFloor(beatenFloor, widget.tower);
     _travelLeft = travelSeconds;
   }
 
@@ -209,7 +215,10 @@ class _BattleScreenState extends State<BattleScreen>
   bool get _speedLocked {
     final game = GameScope.maybeOf(context);
     return game != null &&
-        speedLockedOn(_engine.floor, bestCleared: game.bestCleared);
+        speedLockedOn(
+          _engine.floor,
+          bestCleared: game.bestClearedOn(widget.tower),
+        );
   }
 
   /// The speed the battle actually runs at.
@@ -223,6 +232,7 @@ class _BattleScreenState extends State<BattleScreen>
       files: widget.files,
       singleFloor: PracticeScope.active(context),
       startFloor: widget.startFloor,
+      tower: widget.tower,
     );
     _ticker = createTicker(_onTick)..start();
     _bossAppears();
@@ -274,7 +284,7 @@ class _BattleScreenState extends State<BattleScreen>
           _hitFlash = 0;
           _burst = 0;
           _beatenFloor = beatenFloor;
-          _beatenMaxHp = enemyHpForFloor(beatenFloor);
+          _beatenMaxHp = enemyHpForFloor(beatenFloor, widget.tower);
         } else {
           if (MediaQuery.disableAnimationsOf(context)) {
             _bossAppears();
@@ -439,10 +449,13 @@ class _BattleScreenState extends State<BattleScreen>
     if (_finished) return;
     _finished = true;
     _ticker.stop();
+    final game = GameScope.maybeOf(context);
+    final reverseWasOpen = game?.reverseUnlocked ?? true;
     final reward = widget.onRunEnd?.call(
       _engine.floor,
       startFloor: widget.startFloor,
       floorsCleared: _engine.floorsCleared,
+      tower: widget.tower,
     );
     final result = MaterialPageRoute<void>(
       builder: (_) => ResultScreen(
@@ -451,24 +464,32 @@ class _BattleScreenState extends State<BattleScreen>
         hardware: widget.hardware,
         files: widget.files,
         startFloor: widget.startFloor,
+        tower: widget.tower,
+        reverseOpened: !reverseWasOpen && game!.reverseUnlocked,
         goldEarned: reward?.gold,
         chipsEarned: reward?.chips,
         chipDrops: reward?.drops ?? const [],
         onRunEnd: widget.onRunEnd,
       ),
     );
-    final game = GameScope.maybeOf(context);
-    // The first time B1000 is cleared in a real run, the ending story plays
-    // before the result.
+    // The first time B1000 is cleared in a real run, the ending story of
+    // that side plays before the result.
+    final reverse = widget.tower == Tower.reverse;
     if (_engine.state == BattleState.cleared &&
         widget.onRunEnd != null &&
         !PracticeScope.active(context) &&
         game != null &&
-        !game.endingSeen) {
-      game.markEndingSeen();
-      final ending = StoryScreen.ending(
-        onDone: (context) => Navigator.of(context).pushReplacement(result),
-      );
+        !(reverse ? game.reverseEndingSeen : game.endingSeen)) {
+      void done(BuildContext context) =>
+          Navigator.of(context).pushReplacement(result);
+      final StoryScreen ending;
+      if (reverse) {
+        game.markReverseEndingSeen();
+        ending = StoryScreen.reverseEnding(onDone: done);
+      } else {
+        game.markEndingSeen();
+        ending = StoryScreen.ending(onDone: done);
+      }
       Navigator.of(context).pushReplacement(
         _finale == null
             ? MaterialPageRoute<void>(builder: (_) => ending)
@@ -502,6 +523,8 @@ class _BattleScreenState extends State<BattleScreen>
   Widget build(BuildContext context) {
     final p = context.pal;
     final e = _engine;
+    final midSkills = bossSkillsFor(startFloorStep, widget.tower);
+    final bossSkills = bossSkillsFor(maxFloor, widget.tower);
     final screen = Scaffold(
       body: SafeArea(
         child: Stack(
@@ -523,7 +546,7 @@ class _BattleScreenState extends State<BattleScreen>
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'FLOOR ${floorLabel(_between ? _beatenFloor : e.floor)} / ${floorLabel(maxFloor)}',
+                                  'FLOOR ${floorLabel(_between ? _beatenFloor : e.floor, widget.tower)} / ${floorLabel(maxFloor, widget.tower)}',
                                   style: const TextStyle(
                                     fontSize: Fs.title,
                                     fontWeight: FontWeight.bold,
@@ -555,20 +578,20 @@ class _BattleScreenState extends State<BattleScreen>
                               Tip(
                                 'disruption-bar',
                                 tr(
-                                  '${floorLabel(e.floor)} の妨害',
-                                  '${floorLabel(e.floor)} disruptions',
+                                  '${floorLabel(e.floor, widget.tower)} の妨害',
+                                  '${floorLabel(e.floor, widget.tower)} disruptions',
                                 ),
                                 e.nextSkill == null
                                     ? tr(
-                                        'この敵は妨害を使いません。中ボスは1種類、ボスは次の3種類の妨害を順番に使います。\n${DisruptSkill.values.map(disruptSummary).join("\n")}',
-                                        'This enemy uses no disruptions. Mid-bosses use one kind; big bosses use these three in turn.\n${DisruptSkill.values.map(disruptSummary).join("\n")}',
+                                        'この敵は妨害を使いません。中ボスは${midSkills.length}種類、ボスは次の${bossSkills.length}種類の妨害を順番に使います。\n${bossSkills.map(disruptSummary).join("\n")}',
+                                        'This enemy uses no disruptions. Mid-bosses use ${midSkills.length}; big bosses use these ${bossSkills.length} in turn.\n${bossSkills.map(disruptSummary).join("\n")}',
                                       )
                                     : tr(
-                                        '${bossSkillsFor(e.floor).map(disruptSummary).join("\n")}\nここで次の妨害と発動までの秒数を確認できます。',
-                                        '${bossSkillsFor(e.floor).map(disruptSummary).join("\n")}\nHere you can see the next disruption and the seconds until it fires.',
+                                        '${bossSkillsFor(e.floor, widget.tower).map(disruptSummary).join("\n")}\nここで次の妨害と発動までの秒数を確認できます。',
+                                        '${bossSkillsFor(e.floor, widget.tower).map(disruptSummary).join("\n")}\nHere you can see the next disruption and the seconds until it fires.',
                                       ),
                               ),
-                              for (final s in DisruptSkill.values)
+                              for (final s in bossSkills)
                                 Tip('duel', s.label, disruptDetail(s)),
                               Tip(
                                 'disruption-bar',
@@ -636,38 +659,41 @@ class _BattleScreenState extends State<BattleScreen>
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              Duel(
-                                defeated: _travelling
-                                    ? _beatenFloor
-                                    : _defeated,
-                                burst: _burst,
-                                shields: e.shields,
-                                attacks: List.unmodifiable(_attacks),
-                                floor: _holding ? _beatenFloor : e.floor,
-                                rank: _holding
-                                    ? rankForFloor(_beatenFloor)
-                                    : e.rank,
-                                time: _last.inMicroseconds / 1e6,
-                                hit: _hitFlash,
-                                damage: _damage,
-                                chip: _chip,
-                                pulse: _pulse,
-                                counter: _counter,
-                                counterSkill: _counterSkill,
-                                counterBlocked: _counterBlocked,
-                                dissolve: _finale != null
-                                    ? finaleFade(_finale!)
-                                    : _holding
-                                    ? _dissolve
-                                    : null,
-                                ripples: _finale != null
-                                    ? _finaleRipples
-                                    : _holding
-                                    ? _ripples
-                                    : const [],
-                                finale: _finale,
-                                travel: _travelling ? _travel : null,
-                                entrance: _entering ? _entrance : null,
+                              ReverseTint(
+                                on: widget.tower == Tower.reverse,
+                                child: Duel(
+                                  defeated: _travelling
+                                      ? _beatenFloor
+                                      : _defeated,
+                                  burst: _burst,
+                                  shields: e.shields,
+                                  attacks: List.unmodifiable(_attacks),
+                                  floor: _holding ? _beatenFloor : e.floor,
+                                  rank: _holding
+                                      ? rankForFloor(_beatenFloor)
+                                      : e.rank,
+                                  time: _last.inMicroseconds / 1e6,
+                                  hit: _hitFlash,
+                                  damage: _damage,
+                                  chip: _chip,
+                                  pulse: _pulse,
+                                  counter: _counter,
+                                  counterSkill: _counterSkill,
+                                  counterBlocked: _counterBlocked,
+                                  dissolve: _finale != null
+                                      ? finaleFade(_finale!)
+                                      : _holding
+                                      ? _dissolve
+                                      : null,
+                                  ripples: _finale != null
+                                      ? _finaleRipples
+                                      : _holding
+                                      ? _ripples
+                                      : const [],
+                                  finale: _finale,
+                                  travel: _travelling ? _travel : null,
+                                  entrance: _entering ? _entrance : null,
+                                ),
                               ),
                               Align(
                                 alignment: const Alignment(-1, .78),
@@ -682,6 +708,7 @@ class _BattleScreenState extends State<BattleScreen>
                                 FloorFlash(
                                   _between ? _beatenFloor : e.floor,
                                   _floorLife,
+                                  tower: widget.tower,
                                   key: const Key('floor-flash'),
                                 ),
                             ],

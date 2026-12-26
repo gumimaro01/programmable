@@ -25,6 +25,7 @@ class HomeScreen extends StatelessWidget {
 
     final runFiles = game.runFiles;
     final startFloor = game.startFloor;
+    final tower = game.tower;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -39,6 +40,15 @@ class HomeScreen extends StatelessWidget {
                 'Switch files here. If none is set, fit one in Customize.',
               ),
             ),
+            if (game.reverseUnlocked)
+              Tip(
+                'towerPicker',
+                tr('表と裏', 'Front and reverse'),
+                tr(
+                  '裏は敵のHPが表の${reverseHpMultiplier.round()}倍です。中ボスは妨害を2種類、大ボスは4種類使います。\nその代わり、ゴールドは$reverseGoldMultiplier倍、チップとメタルも出やすく、チップはR以上だけが出ます。',
+                  'On the reverse side enemies have x${reverseHpMultiplier.round()} HP. Mid-bosses use two disruptions and big bosses four.\nIn return, gold is x$reverseGoldMultiplier, chips and metal drop more often, and every chip is R or better.',
+                ),
+              ),
             Tip(
               'startFloorPicker',
               tr('開始階層', 'Start floor'),
@@ -85,12 +95,17 @@ class HomeScreen extends StatelessWidget {
                       child: LayoutBuilder(
                         builder: (context, area) => DiveGate(
                           floor: startFloor,
-                          best: game.bestFloor,
+                          best: game.bestFloorOn(tower),
+                          tower: tower,
                           height: area.maxHeight,
                         ),
                       ),
                     ),
                     SizedBox(height: compact ? 4 : 10),
+                    if (game.reverseUnlocked) ...[
+                      _TowerPicker(game: game),
+                      SizedBox(height: compact ? 3 : 8),
+                    ],
                     InkWell(
                       key: const Key('home-program'),
                       onTap: () => _pick(context, game),
@@ -199,10 +214,12 @@ class HomeScreen extends StatelessWidget {
                                 diveRoute(
                                   context,
                                   floor: startFloor,
+                                  tower: tower,
                                   builder: (_) => BattleScreen(
                                     hardware: game.runHardware,
                                     files: runFiles,
                                     startFloor: startFloor,
+                                    tower: tower,
                                     onRunEnd: game.recordRun,
                                   ),
                                 ),
@@ -210,8 +227,8 @@ class HomeScreen extends StatelessWidget {
                             },
                       label: Text(
                         tr(
-                          'ダイブ開始（${floorLabel(startFloor)}から）',
-                          'Start dive (from ${floorLabel(startFloor)})',
+                          'ダイブ開始（${floorLabel(startFloor, tower)}から）',
+                          'Start dive (from ${floorLabel(startFloor, tower)})',
                         ),
                       ),
                     ),
@@ -286,6 +303,32 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+/// 表 / 裏, shown once B1000 has been cleared.
+class _TowerPicker extends StatelessWidget {
+  const _TowerPicker({required this.game});
+
+  final GameState game;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<Tower>(
+    key: const Key('towerPicker'),
+    showSelectedIcon: false,
+    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+    segments: [
+      for (final t in Tower.values)
+        ButtonSegment(
+          value: t,
+          label: Text(t.label, key: Key('tower-${t.name}')),
+        ),
+    ],
+    selected: {game.tower},
+    onSelectionChanged: (s) {
+      Sound.fx(Sfx.toggle);
+      game.setTower(s.single);
+    },
+  );
+}
+
 /// Row of start floors: 1F, then every 10F the player has gone past.
 class _StartFloorPicker extends StatelessWidget {
   const _StartFloorPicker({required this.game});
@@ -319,7 +362,7 @@ class _StartFloorPicker extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
                     label: Text(
-                      floorLabel(f),
+                      floorLabel(f, game.tower),
                       style: TextStyle(
                         color: f == game.startFloor
                             ? context.pal.onAccent

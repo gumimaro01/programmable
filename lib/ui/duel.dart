@@ -690,7 +690,13 @@ class _Arena extends CustomPainter {
 }
 
 class FloorFlash extends StatelessWidget {
-  const FloorFlash(this.floor, this.life, {super.key});
+  const FloorFlash(
+    this.floor,
+    this.life, {
+    super.key,
+    this.tower = Tower.front,
+  });
+  final Tower tower;
   final int floor;
   final double life;
   @override
@@ -712,7 +718,7 @@ class FloorFlash extends StatelessWidget {
           child: Opacity(
             opacity: still ? 1 : math.min(1, life * 4),
             child: Container(
-              width: 134,
+              width: tower == Tower.reverse ? 176 : 134,
               padding: const EdgeInsets.symmetric(vertical: 2),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -727,7 +733,7 @@ class FloorFlash extends StatelessWidget {
                 border: Border.symmetric(horizontal: BorderSide(color: aqua)),
               ),
               child: Text(
-                floorLabel(floor),
+                floorLabel(floor, tower),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 27,

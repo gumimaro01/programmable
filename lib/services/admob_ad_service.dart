@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import 'ad_consent.dart';
 import 'ad_service.dart';
 
 /// AdMob ad unit IDs for one platform.
@@ -75,21 +76,43 @@ class AdMobConfig {
 
 /// Ads through Google AdMob (`google_mobile_ads`).
 ///
-/// TODO(owner): before release, add the iOS ATT prompt
-/// (NSUserTrackingUsageDescription) and SKAdNetwork IDs, UMP consent for
-/// the EU/UK, app-ads.txt, and the store privacy declarations.
+/// No ad loads before [AdConsent] is done (consent message in the EU/UK and
+/// the iOS tracking dialog).
+///
+/// TODO(owner): before release, publish the European regulations message in
+/// AdMob (Privacy & messaging) for both apps, add app-ads.txt, and fill in
+/// the store privacy declarations.
 class AdMobAdService implements AdService {
-  AdMobAdService(this.config);
+  AdMobAdService(this.config, {AdConsent? consent})
+    : _consent = consent ?? AdConsent();
 
   final AdMobConfig config;
-  Future<void>? _started;
+  final AdConsent _consent;
+  Future<bool>? _started;
 
-  /// Starts the SDK. Safe to call more than once.
-  Future<void> start() => _started ??= MobileAds.instance.initialize();
+  /// Asks for consent where needed and starts the SDK. Completes with
+  /// whether ads may load. Safe to call more than once; tries again after a
+  /// call that ended without consent.
+  Future<bool> start() => _started ??= _start();
+
+  Future<bool> _start() async {
+    if (!await _consent.gather()) {
+      _started = null;
+      return false;
+    }
+    await MobileAds.instance.initialize();
+    return true;
+  }
+
+  @override
+  Future<bool> privacyOptionsRequired() => _consent.optionsRequired();
+
+  @override
+  Future<void> showPrivacyOptions() => _consent.showOptions();
 
   @override
   Future<bool> showRewarded(BuildContext context) async {
-    await start();
+    if (!await start()) return false;
     final loaded = Completer<RewardedAd?>();
     await RewardedAd.load(
       adUnitId: config.units.rewarded,
@@ -159,7 +182,7 @@ class _AdMobBannerState extends State<_AdMobBanner> {
   }
 
   Future<void> _load(int width) async {
-    await widget.service.start();
+    if (!await widget.service.start()) return;
     // An adaptive banner capped at the slot height. The large anchored
     // adaptive size lets Google serve banners about twice as tall, which
     // left little room for the screen above it.

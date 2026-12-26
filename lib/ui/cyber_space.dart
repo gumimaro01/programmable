@@ -9,6 +9,25 @@ import '../l10n/l10n.dart';
 const aqua = Color(0xff54ffdf);
 const sky = Color(0xff42adff);
 
+/// The mirrored look of the reverse side (裏): red and blue change places,
+/// so its blue shafts turn to embers while the dark stays dark.
+class ReverseTint extends StatelessWidget {
+  const ReverseTint({super.key, required this.on, required this.child});
+  final bool on;
+  final Widget child;
+
+  static const _swap = ColorFilter.matrix([
+    0, 0, 1, 0, 0, //
+    0, 1, 0, 0, 0, //
+    1, 0, 0, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ]);
+
+  @override
+  Widget build(BuildContext context) =>
+      on ? ColorFiltered(colorFilter: _swap, child: child) : child;
+}
+
 /// A flight down a shaft of nested gates. Project each point using its depth.
 class DiveGate extends StatelessWidget {
   const DiveGate({
@@ -16,63 +35,72 @@ class DiveGate extends StatelessWidget {
     required this.floor,
     required this.best,
     required this.height,
+    this.tower = Tower.front,
   });
+  final Tower tower;
   final int floor, best;
   final double height;
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(16),
-    child: TweenAnimationBuilder<double>(
-      key: ValueKey(floor),
-      duration: Duration(
-        milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 920,
-      ),
-      tween: Tween(begin: 0, end: 1),
-      curve: Curves.easeOutCubic,
-      builder: (_, t, child) => CustomPaint(painter: _Tunnel(t), child: child),
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              top: 12,
-              child: Text(
-                'D I V E    /    1 0 0 0',
+  Widget build(BuildContext context) => ReverseTint(
+    on: tower == Tower.reverse,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey((tower, floor)),
+        duration: Duration(
+          milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 920,
+        ),
+        tween: Tween(begin: 0, end: 1),
+        curve: Curves.easeOutCubic,
+        builder: (_, t, child) =>
+            CustomPaint(painter: _Tunnel(t), child: child),
+        child: SizedBox(
+          height: height,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                top: 12,
+                child: Text(
+                  'D I V E    /    1 0 0 0',
+                  style: TextStyle(
+                    color: aqua,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
+              Text(
+                floorLabel(floor, tower),
                 style: TextStyle(
-                  color: aqua,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2,
-                ),
-              ),
-            ),
-            Text(
-              floorLabel(floor),
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: height * (floor >= 100 ? .14 : .19),
-                fontWeight: FontWeight.w900,
-                letterSpacing: -1,
-                shadows: const [Shadow(color: sky, blurRadius: 20)],
-              ),
-            ),
-            Positioned(
-              bottom: 12,
-              child: Text(
-                tr(
-                  '最高到達 ${floorLabel(best)} / ${floorLabel(maxFloor)}',
-                  'Deepest ${floorLabel(best)} / ${floorLabel(maxFloor)}',
-                ),
-                style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  shadows: [Shadow(color: Colors.black, blurRadius: 5)],
+                  fontSize:
+                      height *
+                      (floor >= 100 ? .14 : .19) *
+                      (tower == Tower.reverse ? .72 : 1),
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -1,
+                  shadows: const [Shadow(color: sky, blurRadius: 20)],
                 ),
               ),
-            ),
-          ],
+              Positioned(
+                bottom: 12,
+                child: Text(
+                  tr(
+                    '最高到達 ${floorLabel(best, tower)} / ${floorLabel(maxFloor, tower)}',
+                    'Deepest ${floorLabel(best, tower)} / ${floorLabel(maxFloor, tower)}',
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    shadows: [Shadow(color: Colors.black, blurRadius: 5)],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -201,6 +229,7 @@ const diveDuration = Duration(milliseconds: 1250);
 Route<void> diveRoute(
   BuildContext context, {
   required int floor,
+  Tower tower = Tower.front,
   required WidgetBuilder builder,
 }) {
   final still = MediaQuery.disableAnimationsOf(context);
@@ -222,9 +251,12 @@ Route<void> diveRoute(
           children: [
             Opacity(opacity: t < _breakThrough ? 0 : 1, child: child),
             IgnorePointer(
-              child: CustomPaint(
-                painter: _DiveWarp(t),
-                child: _DiveLabel(t: t, floor: floor),
+              child: ReverseTint(
+                on: tower == Tower.reverse,
+                child: CustomPaint(
+                  painter: _DiveWarp(t),
+                  child: _DiveLabel(t: t, floor: floor, tower: tower),
+                ),
               ),
             ),
           ],
@@ -241,7 +273,8 @@ double _span(double t, double from, double to) =>
     ((t - from) / (to - from)).clamp(0.0, 1.0);
 
 class _DiveLabel extends StatelessWidget {
-  const _DiveLabel({required this.t, required this.floor});
+  const _DiveLabel({required this.t, required this.floor, required this.tower});
+  final Tower tower;
   final double t;
   final int floor;
   @override
@@ -286,7 +319,7 @@ class _DiveLabel extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'TARGET  ${floorLabel(floor)}',
+              'TARGET  ${floorLabel(floor, tower)}',
               style: const TextStyle(
                 color: Colors.white70,
                 fontSize: 12,

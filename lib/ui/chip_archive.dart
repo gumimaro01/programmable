@@ -163,7 +163,7 @@ Future<bool> analyzeDialog(
 
 class ChipArchive extends StatelessWidget {
   const ChipArchive({super.key});
-  String number(BlockType t) => '${t.index + 1}'.padLeft(3, '0');
+  String number(BlockType t) => '${t.archiveNo}'.padLeft(3, '0');
   Future<void> _detail(
     BuildContext context,
     GameState game,
@@ -305,71 +305,84 @@ class ChipArchive extends StatelessWidget {
               ],
             ),
             Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  for (final category in BlockCategory.values) ...[
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      sliver: SliverToBoxAdapter(
-                        child: CategoryBar(
-                          category,
-                          count: groups[category]!.length,
+              child: LayoutBuilder(
+                builder: (context, box) => CustomScrollView(
+                  slivers: [
+                    for (final category in BlockCategory.values) ...[
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        sliver: SliverToBoxAdapter(
+                          child: CategoryBar(
+                            category,
+                            count: groups[category]!.length,
+                          ),
                         ),
                       ),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      sliver: SliverGrid.builder(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 4,
-                              mainAxisSpacing: 8,
-                              crossAxisSpacing: 6,
-                              childAspectRatio: .59,
-                            ),
-                        itemCount: groups[category]!.length,
-                        itemBuilder: (ctx, i) {
-                          final type = groups[category]![i];
-                          final id = number(type);
-                          if (!game.discovered(type)) {
-                            return Container(
-                              key: Key('unknown-$id'),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: p.surface,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: p.line),
-                              ),
-                              child: Text(
-                                'No.$id',
-                                style: TextStyle(color: p.muted, fontSize: 12),
-                              ),
-                            );
-                          }
-                          return Column(
-                            children: [
-                              Text(
-                                'No.$id',
-                                style: TextStyle(color: p.muted, fontSize: 11),
-                              ),
-                              Expanded(
-                                child: ChipCard(
-                                  key: Key('registered-$id'),
-                                  type: type,
-                                  raised: true,
-                                  onTap: () => _detail(ctx, game, type),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        sliver: SliverGrid.builder(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columnsFor(
+                                  box.maxWidth - 20,
+                                  itemWidth: chipCardWidth,
+                                  gap: 6,
+                                  min: 4,
                                 ),
+                                mainAxisSpacing: 8,
+                                crossAxisSpacing: 6,
+                                childAspectRatio: .59,
                               ),
-                            ],
-                          );
-                        },
+                          itemCount: groups[category]!.length,
+                          itemBuilder: (ctx, i) {
+                            final type = groups[category]![i];
+                            final id = number(type);
+                            if (!game.discovered(type)) {
+                              return Container(
+                                key: Key('unknown-$id'),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: p.surface,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: p.line),
+                                ),
+                                child: Text(
+                                  'No.$id',
+                                  style: TextStyle(
+                                    color: p.muted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              );
+                            }
+                            return Column(
+                              children: [
+                                Text(
+                                  'No.$id',
+                                  style: TextStyle(
+                                    color: p.muted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: ChipCard(
+                                    key: Key('registered-$id'),
+                                    type: type,
+                                    raised: true,
+                                    onTap: () => _detail(ctx, game, type),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],

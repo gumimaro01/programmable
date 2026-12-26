@@ -194,23 +194,30 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
                       border: Border.all(color: p.line),
                       borderRadius: p.br,
                     ),
-                    child: GridView.count(
-                      key: const Key('file-icon-grid'),
-                      crossAxisCount: 6,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 4,
-                      crossAxisSpacing: 4,
-                      children: [
-                        for (final e in fileIcons.entries)
-                          _IconCell(
-                            key: Key('file-icon-${e.key}'),
-                            icon: e.value,
-                            selected: e.key == _icon,
-                            tint: tint,
-                            onTap: () => setState(() => _icon = e.key),
-                          ),
-                      ],
+                    child: LayoutBuilder(
+                      builder: (context, box) => GridView.count(
+                        key: const Key('file-icon-grid'),
+                        crossAxisCount: columnsFor(
+                          box.maxWidth,
+                          itemWidth: 62,
+                          gap: 4,
+                          min: 6,
+                        ),
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 4,
+                        crossAxisSpacing: 4,
+                        children: [
+                          for (final e in fileIcons.entries)
+                            _IconCell(
+                              key: Key('file-icon-${e.key}'),
+                              icon: e.value,
+                              selected: e.key == _icon,
+                              tint: tint,
+                              onTap: () => setState(() => _icon = e.key),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

@@ -411,6 +411,7 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
         title: Text(tr('このデータを引き継ぎますか？', 'Transfer this data?')),
         content: Text(
           '${tr('最高到達', 'Deepest')} ${floorLabel(preview.bestFloor)}\n'
+          '${preview.reverseBestFloor > 0 ? '${tr('裏の最高到達', 'Deepest (reverse)')} ${floorLabel(preview.reverseBestFloor, Tower.reverse)}\n' : ''}'
           '${tr('ゴールド', 'Gold')} ${withCommas(preview.gold)}\n'
           '${tr('メタル', 'Metal')} ${preview.chips}\n'
           '${tr('保存日時', 'Saved')} ${saved.year}/${saved.month}/${saved.day} '

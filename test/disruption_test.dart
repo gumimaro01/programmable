@@ -36,7 +36,11 @@ void main() {
     expect(bossSkillsFor(20), [DisruptSkill.clockDown]);
     expect(bossSkillsFor(30), [DisruptSkill.corrupt]);
     expect(bossSkillsFor(40), [DisruptSkill.freeze]);
-    expect(bossSkillsFor(100), DisruptSkill.values);
+    expect(bossSkillsFor(100), [
+      DisruptSkill.freeze,
+      DisruptSkill.clockDown,
+      DisruptSkill.corrupt,
+    ]);
   });
 
   test('normal enemies use no skills', () {

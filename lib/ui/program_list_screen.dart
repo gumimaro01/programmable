@@ -149,30 +149,37 @@ class ProgramListScreen extends StatelessWidget {
                 child: Text(tr('＋ 新規プログラムファイル', '+ New program file')),
               ),
               const SizedBox(height: 12),
-              GridView.count(
-                key: const Key('file-grid'),
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.82,
-                children: [
-                  for (final f in game.files)
-                    KeyedSubtree(
-                      key: f == game.files.first
-                          ? const Key('first-file')
-                          : null,
-                      child: _FileTile(
-                        key: ObjectKey(f),
-                        file: f,
-                        onTap: () {
-                          PracticeScope.done(context, 'first-file');
-                          _menu(context, f);
-                        },
+              LayoutBuilder(
+                builder: (context, box) => GridView.count(
+                  key: const Key('file-grid'),
+                  crossAxisCount: columnsFor(
+                    box.maxWidth,
+                    itemWidth: 125,
+                    gap: 10,
+                    min: 3,
+                  ),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.82,
+                  children: [
+                    for (final f in game.files)
+                      KeyedSubtree(
+                        key: f == game.files.first
+                            ? const Key('first-file')
+                            : null,
+                        child: _FileTile(
+                          key: ObjectKey(f),
+                          file: f,
+                          onTap: () {
+                            PracticeScope.done(context, 'first-file');
+                            _menu(context, f);
+                          },
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               Text(
