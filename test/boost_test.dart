@@ -173,16 +173,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    List<String> texts(WidgetTester tester, int row) => [
-      for (final e
-          in find
-              .descendant(
-                of: find.byKey(Key('boost-$row')),
-                matching: find.byType(Text),
-              )
-              .evaluate())
-        (e.widget as Text).data!,
-    ];
+    /// The multipliers under the number of [row].
+    List<String> texts(WidgetTester tester, int row) {
+      final found = find.descendant(
+        of: find.byKey(Key('boost-$row')),
+        matching: find.byType(Text),
+      );
+      final [number, ...times] = [
+        for (final text in tester.widgetList<Text>(found)) text.data!,
+      ];
+      expect(number, '0${row + 1}');
+      return times;
+    }
 
     testWidgets('icons and multipliers show, and hide for good', (
       tester,

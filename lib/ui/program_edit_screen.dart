@@ -529,9 +529,6 @@ class _ProgramRowsState extends State<_ProgramRows>
   int get _slots =>
       math.max(widget.game.hardware.ssdBlocks, widget.file.blockIds.length);
 
-  /// Every row makes room for the totals as soon as one of them has any.
-  bool get _wide => widget.boosts.any((b) => !b.shown.isEmpty);
-
   /// Scrolls just far enough to show row [i].
   void reveal(int i) {
     if (!_scroll.hasClients) return;
@@ -672,7 +669,7 @@ class _ProgramRowsState extends State<_ProgramRows>
     if (kind != null) {
       return Row(
         children: [
-          _RowNumber(i, type: kind.type, wide: _wide),
+          _RowNumber(i, type: kind.type),
           Expanded(
             child: _Cartridge(
               type: kind.type,
@@ -684,7 +681,7 @@ class _ProgramRowsState extends State<_ProgramRows>
       );
     }
     if (id == null) {
-      return _EmptySlot(index: i, highlight: false, wide: _wide);
+      return _EmptySlot(index: i, highlight: false);
     }
     final b = game.block(id);
     return Row(
@@ -700,11 +697,7 @@ class _ProgramRowsState extends State<_ProgramRows>
             onDragStarted: () => Sound.fx(Sfx.dragStart),
             onDraggableCanceled: (_, _) => widget.onRemove(id),
             feedback: _FloatingChip(type: b.type, level: b.level),
-            childWhenDragging: _EmptySlot(
-              index: i,
-              highlight: false,
-              wide: _wide,
-            ),
+            childWhenDragging: _EmptySlot(index: i, highlight: false),
             child: GestureDetector(
               onTap: () => showBlockPopup(context, b.type, level: b.level),
               child: Row(
@@ -713,7 +706,6 @@ class _ProgramRowsState extends State<_ProgramRows>
                     i,
                     type: b.type,
                     boost: i < widget.boosts.length ? widget.boosts[i] : null,
-                    wide: _wide,
                   ),
                   Expanded(
                     child: TweenAnimationBuilder<double>(
@@ -781,11 +773,94 @@ class _BoostSwitch extends StatelessWidget {
   }
 }
 
+/// Left end of a row: its number, and the chip plugged in there. With 倍率
+/// on, rows with a part in the next attack show its multipliers instead.
+class _RowNumber extends StatelessWidget {
+  const _RowNumber(this.index, {this.type, this.boost});
+  final int index;
+  final BlockType? type;
+  final RowBoost? boost;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = type;
+    final saved = boost;
+    return SizedBox(
+      width: 65,
+      child: saved != null && !saved.shown.isEmpty
+          ? _BoostTotals(saved, key: Key('boost-$index'), number: _number())
+          : Row(
+              children: [
+                SizedBox(width: 20, child: _number()),
+                Expanded(
+                  child: SizedBox(
+                    height: 32,
+                    child: Stack(
+                      alignment: Alignment.centerRight,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: const Color(0xff090f16),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: Colors.white30),
+                          ),
+                        ),
+                        if (chip != null)
+                          TweenAnimationBuilder<double>(
+                            key: ValueKey(chip),
+                            tween: Tween(begin: 0, end: 1),
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, t, child) => Transform.translate(
+                              offset: Offset(-9 * (1 - t), 0),
+                              child: child,
+                            ),
+                            child: _InsertedChip(chip),
+                          ),
+                        Container(
+                          width: 6,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                Colors.black,
+                                Color(0xff657387),
+                                Color(0xff16212c),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _number() => Text(
+    (index + 1).toString().padLeft(2, '0'),
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.bold,
+      color: Colors.white,
+    ),
+  );
+}
+
 /// What the next attack is multiplied by at one row: power, hits and speed,
-/// each as an icon and a number.
+/// each as an icon and a number, under the [number] of the row.
 class _BoostTotals extends StatelessWidget {
-  const _BoostTotals(this.row);
+  const _BoostTotals(this.row, {super.key, required this.number});
   final RowBoost row;
+  final Widget number;
+
+  static const _power = Color(0xffffb46b);
 
   @override
   Widget build(BuildContext context) {
@@ -797,15 +872,13 @@ class _BoostTotals extends StatelessWidget {
           icon: Icons.bolt,
           name: tr('威力', 'Power'),
           times: total.powerTimes,
-          upTo: row.upTo,
-          color: const Color(0xffffb46b),
+          color: _power,
         ),
       if (shown.extraHits != 0)
         (
           icon: Icons.layers,
           name: tr('ヒット数', 'Hits'),
           times: total.hitTimes,
-          upTo: false,
           color: const Color(0xff7fdcff),
         ),
       if (shown.speed != 0)
@@ -813,18 +886,17 @@ class _BoostTotals extends StatelessWidget {
           icon: Icons.fast_forward,
           name: tr('処理速度', 'Speed'),
           times: total.speedTimes,
-          upTo: false,
           color: const Color(0xff9df0a8),
         ),
     ];
     final size = switch (lines.length) {
       1 => 18.0,
-      2 => 16.0,
-      _ => 13.0,
+      2 => 15.0,
+      _ => 12.0,
     };
     return Container(
       margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.fromLTRB(3, 1, 3, 2),
       decoration: BoxDecoration(
         color: row.lands
             ? Color.lerp(const Color(0xff0a1018), p.accent, .16)
@@ -836,153 +908,62 @@ class _BoostTotals extends StatelessWidget {
         ),
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final line in lines)
-            // A long number gets smaller on its own.
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                children: [
-                  Icon(
-                    line.icon,
-                    size: size - 2,
-                    color: line.color,
-                    semanticLabel: line.name,
+          Row(
+            children: [
+              number,
+              if (row.carried)
+                const Icon(Icons.refresh, size: 11, color: Colors.white),
+              const Spacer(),
+              // Over the power, the first line below.
+              if (row.upTo && shown.power != 0)
+                Text(
+                  tr('最大', 'max'),
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: _power,
                   ),
-                  if (line.upTo)
-                    Text(
-                      tr('最大', 'max'),
-                      style: TextStyle(fontSize: 9, color: line.color),
-                    ),
-                  Text(
-                    timesNumber(line.times),
-                    style: TextStyle(
-                      fontSize: size,
-                      height: 1.15,
-                      fontWeight: FontWeight.bold,
-                      color: line.color,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RowNumber extends StatelessWidget {
-  const _RowNumber(this.index, {this.type, this.boost, this.wide = false});
-  final int index;
-  final BlockType? type;
-
-  /// Shown in place of the plugged-in chip, if the row has a part in it.
-  final RowBoost? boost;
-
-  /// Leaves room for the totals, on every row alike.
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) {
-    final chip = type;
-    final saved = boost;
-    if (saved != null && !saved.shown.isEmpty) {
-      return SizedBox(
-        width: _wideWidth(context),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 20,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _number(),
-                  if (saved.carried)
-                    const Icon(Icons.refresh, size: 13, color: Colors.white),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SizedBox.expand(
-                key: Key('boost-$index'),
-                child: _BoostTotals(saved),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return SizedBox(
-      width: wide ? _wideWidth(context) : 65,
-      child: Row(
-        children: [
-          SizedBox(width: 20, child: _number()),
+                ),
+            ],
+          ),
           Expanded(
-            child: SizedBox(
-              height: 32,
-              child: Stack(
-                alignment: Alignment.centerRight,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: const Color(0xff090f16),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: Colors.white30),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final line in lines)
+                  // A long number gets smaller on its own.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [
+                        Icon(
+                          line.icon,
+                          size: size - 2,
+                          color: line.color,
+                          semanticLabel: line.name,
+                        ),
+                        Text(
+                          timesNumber(line.times),
+                          style: TextStyle(
+                            fontSize: size,
+                            height: 1.1,
+                            fontWeight: FontWeight.bold,
+                            color: line.color,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (chip != null)
-                    TweenAnimationBuilder<double>(
-                      key: ValueKey(chip),
-                      tween: Tween(begin: 0, end: 1),
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, t, child) => Transform.translate(
-                        offset: Offset(-9 * (1 - t), 0),
-                        child: child,
-                      ),
-                      child: _InsertedChip(chip),
-                    ),
-                  Container(
-                    width: 6,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [
-                          Colors.black,
-                          Color(0xff657387),
-                          Color(0xff16212c),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
-
-  /// Narrow phones need the room for the chip's name.
-  static double _wideWidth(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < 360 ? 74 : 86;
-
-  Widget _number() => Text(
-    (index + 1).toString().padLeft(2, '0'),
-    textAlign: TextAlign.center,
-    style: const TextStyle(
-      fontSize: 10,
-      fontWeight: FontWeight.bold,
-      color: Colors.white,
-    ),
-  );
 }
 
 class _InsertedChip extends StatelessWidget {
@@ -1044,20 +1025,16 @@ class _InsertedChip extends StatelessWidget {
 
 /// An empty SSD slot, waiting for a dropped block.
 class _EmptySlot extends StatelessWidget {
-  const _EmptySlot({
-    required this.index,
-    required this.highlight,
-    this.wide = false,
-  });
+  const _EmptySlot({required this.index, required this.highlight});
   final int index;
-  final bool highlight, wide;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     return Row(
       children: [
-        _RowNumber(index, wide: wide),
+        _RowNumber(index),
         Expanded(
           child: Container(
             alignment: Alignment.center,

@@ -316,56 +316,66 @@ void main() {
     }
   });
 
-  testWidgets('the short text fits into two lines of a program row', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 760);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final state = GameState(inventory: [BlockType.jab], files: []);
-    final f = state.createFile();
-    state.addBlock(f, BlockType.jab);
-    await tester.pumpWidget(
-      ServicesScope(
-        services: AppServices(),
-        child: GameScope(
-          state: state,
-          child: MaterialApp(
-            theme: AppPalette.of(
-              DesignTheme.terminal,
-              AccentChoice.standard,
-            ).toTheme(),
-            home: BannerFrame(child: ProgramEditScreen(file: f)),
+  // Next to the multipliers (倍率) a row has less room.
+  for (final boosted in [false, true]) {
+    testWidgets('the short text fits into two lines of a program row'
+        '${boosted ? ' with the multipliers' : ''}', (tester) async {
+      tester.view.physicalSize = const Size(360, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = GameState(
+        inventory: [BlockType.jab, BlockType.boost],
+        files: [],
+      );
+      final f = state.createFile();
+      state.addBlock(f, BlockType.jab);
+      if (boosted) state.addBlock(f, BlockType.boost);
+      await tester.pumpWidget(
+        ServicesScope(
+          services: AppServices(),
+          child: GameScope(
+            state: state,
+            child: MaterialApp(
+              theme: AppPalette.of(
+                DesignTheme.terminal,
+                AccentChoice.standard,
+              ).toTheme(),
+              home: BannerFrame(child: ProgramEditScreen(file: f)),
+            ),
           ),
         ),
-      ),
-    );
-    final shown = find.descendant(
-      of: find.byKey(const Key('slot-0')),
-      matching: find.text(blockSummary(BlockType.jab)),
-    );
-    final style = DefaultTextStyle.of(tester.element(shown)).style
-        .merge(tester.widget<Text>(shown).style);
-    // It sits in an Expanded, so its box is as wide as a text can get.
-    final width = tester.getSize(shown).width;
-    expect(width, inInclusiveRange(80, 120));
-    final long = <String>[];
-    for (final language in AppLanguage.values) {
-      appLanguage = language;
-      for (final b in BlockType.values) {
-        for (final level in levels) {
-          final painter = TextPainter(
-            text: TextSpan(text: blockSummary(b, level), style: style),
-            maxLines: 2,
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: width);
-          if (painter.didExceedMaxLines) long.add(blockSummary(b, level));
-          painter.dispose();
+      );
+      expect(
+        find.byKey(const Key('boost-0')),
+        boosted ? findsOneWidget : findsNothing,
+      );
+      final shown = find.descendant(
+        of: find.byKey(const Key('slot-0')),
+        matching: find.text(blockSummary(BlockType.jab)),
+      );
+      final style = DefaultTextStyle.of(tester.element(shown)).style
+          .merge(tester.widget<Text>(shown).style);
+      // It sits in an Expanded, so its box is as wide as a text can get.
+      final width = tester.getSize(shown).width;
+      expect(width, inInclusiveRange(80, 120));
+      final long = <String>[];
+      for (final language in AppLanguage.values) {
+        appLanguage = language;
+        for (final b in BlockType.values) {
+          for (final level in levels) {
+            final painter = TextPainter(
+              text: TextSpan(text: blockSummary(b, level), style: style),
+              maxLines: 2,
+              textDirection: TextDirection.ltr,
+            )..layout(maxWidth: width);
+            if (painter.didExceedMaxLines) long.add(blockSummary(b, level));
+            painter.dispose();
+          }
         }
       }
-    }
-    expect(long, isEmpty);
-  });
+      expect(long, isEmpty);
+    });
+  }
 
   test('攻撃 in a Japanese description is always the kind of chip', () {
     for (final b in BlockType.values) {
