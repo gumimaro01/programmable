@@ -283,6 +283,42 @@ void main() {
       expect(find.byKey(const Key('block-detail')), findsOneWidget);
     });
 
+    testWidgets('the button next to 倍率 tells it too, also while hidden', (
+      tester,
+    ) async {
+      final state = withBoosts();
+      await open(tester, state);
+      final info = find.byKey(const Key('boost-info'));
+      final toggle = find.byKey(const Key('boost-totals'));
+      expect(
+        tester.getRect(info).left,
+        greaterThan(tester.getRect(toggle).right),
+      );
+      expect(tester.getCenter(info).dy, tester.getCenter(toggle).dy);
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      for (final stat in BoostStat.values) {
+        expectLine(tester, stat.icon, stat.label);
+      }
+      // About no row in particular, so without numbers.
+      expect(
+        find.descendant(
+          of: find.byType(BoostLegend),
+          matching: find.textContaining('×'),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.text('閉じる'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BoostLegend), findsNothing);
+
+      state.setBoostTotalsOn(false);
+      await tester.pumpAndSettle();
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(find.byType(BoostLegend), findsOneWidget);
+    });
+
     testWidgets('the help shows the icons too', (tester) async {
       await open(tester, withBoosts());
       await tester.tap(find.byTooltip('ヘルプ'));

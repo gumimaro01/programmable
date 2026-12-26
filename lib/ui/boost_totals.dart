@@ -36,7 +36,8 @@ enum BoostStat {
   });
 }
 
-/// 倍率: shows or hides the [BoostTotals].
+/// 倍率: shows or hides the [BoostTotals]. The button next to it tells what
+/// their icons mean.
 class BoostSwitch extends StatelessWidget {
   const BoostSwitch(this.game, {super.key});
   final GameState game;
@@ -45,26 +46,44 @@ class BoostSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final on = game.boostTotalsOn;
-    return OutlinedButton.icon(
-      key: const Key('boost-totals'),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: on ? p.accent : p.muted,
-        side: BorderSide(color: on ? p.accent : p.line),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(0, 28),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        textStyle: const TextStyle(
-          fontFamily: appFont,
-          fontSize: Fs.caption,
-          fontWeight: FontWeight.bold,
+    ButtonStyle style(Color color, Color line, double padding) =>
+        OutlinedButton.styleFrom(
+          foregroundColor: color,
+          side: BorderSide(color: line),
+          padding: EdgeInsets.symmetric(horizontal: padding),
+          minimumSize: const Size(0, 30),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: const TextStyle(
+            fontFamily: appFont,
+            fontSize: Fs.caption,
+            fontWeight: FontWeight.bold,
+          ),
+        );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OutlinedButton.icon(
+          key: const Key('boost-totals'),
+          style: style(on ? p.accent : p.muted, on ? p.accent : p.line, 8),
+          onPressed: () {
+            Sound.fx(Sfx.toggle);
+            game.setBoostTotalsOn(!on);
+          },
+          icon: Icon(on ? Icons.visibility : Icons.visibility_off, size: 16),
+          label: Text(tr('倍率', 'Boosts')),
         ),
-      ),
-      onPressed: () {
-        Sound.fx(Sfx.toggle);
-        game.setBoostTotalsOn(!on);
-      },
-      icon: Icon(on ? Icons.visibility : Icons.visibility_off, size: 16),
-      label: Text(tr('倍率', 'Boosts')),
+        const SizedBox(width: 5),
+        OutlinedButton(
+          key: const Key('boost-info'),
+          style: style(p.accent, p.accent, 7),
+          onPressed: () => showBoostLegend(context),
+          child: Icon(
+            Icons.info_outline,
+            size: 19,
+            semanticLabel: tr('倍率のアイコンの説明', 'What the boost icons mean'),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -169,15 +188,16 @@ class BoostTotals extends StatelessWidget {
   }
 }
 
-/// Tells what the icons of [BoostTotals] mean, with the numbers of [row].
-Future<void> showBoostLegend(BuildContext context, RowBoost row) =>
+/// Tells what the icons of [BoostTotals] mean, with the numbers of [row] if
+/// it is about one.
+Future<void> showBoostLegend(BuildContext context, [RowBoost? row]) =>
     showDialog<void>(
       context: context,
       useRootNavigator: false,
       builder: (ctx) => AlertDialog(
         key: const Key('boost-legend'),
         title: Text(
-          row.lands
+          row != null && row.lands
               ? tr('この攻撃にかかる倍率', 'Boosts for this attack')
               : tr('次の攻撃にかかる倍率', 'Boosts for the next attack'),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),

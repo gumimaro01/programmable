@@ -258,7 +258,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       Expanded(
                         child: Text(
                           over
-                              ? tr('RAM超過のため実行できません', 'Over RAM, cannot run')
+                              ? tr('RAM超過で実行不可', 'Not enough RAM')
                               : tr('通常の敵・30秒平均', 'Normal enemy, 30s average'),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -448,8 +448,8 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
               'boost-totals',
               tr('次の攻撃の倍率', 'Boosts for the next attack'),
               tr(
-                '重ねがけの合計を行の左に出します。タップすると説明が出ます。',
-                'Shows on the left what stacked chips add up to. Tap one to see what it means.',
+                '重ねがけの合計を行の左に出します。横の「i」を押すと、いつでもこの説明が出ます。',
+                'Shows on the left what stacked chips add up to. The "i" next to it brings this list up.',
               ),
               figure: const BoostLegend(),
             ),

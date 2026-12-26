@@ -659,7 +659,7 @@ void main() {
       expect(state.toProgram(f).blocks, hasLength(3));
       expect(state.isOverRam(f), isTrue);
       expect(ramColor(), pal.danger);
-      expect(find.text('RAM超過のため実行できません'), findsOneWidget);
+      expect(find.text('RAM超過で実行不可'), findsOneWidget);
     });
 
     testWidgets('rename with the pen, delete with the bin', (tester) async {

@@ -377,6 +377,52 @@ void main() {
     });
   }
 
+  testWidgets('the note next to the DPS is not cut off by the buttons', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final blocks = List.filled(4, BlockType.meteor);
+    final state = GameState(inventory: blocks, files: []);
+    final f = state.createFile();
+    Future<void> expectWhole(String note) async {
+      await tester.pumpWidget(
+        ServicesScope(
+          services: AppServices(),
+          child: GameScope(
+            state: state,
+            child: MaterialApp(
+              theme: AppPalette.of(
+                DesignTheme.terminal,
+                AccentChoice.standard,
+              ).toTheme(),
+              home: BannerFrame(child: ProgramEditScreen(file: f)),
+            ),
+          ),
+        ),
+      );
+      final shown = find.text(note);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: note,
+          style: DefaultTextStyle.of(tester.element(shown)).style
+              .merge(tester.widget<Text>(shown).style),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      expect(painter.width, lessThanOrEqualTo(tester.getSize(shown).width));
+      painter.dispose();
+    }
+
+    await expectWhole('通常の敵・30秒平均');
+    for (final b in blocks) {
+      state.addBlock(f, b);
+    }
+    expect(state.isOverRam(f), isTrue);
+    await expectWhole('RAM超過で実行不可');
+  });
+
   test('攻撃 in a Japanese description is always the kind of chip', () {
     for (final b in BlockType.values) {
       final text = fullText(b);
