@@ -60,30 +60,65 @@ void main() {
     },
   );
   testWidgets(
-    'undiscovered secrets leave no number, slot or duplicate action',
+    'undiscovered secrets leave no number or slot, and a found ZR is copied '
+    'with fragments',
     (t) async {
-      final game = GameState(files: [], inventory: [BlockType.eclipse]);
-      t.view.physicalSize = const Size(390, 844);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      await t.pumpWidget(
-        GameScope(
-          state: game,
-          child: const MaterialApp(home: ChipArchive()),
-        ),
+      final game = GameState(
+        files: [],
+        inventory: List.filled(6, BlockType.eclipse),
       );
-      expect(find.text('1 / 118'), findsOneWidget);
-      await t.scrollUntilVisible(find.byKey(const Key('registered-118')), 420);
-      await t.pumpAndSettle();
-      await t.ensureVisible(find.byKey(const Key('registered-118')));
-      await t.pumpAndSettle();
+      await openChip(t, game, BlockType.eclipse, entries: 118);
       expect(find.text('No.119'), findsNothing);
       expect(find.text('No.120'), findsNothing);
       expect(find.text('No.118'), findsOneWidget);
-      await t.tap(find.byKey(const Key('registered-118')));
+      expect(find.text('合成限定'), findsNothing);
+      expect(find.text('ZRの欠片  0 / 5個'), findsOneWidget);
+      expect(
+        t
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '欠片5個で複製'))
+            .onPressed,
+        isNull,
+      );
+      game.analyzeChips(BlockType.eclipse, 5);
+      await openChip(t, game, BlockType.eclipse, entries: 118);
+      await t.tap(find.text('欠片5個で複製'));
       await t.pumpAndSettle();
-      expect(find.text('合成限定'), findsOneWidget);
-      expect(find.text('欠片5個で複製'), findsNothing);
+      expect(game.ownedCount(BlockType.eclipse), 2);
+      expect(game.fragments(Rarity.zr), 0);
     },
   );
+  testWidgets('UR stays synthesis only', (t) async {
+    const ur = BlockType.omegaCode;
+    final game = GameState(files: [], inventory: [ur])..reverseBestFloor = 1;
+    await openChip(t, game, ur, entries: 167);
+    expect(find.text('合成限定'), findsOneWidget);
+    expect(find.text('欠片5個で複製'), findsNothing);
+  });
+}
+
+/// Opens the 図鑑 of [game], with [entries] places, on the details of [chip].
+Future<void> openChip(
+  WidgetTester t,
+  GameState game,
+  BlockType chip, {
+  required int entries,
+}) async {
+  t.view.physicalSize = const Size(390, 844);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(const SizedBox());
+  await t.pumpWidget(
+    GameScope(
+      state: game,
+      child: const MaterialApp(home: ChipArchive()),
+    ),
+  );
+  expect(find.text('1 / $entries'), findsOneWidget);
+  final card = find.byKey(Key('registered-${game.archiveNo(chip)}'));
+  await t.scrollUntilVisible(card, 420);
+  await t.pumpAndSettle();
+  await t.ensureVisible(card);
+  await t.pumpAndSettle();
+  await t.tap(card);
+  await t.pumpAndSettle();
 }

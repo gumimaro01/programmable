@@ -210,13 +210,16 @@ void main() {
   ) async {
     final s = GameState(
       files: [],
-      inventory: [BlockType.jab, BlockType.booster, BlockType.eclipse],
+      inventory: [BlockType.jab, BlockType.booster, BlockType.omegaCode],
     );
     s.addBlock(s.createFile(), BlockType.jab);
     await open(tester, s);
     await tester.tap(byKey('bulk-analyze'));
     await tester.pumpAndSettle();
-    for (final (chip, why) in [('jab', 'プログラムで使用中'), ('eclipse', '合成限定チップ')]) {
+    for (final (chip, why) in [
+      ('jab', 'プログラムで使用中'),
+      ('omegaCode', '合成限定チップ'),
+    ]) {
       await tester.tap(byKey('chip-$chip-0'));
       await tester.pump();
       expect(byKey('bulk-minus-$chip-0'), findsNothing);

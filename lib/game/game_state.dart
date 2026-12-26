@@ -450,7 +450,7 @@ class GameState extends ChangeNotifier {
 
   /// The new stock that comes in after the first dive into 裏: the last HARD
   /// level with its GPU slot, GPUs and bigger parts, the 究極 gacha with 50
-  /// new chips, ZR analysis and UR.
+  /// new chips, and UR, made from ZR fragments.
   bool get expansionUnlocked => reverseBestFloor > 0;
 
   /// Whether the player has looked at the new stock in the shop.
@@ -604,12 +604,19 @@ class GameState extends ChangeNotifier {
   /// Number of [t] in the 図鑑.
   int archiveNo(BlockType t) => t.archiveNo(expanded: expansionUnlocked);
 
-  /// Rarities whose fragments can be made and used by now: C to XR, and ZR
-  /// once the new stock is in.
+  /// Rarities that chips turn into fragments of by now: C to XR, and ZR from
+  /// the first one found or the new stock on. UR has none.
   List<Rarity> get fragmentTiers => [
     ...Rarity.publicTiers,
-    if (expansionUnlocked) Rarity.zr,
+    if (expansionUnlocked || _discovered.any((t) => t.rarity == Rarity.zr))
+      Rarity.zr,
   ];
+
+  /// Whether fragments of [source] can make a chip of the next rarity. ZR
+  /// waits for the new stock, which brings in UR.
+  bool canSynthesize(Rarity source) =>
+      fragmentTiers.contains(source) &&
+      (source != Rarity.zr || expansionUnlocked);
 
   bool needsTutorial = false;
   void finishTutorial() {
@@ -643,30 +650,15 @@ class GameState extends ChangeNotifier {
   }
 
   static const synthesisCost = 5;
-  Iterable<OwnedBlock> get availableXR => inventory.where(
-    (b) =>
-        b.type.rarity == Rarity.xr && b.level == 0 && fileUsing(b.id) == null,
-  );
 
-  /// Spend either one tier of fragments or five explicitly selected XR copies.
-  /// Validate against live inventory before changing any saved state.
-  BlockType? synthesize(Rarity source, {List<int> chipIds = const []}) {
-    final next = source.next;
-    if (next == null || !fragmentTiers.contains(source)) return null;
-    if (chipIds.isEmpty) {
-      if (fragments(source) < synthesisCost) return null;
-      _fragments[source] = fragments(source) - synthesisCost;
-    } else {
-      final ids = chipIds.toSet();
-      if (source != Rarity.xr ||
-          chipIds.length != synthesisCost ||
-          ids.length != synthesisCost ||
-          !availableXR.map((b) => b.id).toSet().containsAll(ids)) {
-        return null;
-      }
-      inventory.removeWhere((b) => ids.contains(b.id));
+  /// Turns [synthesisCost] fragments of [source] into a random chip of the
+  /// next rarity. Null, with nothing spent, when that is not possible.
+  BlockType? synthesize(Rarity source) {
+    if (!canSynthesize(source) || fragments(source) < synthesisCost) {
+      return null;
     }
-    final result = _rollBlock({next: 1}, expansion: expansionUnlocked);
+    _fragments[source] = fragments(source) - synthesisCost;
+    final result = _rollBlock({source.next!: 1}, expansion: expansionUnlocked);
     _addOwned(result);
     notifyListeners();
     return result;

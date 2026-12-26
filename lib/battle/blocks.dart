@@ -59,8 +59,8 @@ enum BlockCategory {
 }
 
 /// Rarity (レア度) used by the code list and data mining screens.
-/// Seven public tiers, then ZR (secret until the first dive into 裏) and UR,
-/// which only comes from synthesizing ZR fragments.
+/// Seven public tiers, then ZR (a secret until the first one is found or the
+/// first dive into 裏) and UR, which only comes from ZR fragments.
 enum Rarity {
   c('C'),
   uc('UC'),
