@@ -19,6 +19,12 @@ abstract class AdService {
 
   /// The adaptive banner shown under the bottom tab bar.
   Widget banner(BuildContext context);
+
+  /// Whether 設定 must offer a way to change the ad consent (EU/UK).
+  Future<bool> privacyOptionsRequired();
+
+  /// Opens the ad consent choices again.
+  Future<void> showPrivacyOptions();
 }
 
 /// Placeholder ads for the web build and tests: a grey bar for the banner and a dialog standing in
@@ -61,6 +67,12 @@ class StubAdService implements AdService {
     );
     return watched ?? false;
   }
+
+  @override
+  Future<bool> privacyOptionsRequired() async => false;
+
+  @override
+  Future<void> showPrivacyOptions() async {}
 
   @override
   Widget banner(BuildContext context) => Container(

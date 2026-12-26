@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
+import '../services/ad_service.dart';
+import '../services/services.dart';
 import 'opening_story.dart';
 import 'practice.dart';
 import 'shop_screen.dart';
@@ -10,6 +13,11 @@ import 'story_player.dart';
 import 'guide.dart';
 import 'widgets.dart';
 import '../l10n/l10n.dart';
+
+/// Published from web/privacy/ by GitHub Pages.
+final privacyPolicyUrl = Uri.parse(
+  'https://gumimaro01.github.io/programmable/privacy/',
+);
 
 /// 設定 (spec on Notion, 6.1): sound, design, data.
 class SettingsScreen extends StatelessWidget {
@@ -222,6 +230,16 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     onTap: () => ShopScreen.restorePurchases(context, game),
                   ),
+                  _AdPrivacyTile(ads: ServicesScope.of(context).ads),
+                  ListTile(
+                    key: const Key('privacy-policy'),
+                    title: Text(tr('プライバシーポリシー', 'Privacy policy')),
+                    trailing: const Icon(Icons.open_in_new, size: 20),
+                    onTap: () => launchUrl(
+                      privacyPolicyUrl,
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
                   const Divider(),
                   Padding(
                     padding: EdgeInsets.all(16),
@@ -364,6 +382,38 @@ class _DesignOption extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Reopens the ad consent choices. Shown only where Google's consent rules
+/// require it (EU/UK).
+class _AdPrivacyTile extends StatefulWidget {
+  const _AdPrivacyTile({required this.ads});
+  final AdService ads;
+
+  @override
+  State<_AdPrivacyTile> createState() => _AdPrivacyTileState();
+}
+
+class _AdPrivacyTileState extends State<_AdPrivacyTile> {
+  late final Future<bool> _required = widget.ads.privacyOptionsRequired();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _required,
+    builder: (context, snapshot) => snapshot.data != true
+        ? const SizedBox.shrink()
+        : ListTile(
+            key: const Key('ad-privacy'),
+            title: Text(tr('広告のプライバシー設定', 'Ad privacy choices')),
+            subtitle: Text(
+              tr(
+                '広告データの利用への同意を変更する',
+                'Change your consent to the use of ad data',
+              ),
+            ),
+            onTap: widget.ads.showPrivacyOptions,
+          ),
+  );
 }
 
 /// Colour swatch for one accent choice.
