@@ -9,6 +9,7 @@ import 'guide.dart';
 import '../battle/blocks.dart';
 import '../game/game_state.dart';
 import 'block_query.dart';
+import 'bulk_analyze.dart';
 import 'chip_card.dart';
 import 'chip_archive.dart';
 import 'fusion.dart';
@@ -221,6 +222,14 @@ class _CodeListScreenState extends State<CodeListScreen> {
               ),
             ),
             Tip(
+              'bulk-analyze',
+              tr('一括解析', 'Bulk analysis'),
+              tr(
+                '何種類ものチップを、種類ごとに枚数を決めてまとめて解析できます。',
+                'Analyze many kinds of chips at once, choosing how many of each.',
+              ),
+            ),
+            Tip(
               'archive',
               tr('図鑑', 'Archive'),
               tr(
@@ -262,6 +271,22 @@ class _CodeListScreenState extends State<CodeListScreen> {
                 ),
               ),
               const SizedBox(width: 6),
+              OutlinedButton(
+                key: const Key('bulk-analyze'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                onPressed: () {
+                  _closeDetail();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const BulkAnalyzeScreen(),
+                    ),
+                  );
+                },
+                child: Text(tr('一括解析', 'Analyze')),
+              ),
+              const SizedBox(width: 6),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -289,53 +314,60 @@ class _CodeListScreenState extends State<CodeListScreen> {
                     style: TextStyle(color: p.muted),
                   ),
                 )
-              : ListView(
-                  controller: _scroll,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  children: [
-                    for (final category in BlockCategory.values)
-                      if (cards.any((c) => c.type.category == category)) ...[
-                        CategoryBar(
-                          category,
-                          count: cards
-                              .where((c) => c.type.category == category)
-                              .length,
-                        ),
-                        GridView.count(
-                          shrinkWrap: true,
-                          primary: false,
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: EdgeInsets.zero,
-                          crossAxisCount: 4,
-                          mainAxisSpacing: 5,
-                          crossAxisSpacing: 5,
-                          childAspectRatio: 0.68,
-                          children: [
-                            for (final c in cards.where(
-                              (c) => c.type.category == category,
-                            ))
-                              KeyedSubtree(
-                                key: c == _fused ? _fusedKey : null,
-                                child: ChipCard(
-                                  raised: true,
-                                  key: Key('chip-${c.type.name}-${c.level}'),
-                                  type: c.type,
-                                  count: game.ownedCountAt(c.type, c.level),
-                                  level: c.level,
-                                  selected: c == selected,
-                                  onTap: () {
-                                    setState(() => _selected = c);
-                                    PracticeScope.done(
-                                      context,
-                                      'chip-${c.type.name}-${c.level}',
-                                    );
-                                  },
+              : LayoutBuilder(
+                  builder: (context, box) => ListView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    children: [
+                      for (final category in BlockCategory.values)
+                        if (cards.any((c) => c.type.category == category)) ...[
+                          CategoryBar(
+                            category,
+                            count: cards
+                                .where((c) => c.type.category == category)
+                                .length,
+                          ),
+                          GridView.count(
+                            shrinkWrap: true,
+                            primary: false,
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: EdgeInsets.zero,
+                            crossAxisCount: columnsFor(
+                              box.maxWidth - 16,
+                              itemWidth: chipCardWidth,
+                              gap: 5,
+                              min: 4,
+                            ),
+                            mainAxisSpacing: 5,
+                            crossAxisSpacing: 5,
+                            childAspectRatio: 0.68,
+                            children: [
+                              for (final c in cards.where(
+                                (c) => c.type.category == category,
+                              ))
+                                KeyedSubtree(
+                                  key: c == _fused ? _fusedKey : null,
+                                  child: ChipCard(
+                                    raised: true,
+                                    key: Key('chip-${c.type.name}-${c.level}'),
+                                    type: c.type,
+                                    count: game.ownedCountAt(c.type, c.level),
+                                    level: c.level,
+                                    selected: c == selected,
+                                    onTap: () {
+                                      setState(() => _selected = c);
+                                      PracticeScope.done(
+                                        context,
+                                        'chip-${c.type.name}-${c.level}',
+                                      );
+                                    },
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
-                  ],
+                            ],
+                          ),
+                        ],
+                    ],
+                  ),
                 ),
         ),
         if (selected != null &&

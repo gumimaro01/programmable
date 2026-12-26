@@ -212,6 +212,35 @@ const Map<Rarity, int> battleDropRates = {
   Rarity.lr: 1,
 };
 
+/// Rewards on the reverse side: gold x[reverseGoldMultiplier], and much
+/// better odds of chips and metal. A full 裏 run drops about 35 chips and 5
+/// metal, against 9 and 1 on the front.
+const int reverseGoldMultiplier = 3;
+const double reverseBossMetalDropChance = 0.05;
+const Map<EnemyRank, double> reverseChipDropChance = {
+  EnemyRank.normal: 0.02,
+  EnemyRank.midBoss: 0.12,
+  EnemyRank.boss: 0.5,
+};
+
+/// Rarity of a chip dropped on the reverse side, per mille: R or higher,
+/// and XR can drop.
+const Map<Rarity, int> reverseDropRates = {
+  Rarity.r: 500,
+  Rarity.sr: 300,
+  Rarity.ssr: 150,
+  Rarity.lr: 40,
+  Rarity.xr: 10,
+};
+
+double chipDropChanceFor(EnemyRank rank, [Tower tower = Tower.front]) =>
+    (tower == Tower.reverse
+    ? reverseChipDropChance
+    : battleChipDropChance)[rank]!;
+
+double metalDropChanceFor([Tower tower = Tower.front]) =>
+    tower == Tower.reverse ? reverseBossMetalDropChance : bossMetalDropChance;
+
 /// Free normal gacha pulls from ads: 1-pulls per day, 10-pulls per week
 /// (spec on Notion, 5.3 / 5.5).
 const int adSinglePullsPerDay = 3;
@@ -241,12 +270,13 @@ int goldForFloor(int floor) {
 /// Gold for a run that started on [startFloor] and fully cleared every
 /// floor up to [floorsCleared]: the sum of [goldForFloor] over the floors
 /// cleared in this run. The floor the run ended on pays nothing.
-int goldForRun(int startFloor, int floorsCleared) {
+/// The reverse side pays x[reverseGoldMultiplier].
+int goldForRun(int startFloor, int floorsCleared, [Tower tower = Tower.front]) {
   var total = 0;
   for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
     total += goldForFloor(f);
   }
-  return total;
+  return tower == Tower.reverse ? total * reverseGoldMultiplier : total;
 }
 
 /// What a finished run paid out.
@@ -324,6 +354,31 @@ class GameState extends ChangeNotifier {
   /// Highest floor ever fully cleared.
   int bestCleared;
 
+  /// The same records on the reverse side (裏).
+  int reverseBestFloor = 0;
+  int reverseBestCleared = 0;
+
+  int bestFloorOn(Tower t) => t == Tower.reverse ? reverseBestFloor : bestFloor;
+  int bestClearedOn(Tower t) =>
+      t == Tower.reverse ? reverseBestCleared : bestCleared;
+
+  /// 裏 opens once B1000 has been cleared.
+  bool get reverseUnlocked => bestCleared >= maxFloor;
+
+  Tower _tower = Tower.front;
+
+  /// The side the next dive goes to (ホームの表/裏).
+  Tower get tower => reverseUnlocked ? _tower : Tower.front;
+
+  /// Switches sides. Returns false while 裏 is locked.
+  bool setTower(Tower t) {
+    if (t == Tower.reverse && !reverseUnlocked) return false;
+    if (t == _tower) return true;
+    _tower = t;
+    notifyListeners();
+    return true;
+  }
+
   // ---- ads and ad removal (spec on Notion, 5.5) ------------------------------
 
   /// Whether ad removal (500 yen, one-time) is bought on this device. Comes
@@ -376,19 +431,26 @@ class GameState extends ChangeNotifier {
   int transferFailures = 0;
   DateTime? transferLockedUntil;
 
-  int _startFloor = 1;
+  /// The start floor picked on each side.
+  final Map<Tower, int> _startFloors = {};
 
-  /// Floor the next dive starts from. Always one of [startFloorOptions].
-  int get startFloor =>
-      startFloorOptions.contains(_startFloor) ? _startFloor : 1;
+  int _startFloorOn(Tower t) {
+    final picked = _startFloors[t] ?? 1;
+    return startFloorOptionsFor(bestFloorOn(t)).contains(picked) ? picked : 1;
+  }
 
-  /// Floors the player can start a dive from, based on [bestFloor].
-  List<int> get startFloorOptions => startFloorOptionsFor(bestFloor);
+  /// Floor the next dive starts from on the current [tower]. Always one of
+  /// [startFloorOptions].
+  int get startFloor => _startFloorOn(tower);
+
+  /// Floors the player can start a dive from, based on the best floor of
+  /// the current [tower].
+  List<int> get startFloorOptions => startFloorOptionsFor(bestFloorOn(tower));
 
   /// Picks the start floor. Returns false if [floor] is not unlocked.
   bool setStartFloor(int floor) {
     if (!startFloorOptions.contains(floor)) return false;
-    _startFloor = floor;
+    _startFloors[tower] = floor;
     notifyListeners();
     return true;
   }
@@ -446,6 +508,14 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the story after 裏B1000 has been shown.
+  bool reverseEndingSeen = false;
+  void markReverseEndingSeen() {
+    if (reverseEndingSeen) return;
+    reverseEndingSeen = true;
+    notifyListeners();
+  }
+
   static const synthesisCost = 5;
   Iterable<OwnedBlock> get availableXR => inventory.where(
     (b) =>
@@ -489,15 +559,32 @@ class GameState extends ChangeNotifier {
   /// extra copies, and those count too.
   static int fragmentsPerChip(int level) => level + 1;
 
-  bool analyzeChips(BlockType t, int count, [int level = 0]) {
-    if (count < 1 || count > analyzable(t, level)) return false;
-    final spent = copiesAt(
-      t,
-      level,
-    ).where((b) => fileUsing(b.id) == null).take(count).toSet();
+  bool analyzeChips(BlockType t, int count, [int level = 0]) =>
+      analyzeMany({(type: t, level: level): count});
+
+  /// Fragments that analyzing [picks] (copies per card) gives, by rarity.
+  static Map<Rarity, int> fragmentsFor(Map<CardKind, int> picks) {
+    final gain = <Rarity, int>{};
+    for (final MapEntry(key: c, value: n) in picks.entries) {
+      gain[c.type.rarity] =
+          (gain[c.type.rarity] ?? 0) + n * fragmentsPerChip(c.level);
+    }
+    return gain;
+  }
+
+  /// Analyzes several cards at once, [picks] copies of each. Does nothing
+  /// and returns false unless every pick can be analyzed.
+  bool analyzeMany(Map<CardKind, int> picks) {
+    if (picks.isEmpty) return false;
+    final spent = <OwnedBlock>{};
+    for (final MapEntry(key: c, value: n) in picks.entries) {
+      if (n < 1 || n > analyzable(c.type, c.level)) return false;
+      spent.addAll(
+        copiesAt(c.type, c.level).where((b) => fileUsing(b.id) == null).take(n),
+      );
+    }
     inventory.removeWhere(spent.contains);
-    _fragments[t.rarity] =
-        fragments(t.rarity) + count * fragmentsPerChip(level);
+    fragmentsFor(picks).forEach((r, n) => _fragments[r] = fragments(r) + n);
     notifyListeners();
     return true;
   }
@@ -980,7 +1067,14 @@ class GameState extends ChangeNotifier {
     'needsTutorial': needsTutorial,
     'storySeen': storySeen,
     'endingSeen': endingSeen,
-    'startFloor': startFloor,
+    'startFloor': _startFloorOn(Tower.front),
+    'tower': tower.name,
+    'reverse': {
+      'bestFloor': reverseBestFloor,
+      'bestCleared': reverseBestCleared,
+      'startFloor': _startFloorOn(Tower.reverse),
+      'endingSeen': reverseEndingSeen,
+    },
     'discovered': [for (final t in _discovered) t.name],
     'fragments': {for (final e in _fragments.entries) e.key.name: e.value},
     'nextBlockId': _nextId,
@@ -1091,8 +1185,15 @@ class GameState extends ChangeNotifier {
     storySeen = json['storySeen'] as bool? ?? true;
     endingSeen = json['endingSeen'] == true;
     // Older saves have no start floor; locked values fall back to 1F.
-    _startFloor = (json['startFloor'] as int?) ?? 1;
-    if (!startFloorOptions.contains(_startFloor)) _startFloor = 1;
+    _startFloors[Tower.front] = (json['startFloor'] as int?) ?? 1;
+    // Saves from before 裏 have none of this: an untouched reverse side.
+    final reverse =
+        (json['reverse'] as Map?)?.cast<String, Object?>() ?? const {};
+    reverseBestFloor = (reverse['bestFloor'] as int?) ?? 0;
+    reverseBestCleared = (reverse['bestCleared'] as int?) ?? 0;
+    reverseEndingSeen = reverse['endingSeen'] == true;
+    _startFloors[Tower.reverse] = (reverse['startFloor'] as int?) ?? 1;
+    _tower = Tower.values.asNameMap()[json['tower']] ?? Tower.front;
     _discovered
       ..clear()
       ..addAll(blocks.map((b) => b.type));
@@ -1137,14 +1238,21 @@ class GameState extends ChangeNotifier {
     int floorReached, {
     int startFloor = 1,
     int? floorsCleared,
+    Tower tower = Tower.front,
   }) {
     final cleared = floorsCleared ?? floorReached - 1;
-    final reward = goldForRun(startFloor, cleared);
+    final reward = goldForRun(startFloor, cleared, tower);
     gold += reward;
-    bestFloor = math.max(bestFloor, floorReached);
-    final chips = rollBossDrops(startFloor, cleared);
-    final drops = rollChipDrops(startFloor, cleared);
-    if (cleared > bestCleared) bestCleared = cleared;
+    final chips = rollBossDrops(startFloor, cleared, tower);
+    final drops = rollChipDrops(startFloor, cleared, tower);
+    switch (tower) {
+      case Tower.front:
+        bestFloor = math.max(bestFloor, floorReached);
+        bestCleared = math.max(bestCleared, cleared);
+      case Tower.reverse:
+        reverseBestFloor = math.max(reverseBestFloor, floorReached);
+        reverseBestCleared = math.max(reverseBestCleared, cleared);
+    }
     notifyListeners();
     return (gold: reward, chips: chips, drops: drops);
   }
@@ -1153,12 +1261,17 @@ class GameState extends ChangeNotifier {
   /// [startFloor] and fully cleared every floor up to [floorsCleared]
   /// ([battleChipDropChance], rarity by [battleDropRates]), and adds the
   /// chips to the inventory. Returns them in the order they dropped.
-  List<BlockType> rollChipDrops(int startFloor, int floorsCleared) {
+  List<BlockType> rollChipDrops(
+    int startFloor,
+    int floorsCleared, [
+    Tower tower = Tower.front,
+  ]) {
     final drops = <BlockType>[];
+    final rates = tower == Tower.reverse ? reverseDropRates : battleDropRates;
     for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
-      final chance = battleChipDropChance[rankForFloor(f)]!;
+      final chance = chipDropChanceFor(rankForFloor(f), tower);
       if (_random.nextDouble() >= chance) continue;
-      final t = _rollBlock(GachaKind._normalize(battleDropRates));
+      final t = _rollBlock(GachaKind._normalize(rates));
       _addOwned(t);
       drops.add(t);
     }
@@ -1168,11 +1281,16 @@ class GameState extends ChangeNotifier {
   /// Rolls a metal drop for every boss beaten in a run that started on
   /// [startFloor] and fully cleared every floor up to [floorsCleared], and
   /// adds what dropped to [chips]. Returns the metal earned.
-  int rollBossDrops(int startFloor, int floorsCleared) {
+  int rollBossDrops(
+    int startFloor,
+    int floorsCleared, [
+    Tower tower = Tower.front,
+  ]) {
     var earned = 0;
     for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
       if (rankForFloor(f) == EnemyRank.normal) continue;
-      if (_random.nextDouble() < bossMetalDropChance) earned += bossMetalDrop;
+      if (_random.nextDouble() < metalDropChanceFor(tower))
+        earned += bossMetalDrop;
     }
     chips += earned;
     return earned;

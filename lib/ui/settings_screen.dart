@@ -218,6 +218,19 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (game.reverseEndingSeen)
+                    ListTile(
+                      key: const Key('replay-reverse-ending'),
+                      leading: const Icon(Icons.auto_stories),
+                      title: Text(
+                        tr('裏のエンディングを見る', 'Watch the reverse ending'),
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const StoryScreen.reverseEnding(),
+                        ),
+                      ),
+                    ),
                   const Divider(),
                   _SectionTitle(tr('データ', 'Data')),
                   ListTile(

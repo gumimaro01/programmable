@@ -69,9 +69,15 @@ void main() {
       for (final a in AccentChoice.values) a.label,
       for (final r in EnemyRank.values) r.label,
       for (final s in DisruptSkill.values) s.label,
+      for (final t in Tower.values) t.label,
       for (final d in arenaDepths) d.name,
       for (final g in GachaKind.values) g.label,
-      for (final p in [...storyPages, ...endingPages].expand((p) => p)) p.text,
+      for (final p in [
+        ...storyPages,
+        ...endingPages,
+        ...reverseEndingPages,
+      ].expand((p) => p))
+        p.text,
       for (final p in shopParts) ?p.role,
     };
     for (final ja in texts) {

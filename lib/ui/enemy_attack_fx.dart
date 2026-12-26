@@ -34,11 +34,12 @@ double enemyAttackSeconds(EnemyAttackTier tier) => switch (tier) {
   EnemyAttackTier.finale => 1.5,
 };
 
-/// Main colour of an attack: icy for フリーズ, violet for クロックダウン and
-/// red for データ破損.
+/// Main colour of an attack: icy for フリーズ, violet for クロックダウン,
+/// amber for ロールバック and red for データ破損.
 Color enemyAttackColor(DisruptSkill? skill) => switch (skill) {
   DisruptSkill.freeze => const Color(0xff8ff3ff),
   DisruptSkill.clockDown => const Color(0xffc490ff),
+  DisruptSkill.rollback => const Color(0xffffb347),
   DisruptSkill.corrupt || null => const Color(0xffff4e80),
 };
 
@@ -405,7 +406,8 @@ class EnemyAttackFx {
   }
 
   /// What the skill does, drawn on the ship: ice shards (フリーズ), a clock
-  /// running backwards (クロックダウン) or broken data blocks (データ破損).
+  /// running backwards (クロックダウン), arrows turning back (ロールバック) or broken data
+  /// blocks (データ破損).
   void _skillMark(double e, double fade) {
     final scale = 1 + level * .3;
     switch (skill) {
@@ -445,6 +447,26 @@ class EnemyAttackFx {
           to + Offset.fromDirection(-math.pi / 2 - e * _tau * .2, dial * .5),
           _stroke(ink, 2.5, fade),
         );
+      case DisruptSkill.rollback:
+        // Arrows running back around the ship, undoing what was saved up.
+        final ring = r * .62 * scale;
+        final box = Rect.fromCircle(center: to, radius: ring);
+        for (var i = 0; i < 3; i++) {
+          final start = _tau * i / 3 - e * _tau;
+          canvas.drawArc(box, start, _tau * .24, false, _stroke(ink, 3, fade));
+          final tip = to + Offset.fromDirection(start, ring);
+          for (final turn in [-.55, .55]) {
+            canvas.drawLine(
+              tip,
+              tip +
+                  Offset.fromDirection(
+                    start + math.pi / 2 + turn,
+                    r * .22 * scale,
+                  ),
+              _stroke(_white, 2, fade),
+            );
+          }
+        }
       case DisruptSkill.corrupt || null:
         for (var i = 0; i < 8 + level * 4; i++) {
           final p =

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'guide.dart';
@@ -47,6 +49,16 @@ class CurveSafeArea extends StatelessWidget {
     );
   }
 }
+
+/// How many items about [itemWidth] wide fit side by side in [width], never
+/// fewer than [min]. Phones get [min]; a tablet gets more columns instead of
+/// bigger items, so a chip looks the same size on both.
+int columnsFor(
+  double width, {
+  required double itemWidth,
+  required double gap,
+  required int min,
+}) => math.max(min, ((width + gap) / (itemWidth + gap)).floor());
 
 /// Labeled progress bar, matching the wireframe "Meter" component.
 class Meter extends StatelessWidget {

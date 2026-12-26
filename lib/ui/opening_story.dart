@@ -31,6 +31,13 @@ enum StoryScene {
   ascend,
   dawn,
   complete,
+  // The ending of the reverse side.
+  collapse,
+  origin,
+  forgotten,
+  rewrite,
+  merge,
+  trueEnd,
 }
 
 /// The story, two pages of three panels each, told before the title.
@@ -73,6 +80,32 @@ const endingPages = <List<StoryPanel>>[
     StoryPanel(
       StoryScene.complete,
       'ミッション完了。ありがとう、プログラマー。\n君のプログラムは、これからも進化し続ける。',
+    ),
+  ],
+];
+
+/// The story after 裏B1000 is cleared: what 〈オーバーロード〉 really was.
+const reverseEndingPages = <List<StoryPanel>>[
+  [
+    StoryPanel(
+      StoryScene.collapse,
+      '裏B1000。反転した世界の底で、〈オーバーロード〉の本体が、音もなく崩れ落ちた。',
+    ),
+    StoryPanel(
+      StoryScene.origin,
+      '殻の奥に残っていたのは、小さな光。グリッドを守るために書かれた、最初のプログラムだった。',
+    ),
+    StoryPanel(
+      StoryScene.forgotten,
+      '役目を終えて裏側に捨てられ、誰にも呼ばれないまま、守るべきものを忘れてしまったのだ。',
+    ),
+  ],
+  [
+    StoryPanel(StoryScene.rewrite, '君は最後のチップを差し込み、壊れたコードを一行ずつ書き直していく。'),
+    StoryPanel(StoryScene.merge, '赤い鼓動が、静かに青へ変わる。表と裏、ふたつの世界がひとつにつながった。'),
+    StoryPanel(
+      StoryScene.trueEnd,
+      '「おかえり」。最初の守護者は、もう独りではない。\n真のミッション完了。ありがとう、プログラマー。',
     ),
   ],
 ];
@@ -265,6 +298,24 @@ class StoryArt extends CustomPainter {
         _city(c, s, lightsOut: 0, virus: false, dawn: true);
       case StoryScene.complete:
         _complete(c, s);
+      case StoryScene.collapse:
+        _collapse(c, s);
+      case StoryScene.origin:
+        _origin(c, s);
+      case StoryScene.forgotten:
+        _forgotten(c, s);
+      case StoryScene.rewrite:
+        _rewrite(c, s);
+      case StoryScene.merge:
+        _merge(c, s);
+      case StoryScene.trueEnd:
+        _complete(
+          c,
+          s,
+          title: 'TRUE MISSION COMPLETE',
+          line: 'REVERSE B1000 CLEAR',
+          friend: true,
+        );
     }
   }
 
@@ -880,7 +931,14 @@ class StoryArt extends CustomPainter {
   }
 
   /// The last panel: MISSION COMPLETE in a frame, with a slow glow.
-  void _complete(Canvas c, Size s) {
+  /// With [friend], the first guardian floats beside the frame.
+  void _complete(
+    Canvas c,
+    Size s, {
+    String title = 'MISSION COMPLETE',
+    String line = 'B1000 CLEAR',
+    bool friend = false,
+  }) {
     final w = s.width, h = s.height;
     _sky(c, s, const Color(0xff061a2e), const Color(0xff04070d));
     final glow = .6 + .4 * math.sin(time * 2);
@@ -906,7 +964,7 @@ class StoryArt extends CustomPainter {
     );
     _centerText(
       c,
-      'MISSION COMPLETE',
+      title,
       center.translate(0, -h * .035),
       _gold,
       16,
@@ -914,12 +972,286 @@ class StoryArt extends CustomPainter {
     );
     _centerText(
       c,
-      'B1000 CLEAR',
+      line,
       center.translate(0, h * .06),
       _cyan,
       11,
       maxWidth: box.width - 16,
     );
+    if (friend) {
+      _guardian(
+        c,
+        Offset(box.right - 4, box.top - 2 + 3 * math.sin(time * 2)),
+        h * .09,
+        _cyan,
+      );
+    }
+  }
+
+  /// The first guardian: a small diamond of light with one round eye.
+  void _guardian(Canvas c, Offset at, double r, Color color) {
+    c.drawCircle(
+      at,
+      r * 2.4,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [color.withValues(alpha: .45), color.withValues(alpha: 0)],
+        ).createShader(Rect.fromCircle(center: at, radius: r * 2.4)),
+    );
+    final body = Path()
+      ..moveTo(at.dx, at.dy - r)
+      ..lineTo(at.dx + r, at.dy)
+      ..lineTo(at.dx, at.dy + r)
+      ..lineTo(at.dx - r, at.dy)
+      ..close();
+    c.drawPath(body, Paint()..color = const Color(0xff0f2233));
+    c.drawPath(
+      body,
+      _stroke
+        ..color = color
+        ..strokeWidth = 2,
+    );
+    c.drawCircle(at, r * .34, Paint()..color = Colors.white);
+    c.drawCircle(
+      at.translate(r * .1 * math.sin(time * 1.6), 0),
+      r * .16,
+      Paint()..color = const Color(0xff0f2233),
+    );
+  }
+
+  /// 裏B1000: an upside-down city hangs above while the huge red shell
+  /// crumbles, its plates sinking away as [age] grows.
+  void _collapse(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    _sky(c, s, const Color(0xff3a0a10), const Color(0xff0a0306));
+    final rnd = math.Random(5);
+    for (var x = 0.0; x < w;) {
+      final bw = w * (.05 + rnd.nextDouble() * .06);
+      final bh = h * (.05 + rnd.nextDouble() * .16);
+      final rect = Rect.fromLTWH(x, 0, bw - 3, bh);
+      c.drawRect(rect, Paint()..color = const Color(0xff1c080c));
+      c.drawRect(
+        rect,
+        _stroke
+          ..color = _red.withValues(alpha: .4)
+          ..strokeWidth = 1,
+      );
+      x += bw;
+    }
+    final k = (age / 2.6).clamp(0.0, 1.0);
+    final core = Offset(w / 2, h * .38);
+    final cr = h * .2;
+    for (var j = 0; j < 14; j++) {
+      // Plates let go one after another and sink.
+      final drop = ((k * 1.8) - j * .055).clamp(0.0, 1.0);
+      final dir = j * math.pi * 2 / 14;
+      final at =
+          core +
+          Offset.fromDirection(dir, cr * (1 + .25 * drop)) +
+          Offset(0, h * .4 * drop * drop);
+      c.save();
+      c.translate(at.dx, at.dy);
+      c.rotate(dir + drop * (j.isEven ? 1.4 : -1.4));
+      final plate = Path()
+        ..moveTo(cr * .34, 0)
+        ..lineTo(-cr * .14, -cr * .24)
+        ..lineTo(-cr * .14, cr * .24)
+        ..close();
+      final fade = 1 - .75 * drop;
+      c.drawPath(
+        plate,
+        Paint()..color = const Color(0xff5a0a20).withValues(alpha: fade),
+      );
+      c.drawPath(
+        plate,
+        _stroke
+          ..color = _red.withValues(alpha: fade)
+          ..strokeWidth = 1.6,
+      );
+      c.restore();
+    }
+    // The light that was inside begins to show.
+    c.drawCircle(
+      core,
+      cr * .9,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Color.lerp(_red, Colors.white, k)!,
+            _red.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: core, radius: cr * .9)),
+    );
+  }
+
+  /// What was left inside: the first guardian, small and dim, the oldest
+  /// line of code beside it.
+  void _origin(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    _sky(c, s, const Color(0xff120a16), const Color(0xff05060b));
+    final at = Offset(w * .5, h * .3 + 3 * math.sin(time * 1.6));
+    for (var j = 0; j < 3; j++) {
+      final t = (time * .25 + j / 3) % 1;
+      c.drawCircle(
+        at,
+        h * (.1 + .3 * t),
+        _stroke
+          ..color = _gold.withValues(alpha: .4 * (1 - t))
+          ..strokeWidth = 1.2,
+      );
+    }
+    _guardian(c, at, h * .11, _gold);
+    _text(c, 'guardian_000.prg', Offset(w * .06, h * .06), _gold, 11);
+    _text(c, 'protect(GRID);', Offset(w * .06, h * .14), Colors.white70, 11);
+  }
+
+  /// Left behind on the reverse side: the guardian alone on a dark floor
+  /// far below the lit front side, its colour turning red.
+  void _forgotten(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    _sky(c, s, const Color(0xff0a1a28), const Color(0xff16040a));
+    // The front side, bright and out of reach.
+    for (var j = 0; j < 9; j++) {
+      final x = w * (.06 + j * .11);
+      c.drawLine(
+        Offset(x, h * .05),
+        Offset(x + w * .07, h * .05),
+        _stroke
+          ..color = _cyan.withValues(alpha: .5 + .3 * math.sin(time * 2 + j))
+          ..strokeWidth = 3,
+      );
+    }
+    final ground = h * .56;
+    c.drawLine(
+      Offset(w * .1, ground),
+      Offset(w * .9, ground),
+      _stroke
+        ..color = _red.withValues(alpha: .5)
+        ..strokeWidth = 1.5,
+    );
+    // Dust falling past it, year after year.
+    for (var j = 0; j < 18; j++) {
+      final t = (time * .12 + j * .137) % 1;
+      c.drawCircle(
+        Offset(
+          w * ((j * 53 % 100) / 100) + 6 * math.sin(time + j),
+          h * .1 + (ground - h * .1) * t,
+        ),
+        1.2,
+        Paint()..color = Colors.white.withValues(alpha: .35 * (1 - t)),
+      );
+    }
+    final turned = (age / 3).clamp(0.0, 1.0);
+    _guardian(
+      c,
+      Offset(w * .5, ground - h * .1),
+      h * .08,
+      Color.lerp(_gold, _red, turned)!,
+    );
+  }
+
+  /// Rewriting the broken code: red lines turn blue from the top down, a
+  /// gold chip slotted in beside them.
+  void _rewrite(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    _sky(c, s, const Color(0xff071c2a), const Color(0xff04080d));
+    const lines = [
+      'while (alone) {',
+      '  attack(ALL);',
+      '}',
+      'remember(GRID);',
+      'protect(EVERYONE);',
+    ];
+    for (var j = 0; j < lines.length; j++) {
+      final k = ((age - .4 - j * .5) / .4).clamp(0.0, 1.0);
+      final y = h * (.07 + j * .105);
+      // The old lines are struck through; the new ones are written in.
+      final old = j < 3;
+      if (!old && k == 0) continue;
+      final color = old
+          ? Color.lerp(_red, _red.withValues(alpha: .35), k)!
+          : _cyan;
+      final text = old
+          ? lines[j]
+          : lines[j].substring(0, (lines[j].length * k).ceil());
+      _text(c, text, Offset(w * .08, y), color, 12);
+      if (old && k > 0) {
+        c.drawLine(
+          Offset(w * .08, y + 8),
+          Offset(w * (.08 + .38 * k), y + 8),
+          _stroke
+            ..color = _red.withValues(alpha: .7)
+            ..strokeWidth = 1.5,
+        );
+      }
+    }
+    // The last chip clicks into its slot.
+    final slot = Rect.fromCenter(
+      center: Offset(w * .8, h * .32),
+      width: h * .22,
+      height: h * .32,
+    );
+    c.drawRect(
+      slot,
+      _stroke
+        ..color = _cyan.withValues(alpha: .7)
+        ..strokeWidth = 1.5,
+    );
+    final t = Curves.easeOutCubic.transform((age / .7).clamp(0.0, 1.0));
+    final chip = slot.deflate(4).shift(Offset(0, -h * .4 * (1 - t)));
+    c.drawRect(chip, Paint()..color = _gold);
+    c.drawRect(
+      Rect.fromLTWH(chip.left + 4, chip.top + 5, chip.width - 8, 4),
+      Paint()..color = const Color(0xff04121c),
+    );
+  }
+
+  /// Front and reverse joined: the red half below turns blue as a beam runs
+  /// through the line between the two worlds.
+  void _merge(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final k = (age / 2.6).clamp(0.0, 1.0);
+    final low = Color.lerp(_red, _cyan, k)!;
+    _sky(
+      c,
+      s,
+      const Color(0xff07243a),
+      Color.lerp(const Color(0xff2a0614), const Color(0xff07243a), k)!,
+    );
+    final mid = h * .33;
+    final rnd = math.Random(9);
+    for (var x = w * .02; x < w * .98;) {
+      final bw = w * (.05 + rnd.nextDouble() * .05);
+      final bh = h * (.08 + rnd.nextDouble() * .18);
+      for (final up in [true, false]) {
+        final rect = Rect.fromLTWH(x, up ? mid - bh : mid, bw - 3, bh);
+        c.drawRect(rect, Paint()..color = const Color(0xff0d1726));
+        c.drawRect(
+          rect,
+          _stroke
+            ..color = (up ? _cyan : low).withValues(alpha: .6)
+            ..strokeWidth = 1,
+        );
+      }
+      x += bw;
+    }
+    c.drawLine(
+      Offset(w * .5 * (1 - k), mid),
+      Offset(w * (.5 + .5 * k), mid),
+      _stroke
+        ..color = Colors.white
+        ..strokeWidth = 2.5,
+    );
+    // Data crosses between the two worlds.
+    for (var j = 0; j < 8; j++) {
+      final t = (time * .4 + j / 8) % 1;
+      final y = mid + (j.isEven ? -1 : 1) * h * .24 * (1 - 2 * t);
+      c.drawCircle(
+        Offset(w * (.1 + j * .115), y),
+        2.4,
+        Paint()..color = _gold.withValues(alpha: k),
+      );
+    }
   }
 
   /// [s] centred on [center], shrunk to fit [maxWidth].
