@@ -22,12 +22,12 @@ final privacyPolicyUrl = Uri.parse(
 
 /// Whether the settings offer tools for testing (全チップ解放): on the web
 /// preview and in debug runs. A release build for the App Store or Google
-/// Play never has them.
+/// Play never has them: as this is a constant, the compiler leaves them out.
 const bool hasTestTools = kIsWeb || kDebugMode;
 
 /// 設定 (spec on Notion, 6.1): sound, design, data.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, this.testTools = hasTestTools});
+  const SettingsScreen({super.key, this.testTools = true});
   final bool testTools;
 
   @override
@@ -260,7 +260,7 @@ class SettingsScreen extends StatelessWidget {
                       mode: LaunchMode.externalApplication,
                     ),
                   ),
-                  if (testTools) ...[
+                  if (hasTestTools && testTools) ...[
                     const Divider(),
                     _SectionTitle(tr('テスト用', 'For testing')),
                     ListTile(
