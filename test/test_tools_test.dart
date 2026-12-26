@@ -1,5 +1,5 @@
-// 全チップ解放, the tool for testing in the settings: what it gives, and that
-// the released app does not have it.
+// 全チップ解放 and ゴールドを10億に, the tools for testing in the settings: what
+// they give, and that the released app does not have them.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +74,16 @@ void main() {
     expect(find.text('全チップを解放しました'), findsOneWidget);
   });
 
+  testWidgets('the gold button sets the gold, and is saved', (tester) async {
+    final s = GameState(files: []);
+    await open(tester, s, const SettingsScreen());
+    await tester.tap(find.byKey(const Key('set-test-gold')));
+    await tester.pumpAndSettle();
+    expect(s.gold, 1000000000);
+    expect(find.text('ゴールドを1,000,000,000にしました'), findsOneWidget);
+    expect((GameState(files: [])..restore(s.toJson())).gold, 1000000000);
+  });
+
   testWidgets('the released app has no such button', (tester) async {
     // On a phone, only debug runs have it.
     expect(hasTestTools, kIsWeb || kDebugMode);
@@ -83,6 +93,7 @@ void main() {
       const SettingsScreen(testTools: false),
     );
     expect(find.byKey(const Key('unlock-all-chips')), findsNothing);
+    expect(find.byKey(const Key('set-test-gold')), findsNothing);
     expect(find.text('テスト用'), findsNothing);
   });
 }

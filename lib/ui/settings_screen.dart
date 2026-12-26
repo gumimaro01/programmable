@@ -275,6 +275,18 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       onTap: () => _unlockAllChips(context, game),
                     ),
+                    ListTile(
+                      key: const Key('set-test-gold'),
+                      leading: const Icon(Icons.paid_outlined),
+                      title: Text(tr('ゴールドを10億に', 'Set gold to 1 billion')),
+                      subtitle: Text(
+                        tr(
+                          '持っているゴールドを${withCommas(GameState.testGold)}にします。アプリの配信版には出ません',
+                          'Sets your gold to ${withCommas(GameState.testGold)}. Not in the released app',
+                        ),
+                      ),
+                      onTap: () => _setTestGold(context, game),
+                    ),
                   ],
                   const Divider(),
                   Padding(
@@ -337,6 +349,23 @@ Future<void> _unlockAllChips(BuildContext context, GameState game) async {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(content: Text(tr('全チップを解放しました', 'All chips unlocked'))),
+    );
+}
+
+void _setTestGold(BuildContext context, GameState game) {
+  game.setTestGold();
+  Sound.fx(Sfx.buy);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(
+            'ゴールドを${withCommas(GameState.testGold)}にしました',
+            'Gold set to ${withCommas(GameState.testGold)}',
+          ),
+        ),
+      ),
     );
 }
 
