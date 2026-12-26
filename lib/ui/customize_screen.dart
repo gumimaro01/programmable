@@ -403,7 +403,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                               tr('${hw.ssdBlocks}チップ', '${hw.ssdBlocks} chips'),
                             ),
                             _spec(
-                              'GPU',
+                              tr('GPU攻撃力', 'GPU Attack'),
                               hw.gpuPower > 1
                                   ? '×${hw.gpuPower.toStringAsFixed(1)}'
                                   : '—',

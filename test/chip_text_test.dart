@@ -15,12 +15,17 @@ import 'package:programmable/services/services.dart';
 import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
 import 'package:programmable/ui/theme.dart';
+import 'package:programmable/ui/widgets.dart';
 
 const levels = [0, 1, 5, maxBlockLevel];
 
+/// All of the text of [b]: what it does, then the finer points (詳細説明).
+String fullText(BlockType b, [int level = 0]) =>
+    [blockDescription(b, level), ...blockDetails(b, level)].join('\n');
+
 /// The number after [before] in the Japanese text of [b].
 double promisedAmount(BlockType b, int level, String before) {
-  final text = blockDescription(b, level);
+  final text = fullText(b, level);
   final m = RegExp('${RegExp.escape(before)}([\\d.]+)').firstMatch(text);
   expect(m, isNotNull, reason: '「$before」 in $text');
   return double.parse(m!.group(1)!);
@@ -170,6 +175,19 @@ void main() {
         expect(hits.first, b.powerAt(level));
         expect(hits.last, promised(b, level, '最大'));
       }
+      for (final b in BlockType.values.where((b) => b.extraHits > 0)) {
+        int hits(BlockType attack, int copies) => battle(
+          [...List.filled(copies, b), attack],
+          b,
+          level,
+        ).tick(3).firstWhere((e) => e.damage > 0).hits;
+        expect(hits(BlockType.jab, 1), promised(b, level, 'チップなら'));
+        final three = BlockType.values.firstWhere((t) => t.hits == 3);
+        expect(hits(three, 1), promised(b, level, '3回なら'));
+        for (final copies in [2, 3]) {
+          expect(hits(BlockType.jab, copies), promised(b, level, '$copies枚で'));
+        }
+      }
     }
   });
 
@@ -290,7 +308,7 @@ void main() {
       expect(b.growsWithLevel, !same, reason: b.label);
       for (final level in levels) {
         expect(
-          blockDescription(b, level).contains('強化しても効果は変わらない'),
+          blockDetails(b, level).contains('強化しても効果は変わらない'),
           same,
           reason: b.label,
         );
@@ -298,66 +316,147 @@ void main() {
     }
   });
 
-  testWidgets('the short text fits into two lines of a program row', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 760);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final state = GameState(inventory: [BlockType.jab], files: []);
-    final f = state.createFile();
-    state.addBlock(f, BlockType.jab);
-    await tester.pumpWidget(
-      ServicesScope(
-        services: AppServices(),
-        child: GameScope(
-          state: state,
-          child: MaterialApp(
-            theme: AppPalette.of(
-              DesignTheme.terminal,
-              AccentChoice.standard,
-            ).toTheme(),
-            home: BannerFrame(child: ProgramEditScreen(file: f)),
+  // Next to the multipliers (倍率) a row has less room.
+  for (final boosted in [false, true]) {
+    testWidgets('the short text fits into two lines of a program row'
+        '${boosted ? ' with the multipliers' : ''}', (tester) async {
+      tester.view.physicalSize = const Size(360, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = GameState(
+        inventory: [BlockType.jab, BlockType.boost],
+        files: [],
+      );
+      final f = state.createFile();
+      state.addBlock(f, BlockType.jab);
+      if (boosted) state.addBlock(f, BlockType.boost);
+      await tester.pumpWidget(
+        ServicesScope(
+          services: AppServices(),
+          child: GameScope(
+            state: state,
+            child: MaterialApp(
+              theme: AppPalette.of(
+                DesignTheme.terminal,
+                AccentChoice.standard,
+              ).toTheme(),
+              home: BannerFrame(child: ProgramEditScreen(file: f)),
+            ),
           ),
         ),
-      ),
-    );
-    final shown = find.descendant(
-      of: find.byKey(const Key('slot-0')),
-      matching: find.text(blockSummary(BlockType.jab)),
-    );
-    final style = DefaultTextStyle.of(tester.element(shown)).style
-        .merge(tester.widget<Text>(shown).style);
-    // It sits in an Expanded, so its box is as wide as a text can get.
-    final width = tester.getSize(shown).width;
-    expect(width, inInclusiveRange(80, 120));
-    final long = <String>[];
-    for (final language in AppLanguage.values) {
-      appLanguage = language;
-      for (final b in BlockType.values) {
-        for (final level in levels) {
-          final painter = TextPainter(
-            text: TextSpan(text: blockSummary(b, level), style: style),
-            maxLines: 2,
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: width);
-          if (painter.didExceedMaxLines) long.add(blockSummary(b, level));
-          painter.dispose();
+      );
+      expect(
+        find.byKey(const Key('boost-0')),
+        boosted ? findsOneWidget : findsNothing,
+      );
+      final shown = find.descendant(
+        of: find.byKey(const Key('slot-0')),
+        matching: find.text(blockSummary(BlockType.jab)),
+      );
+      final style = DefaultTextStyle.of(tester.element(shown)).style
+          .merge(tester.widget<Text>(shown).style);
+      // It sits in an Expanded, so its box is as wide as a text can get.
+      final width = tester.getSize(shown).width;
+      expect(width, inInclusiveRange(80, 120));
+      final long = <String>[];
+      for (final language in AppLanguage.values) {
+        appLanguage = language;
+        for (final b in BlockType.values) {
+          for (final level in levels) {
+            final painter = TextPainter(
+              text: TextSpan(text: blockSummary(b, level), style: style),
+              maxLines: 2,
+              textDirection: TextDirection.ltr,
+            )..layout(maxWidth: width);
+            if (painter.didExceedMaxLines) long.add(blockSummary(b, level));
+            painter.dispose();
+          }
         }
       }
-    }
-    expect(long, isEmpty);
-  });
+      expect(long, isEmpty);
+    });
+  }
 
   test('攻撃 in a Japanese description is always the kind of chip', () {
     for (final b in BlockType.values) {
-      final text = blockDescription(b);
+      final text = fullText(b);
       expect(text, isNot(contains('必殺')), reason: b.label);
       expect(
-        text.replaceAll('「攻撃」', ''),
+        // 攻撃力× is what GPUs do.
+        text.replaceAll('「攻撃」', '').replaceAll('攻撃力×', ''),
         isNot(contains('攻撃')),
         reason: b.label,
       );
     }
+  });
+
+  test('a description stays short; examples and rules are finer points', () {
+    for (final b in BlockType.values) {
+      for (final level in levels) {
+        final text = blockDescription(b, level);
+        expect(text.length, lessThanOrEqualTo(60), reason: text);
+        for (final finer in ['枚なら', '秒なら', '全てのダメージ', '階層が変わると', '当たる（']) {
+          expect(text, isNot(contains(finer)), reason: b.label);
+        }
+      }
+      expect(blockDetails(b).toSet(), hasLength(blockDetails(b).length));
+      if (b.hits > 1) {
+        expect(blockDetails(b), contains(comboRule), reason: b.label);
+      }
+    }
+  });
+
+  testWidgets('詳細説明 shows and hides the finer points on every chip', (
+    tester,
+  ) async {
+    final state = GameState(files: []);
+    Future<void> show(BlockType b, GameState game) => tester.pumpWidget(
+      GameScope(
+        state: game,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: BlockDetailBody(type: b, owned: 1, onClose: () {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    Matcher shown(BlockType b, Matcher count) => everyElement(
+      isA<String>().having((p) => find.text(p), 'on screen', count),
+    );
+
+    await show(BlockType.chain, state);
+    expect(find.text(blockDescription(BlockType.chain)), findsOneWidget);
+    expect(find.text('詳細説明'), findsOneWidget);
+    expect(blockDetails(BlockType.chain), shown(BlockType.chain, findsNothing));
+
+    await tester.tap(find.byKey(const Key('chip-details')));
+    await tester.pumpAndSettle();
+    expect(find.text('詳細説明を閉じる'), findsOneWidget);
+    expect(
+      blockDetails(BlockType.chain),
+      shown(BlockType.chain, findsOneWidget),
+    );
+
+    // Open on the next chip too, also after a restart.
+    final later = GameState(files: [])..restore(state.toJson());
+    await show(BlockType.meteor, later);
+    expect(
+      blockDetails(BlockType.meteor),
+      shown(BlockType.meteor, findsOneWidget),
+    );
+    await tester.tap(find.byKey(const Key('chip-details')));
+    await tester.pumpAndSettle();
+    expect(
+      blockDetails(BlockType.meteor),
+      shown(BlockType.meteor, findsNothing),
+    );
+    expect(later.chipDetailsOpen, isFalse);
+
+    // Nothing to add, no button.
+    expect(blockDetails(BlockType.normalAttack), isEmpty);
+    await show(BlockType.normalAttack, later);
+    expect(find.byKey(const Key('chip-details')), findsNothing);
   });
 }

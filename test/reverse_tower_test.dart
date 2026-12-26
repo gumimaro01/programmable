@@ -362,8 +362,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ResultScreen), findsOneWidget);
       expect(find.text('裏B1000'), findsOneWidget);
-      expect(find.byKey(const Key('reverse-opened')), findsNothing);
-      expect(find.byKey(const Key('endless-opened')), findsOneWidget);
+      // It was the first dive into 裏 too, so the new stock is in as well.
+      expect(find.byKey(const Key('unlock-reverse')), findsNothing);
+      expect(find.byKey(const Key('unlock-newStock')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('unlock-ok')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('unlock-endless')), findsOneWidget);
       expect(s.endlessUnlocked, isTrue);
     });
 
@@ -371,7 +375,7 @@ void main() {
       await clear(tester, Tower.front, GameState());
       await tester.tap(find.byKey(const Key('ending-skip')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('reverse-opened')), findsOneWidget);
+      expect(find.byKey(const Key('unlock-reverse')), findsOneWidget);
     });
 
     testWidgets('every panel of the reverse ending draws', (tester) async {

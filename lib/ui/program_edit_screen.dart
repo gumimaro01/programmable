@@ -8,6 +8,7 @@ import 'guide.dart';
 
 import '../audio/sound.dart';
 import '../battle/blocks.dart';
+import '../battle/boost.dart';
 import '../battle/dps.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
@@ -257,10 +258,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         child: Text(
                           over
                               ? tr('RAM超過のため実行できません', 'Over RAM, cannot run')
-                              : tr(
-                                  '通常の敵・30秒平均（このファイル単体）',
-                                  'Normal enemy, 30s average (this file alone)',
-                                ),
+                              : tr('通常の敵・30秒平均', 'Normal enemy, 30s average'),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: Fs.caption,
@@ -268,6 +266,8 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 6),
+                      _BoostSwitch(game),
                     ],
                   ),
                 ],
@@ -293,6 +293,9 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                               key: _rowsKey,
                               game: game,
                               file: file,
+                              boosts: game.boostTotalsOn
+                                  ? rowBoosts(game.toProgram(file))
+                                  : const [],
                               onRemove: (id) => _remove(game, id),
                             ),
                           ),
@@ -436,8 +439,16 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
               'estimated-dps',
               tr('推定DPS', 'Estimated DPS'),
               tr(
-                '1秒あたりのダメージの目安です。チップの順番を変えて比べましょう。',
-                'A guide to damage per second. Try different chip orders and compare.',
+                '1秒あたりのダメージの目安です。このファイルだけを動かした時の、通常の敵への30秒平均です。チップの順番を変えて比べましょう。',
+                'A guide to damage per second: this file alone against a normal enemy, over 30 seconds. Try different chip orders and compare.',
+              ),
+            ),
+            Tip(
+              'boost-totals',
+              tr('次の攻撃の倍率', 'Boosts for the next attack'),
+              tr(
+                '重ねがけの合計を行の左に出します。稲妻は威力、重なった四角はヒット数、早送りは処理速度です。明るい枠は、その攻撃にかかる倍率です。',
+                'Shows on the left what stacked chips add up to: the bolt is power, the layers are hits and the arrows are speed. A bright frame marks what an attack gets.',
               ),
             ),
           ]),
@@ -457,11 +468,16 @@ class _ProgramRows extends StatefulWidget {
     super.key,
     required this.game,
     required this.file,
+    required this.boosts,
     required this.onRemove,
   });
 
   final GameState game;
   final SavedFile file;
+
+  /// What is saved up for the next attack at every row; empty while the
+  /// player has the totals switched off.
+  final List<RowBoost> boosts;
 
   /// The X of a block, or a drag that ended outside the rows.
   final ValueChanged<int> onRemove;
@@ -686,7 +702,11 @@ class _ProgramRowsState extends State<_ProgramRows>
               onTap: () => showBlockPopup(context, b.type, level: b.level),
               child: Row(
                 children: [
-                  _RowNumber(i, type: b.type),
+                  _RowNumber(
+                    i,
+                    type: b.type,
+                    boost: i < widget.boosts.length ? widget.boosts[i] : null,
+                  ),
                   Expanded(
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(b.id),
@@ -720,72 +740,224 @@ class _ProgramRowsState extends State<_ProgramRows>
   }
 }
 
+/// 倍率: shows or hides the totals for the next attack ([_BoostTotals]).
+class _BoostSwitch extends StatelessWidget {
+  const _BoostSwitch(this.game);
+  final GameState game;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final on = game.boostTotalsOn;
+    return OutlinedButton.icon(
+      key: const Key('boost-totals'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: on ? p.accent : p.muted,
+        side: BorderSide(color: on ? p.accent : p.line),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(0, 28),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: const TextStyle(
+          fontFamily: appFont,
+          fontSize: Fs.caption,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      onPressed: () {
+        Sound.fx(Sfx.toggle);
+        game.setBoostTotalsOn(!on);
+      },
+      icon: Icon(on ? Icons.visibility : Icons.visibility_off, size: 16),
+      label: Text(tr('倍率', 'Boosts')),
+    );
+  }
+}
+
+/// Left end of a row: its number, and the chip plugged in there. With 倍率
+/// on, rows with a part in the next attack show its multipliers instead.
 class _RowNumber extends StatelessWidget {
-  const _RowNumber(this.index, {this.type});
+  const _RowNumber(this.index, {this.type, this.boost});
   final int index;
   final BlockType? type;
+  final RowBoost? boost;
+
   @override
   Widget build(BuildContext context) {
     final chip = type;
+    final saved = boost;
     return SizedBox(
       width: 65,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 20,
-            child: Text(
-              (index + 1).toString().padLeft(2, '0'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
+      child: saved != null && !saved.shown.isEmpty
+          ? _BoostTotals(saved, key: Key('boost-$index'), number: _number())
+          : Row(
+              children: [
+                SizedBox(width: 20, child: _number()),
+                Expanded(
+                  child: SizedBox(
+                    height: 32,
+                    child: Stack(
+                      alignment: Alignment.centerRight,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: const Color(0xff090f16),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: Colors.white30),
+                          ),
+                        ),
+                        if (chip != null)
+                          TweenAnimationBuilder<double>(
+                            key: ValueKey(chip),
+                            tween: Tween(begin: 0, end: 1),
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, t, child) => Transform.translate(
+                              offset: Offset(-9 * (1 - t), 0),
+                              child: child,
+                            ),
+                            child: _InsertedChip(chip),
+                          ),
+                        Container(
+                          width: 6,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                Colors.black,
+                                Color(0xff657387),
+                                Color(0xff16212c),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
+    );
+  }
+
+  Widget _number() => Text(
+    (index + 1).toString().padLeft(2, '0'),
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.bold,
+      color: Colors.white,
+    ),
+  );
+}
+
+/// What the next attack is multiplied by at one row: power, hits and speed,
+/// each as an icon and a number, under the [number] of the row.
+class _BoostTotals extends StatelessWidget {
+  const _BoostTotals(this.row, {super.key, required this.number});
+  final RowBoost row;
+  final Widget number;
+
+  static const _power = Color(0xffffb46b);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final RowBoost(:shown, :total) = row;
+    final lines = [
+      if (shown.power != 0)
+        (
+          icon: Icons.bolt,
+          name: tr('威力', 'Power'),
+          times: total.powerTimes,
+          color: _power,
+        ),
+      if (shown.extraHits != 0)
+        (
+          icon: Icons.layers,
+          name: tr('ヒット数', 'Hits'),
+          times: total.hitTimes,
+          color: const Color(0xff7fdcff),
+        ),
+      if (shown.speed != 0)
+        (
+          icon: Icons.fast_forward,
+          name: tr('処理速度', 'Speed'),
+          times: total.speedTimes,
+          color: const Color(0xff9df0a8),
+        ),
+    ];
+    final size = switch (lines.length) {
+      1 => 18.0,
+      2 => 15.0,
+      _ => 12.0,
+    };
+    return Container(
+      margin: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.fromLTRB(3, 1, 3, 2),
+      decoration: BoxDecoration(
+        color: row.lands
+            ? Color.lerp(const Color(0xff0a1018), p.accent, .16)
+            : const Color(0xff0a1018),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: row.lands ? p.accent : Colors.white24,
+          width: row.lands ? 1.6 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              number,
+              if (row.carried)
+                const Icon(Icons.refresh, size: 11, color: Colors.white),
+              const Spacer(),
+              // Over the power, the first line below.
+              if (row.upTo && shown.power != 0)
+                Text(
+                  tr('最大', 'max'),
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: _power,
+                  ),
+                ),
+            ],
           ),
           Expanded(
-            child: SizedBox(
-              height: 32,
-              child: Stack(
-                alignment: Alignment.centerRight,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: const Color(0xff090f16),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: Colors.white30),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final line in lines)
+                  // A long number gets smaller on its own.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [
+                        Icon(
+                          line.icon,
+                          size: size - 2,
+                          color: line.color,
+                          semanticLabel: line.name,
+                        ),
+                        Text(
+                          timesNumber(line.times),
+                          style: TextStyle(
+                            fontSize: size,
+                            height: 1.1,
+                            fontWeight: FontWeight.bold,
+                            color: line.color,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (chip != null)
-                    TweenAnimationBuilder<double>(
-                      key: ValueKey(chip),
-                      tween: Tween(begin: 0, end: 1),
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, t, child) => Transform.translate(
-                        offset: Offset(-9 * (1 - t), 0),
-                        child: child,
-                      ),
-                      child: _InsertedChip(chip),
-                    ),
-                  Container(
-                    width: 6,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [
-                          Colors.black,
-                          Color(0xff657387),
-                          Color(0xff16212c),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
         ],

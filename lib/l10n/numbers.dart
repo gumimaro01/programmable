@@ -21,6 +21,13 @@ String shortLevel(int level) {
   return s.length <= 4 ? '+$s' : '+${s.substring(0, 4)}...';
 }
 
+/// A multiplier in about three digits: "×0.45", "×5.55", "×23.8", "×1,235".
+String timesNumber(num times) {
+  if (times >= 100) return '×${shortNumber(times)}';
+  final s = times.toStringAsFixed(times < 10 ? 2 : 1);
+  return '×${s.replaceFirst(RegExp(r'\.?0+$'), '')}';
+}
+
 const _unitsJa = [(1e16, '京'), (1e12, '兆'), (1e8, '億'), (1e4, '万')];
 const _unitsEn = [
   (1e18, 'Qi'),

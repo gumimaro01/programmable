@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../audio/sound.dart';
 import 'guide.dart';
 
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
+import '../game/game_state.dart';
 import 'theme.dart';
 import 'chip_card.dart';
 import '../l10n/l10n.dart';
@@ -775,6 +777,7 @@ class BlockDetailBody extends StatelessWidget {
                     color: Colors.white,
                   ),
                 ),
+                _FinerPoints(blockDetails(type, level)),
                 const SizedBox(height: 9),
                 _line(tr('コスト', 'Cost'), '${gb(type.costGb)}GB'),
                 const SizedBox(height: 4),
@@ -814,6 +817,72 @@ class BlockDetailBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The 詳細説明 button of a chip and, once it is open, the examples and special
+/// cases ([blockDetails]) under it. Nothing for a chip without any.
+class _FinerPoints extends StatefulWidget {
+  const _FinerPoints(this.points);
+  final List<String> points;
+
+  @override
+  State<_FinerPoints> createState() => _FinerPointsState();
+}
+
+class _FinerPointsState extends State<_FinerPoints> {
+  /// Only used outside a [GameScope], where there is nowhere to save it.
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.points.isEmpty) return const SizedBox.shrink();
+    final game = GameScope.maybeOf(context);
+    final open = game?.chipDetailsOpen ?? _open;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('chip-details'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Colors.white38),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            minimumSize: const Size(0, 34),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: const TextStyle(fontFamily: appFont, fontSize: 13),
+          ),
+          onPressed: () {
+            Sound.fx(Sfx.toggle);
+            setState(() => _open = !open);
+            game?.setChipDetailsOpen(!open);
+          },
+          icon: Icon(open ? Icons.expand_less : Icons.expand_more, size: 18),
+          label: Text(
+            open ? tr('詳細説明を閉じる', 'Hide details') : tr('詳細説明', 'Details'),
+          ),
+        ),
+        if (open)
+          for (final point in widget.points)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('・', style: _style),
+                  Expanded(child: Text(point, style: _style)),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+
+  static const _style = TextStyle(
+    fontSize: 13,
+    height: 1.4,
+    color: Color(0xffd3dee9),
+  );
 }
 
 /// Shows a block's detail card in the middle of the screen. Tapping

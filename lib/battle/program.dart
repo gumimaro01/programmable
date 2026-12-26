@@ -16,6 +16,16 @@ class ProgramFile {
   int levelAt(int i) =>
       i < levels.length ? levels[i].clamp(0, endlessBlockLevel) : 0;
 
+  /// The row whose block runs at [i]: a loop runs the one
+  /// [BlockType.ticks] places before it again (ループ: 1, バックトラック: 2),
+  /// around the end of the file. Null if that is a loop as well.
+  int? effectiveIndex(int i) {
+    if (!blocks[i].isLoop) return i;
+    final back = blocks[i].ticks < 1 ? 1 : blocks[i].ticks;
+    final at = (i - back) % blocks.length;
+    return blocks[at].isLoop ? null : at;
+  }
+
   double get totalCostGb => blocks.fold(0.0, (sum, b) => sum + b.costGb);
 
   /// Returns human-readable problems, or an empty list if the file can run

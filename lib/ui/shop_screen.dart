@@ -104,8 +104,8 @@ class ShopScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           tr(
-                            '新商品が入荷しました\n究極ガチャと、GPUなどの新しいパーツが並んでいます。',
-                            'New stock is in\nThe Ultimate Gacha, plus GPUs and other new parts.',
+                            '新商品が入荷しました\n新しいチップ50種類・究極ガチャ・GPU',
+                            'New stock is in\n50 new chips, Ultimate Gacha, GPUs',
                           ),
                           style: const TextStyle(
                             color: _onGold,
@@ -125,8 +125,8 @@ class ShopScreen extends StatelessWidget {
                   item: ShopArt.ultimate,
                   title: tr('究極ガチャ', 'Ultimate Gacha'),
                   subtitle: tr(
-                    'SR〜ZRが出る。新チップ50種類はここから',
-                    'SR to ZR, with 50 new chips',
+                    'SR〜ZRと新チップ50種類。メタル1個でも1回',
+                    'SR to ZR, 50 new chips. Gold, or 1 metal per pull',
                   ),
                   onTap: () => open(GachaKind.ultimate),
                 ),

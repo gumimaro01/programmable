@@ -91,6 +91,9 @@ void main() {
     appLanguage = AppLanguage.en;
     for (final t in BlockType.values) {
       for (final level in [0, 1, 5, maxBlockLevel]) {
+        for (final point in blockDetails(t, level)) {
+          expect(point, isNot(matches(_japanese)), reason: '${t.name} +$level');
+        }
         for (final en in [blockDescription(t, level), blockSummary(t, level)]) {
           expect(en, isNot(matches(_japanese)), reason: '${t.name} +$level');
           if (t.isAction) {

@@ -59,8 +59,8 @@ const defaultFileIcon = 'file';
 /// Longest file name, in characters, without the `.prg`.
 const maxFileName = 24;
 
-/// What a gacha pull is paid with. Normal gacha: gold or an ad.
-/// Rare gacha: gold or chips (spec on Notion, 5.3).
+/// What a gacha pull is paid with. Normal gacha: gold or an ad. Rare and
+/// 究極 gacha: gold or metal ("chip" here, spec on Notion, 5.3).
 enum GachaCurrency { gold, chip, ad }
 
 /// The gachas (データマイニング). Prices, rates and guarantees are
@@ -109,8 +109,8 @@ enum GachaKind {
     label: '究極',
     singleGold: 100000,
     tenGold: 900000,
-    singleChip: null,
-    tenChip: null,
+    singleChip: 1,
+    tenChip: 10,
     allowsAd: false,
     rates: {
       Rarity.sr: 300,
@@ -204,7 +204,7 @@ final Map<Rarity, int> gachaRates = GachaKind.normal.rates;
 
 /// Chance that a beaten boss (the mid-boss every 10 floors or the big boss
 /// every 100) drops metal, rolled each time one is beaten. One metal pays
-/// for one rare gacha pull.
+/// for one pull of the rare or the 究極 gacha.
 const double bossMetalDropChance = 0.01;
 
 /// Metal from one boss drop.
@@ -340,7 +340,7 @@ int goldForRun(int startFloor, int floorsCleared, [Tower tower = Tower.front]) {
 
 /// What a finished run paid out.
 ///
-/// [chips] is metal (the rare gacha currency); [drops] are code chips that
+/// [chips] is metal (the other gacha currency); [drops] are code chips that
 /// dropped in battle and were added to the inventory.
 typedef RunReward = ({int gold, int chips, List<BlockType> drops});
 
@@ -406,7 +406,8 @@ class GameState extends ChangeNotifier {
   final DateTime Function() clock;
   int gold;
 
-  /// Metal, dropped by beaten bosses. 1 metal = 1 rare gacha pull.
+  /// Metal, dropped by beaten bosses. 1 metal = 1 pull of the rare or the
+  /// 究極 gacha.
   int chips;
   int bestFloor;
 
@@ -498,6 +499,14 @@ class GameState extends ChangeNotifier {
   /// editor. Saved, so the choice stays after a restart.
   BlockSort listSort = BlockSort.standard;
   BlockSort editorSort = BlockSort.standard;
+
+  /// Whether chips show their 詳細説明 (examples and special cases). Folded
+  /// away until the player opens it once, on any chip; saved.
+  bool chipDetailsOpen = false;
+
+  /// Whether the program editor shows, left of every chip, what is saved up
+  /// for the next attack there. Saved.
+  bool boostTotalsOn = true;
 
   /// Language picked in 設定 → 言語, or null to follow the device
   /// ([deviceLanguage]). Saved and carried over by a transfer.
@@ -1209,6 +1218,8 @@ class GameState extends ChangeNotifier {
       'seVolume': seVolume,
       'listSort': listSort.name,
       'editorSort': editorSort.name,
+      'chipDetails': chipDetailsOpen,
+      'boostTotals': boostTotalsOn,
       if (languageChoice != null) 'language': languageChoice!.name,
     },
     'bestFloor': bestFloor,
@@ -1330,6 +1341,8 @@ class GameState extends ChangeNotifier {
     final sorts = BlockSort.values.asNameMap();
     listSort = sorts[settings['listSort']] ?? BlockSort.standard;
     editorSort = sorts[settings['editorSort']] ?? BlockSort.standard;
+    chipDetailsOpen = settings['chipDetails'] == true;
+    boostTotalsOn = settings['boostTotals'] != false;
     // Older saves have no language: follow the device.
     languageChoice = AppLanguage.values.asNameMap()[settings['language']];
     appLanguage = language;
@@ -1530,6 +1543,18 @@ class GameState extends ChangeNotifier {
   void setAccent(AccentChoice value) {
     if (accent == value) return;
     accent = value;
+    notifyListeners();
+  }
+
+  void setChipDetailsOpen(bool value) {
+    if (chipDetailsOpen == value) return;
+    chipDetailsOpen = value;
+    notifyListeners();
+  }
+
+  void setBoostTotalsOn(bool value) {
+    if (boostTotalsOn == value) return;
+    boostTotalsOn = value;
     notifyListeners();
   }
 

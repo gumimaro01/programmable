@@ -14,6 +14,7 @@ import 'ad_reward.dart';
 import 'battle_screen.dart';
 import 'chip_card.dart';
 import 'cyber_space.dart';
+import 'unlock_notice.dart';
 import 'widgets.dart';
 import '../l10n/l10n.dart';
 
@@ -27,9 +28,7 @@ class ResultScreen extends StatefulWidget {
     required this.files,
     this.startFloor = 1,
     this.tower = Tower.front,
-    this.reverseOpened = false,
-    this.endlessOpened = false,
-    this.newStock = false,
+    this.unlocks = const [],
     this.goldEarned,
     this.chipsEarned,
     this.chipDrops = const [],
@@ -47,14 +46,8 @@ class ResultScreen extends StatefulWidget {
   /// The side the run was on.
   final Tower tower;
 
-  /// Whether this run was the first to clear B1000, which opens 裏.
-  final bool reverseOpened;
-
-  /// Whether this run was the first to clear 裏B1000, which opens 無限.
-  final bool endlessOpened;
-
-  /// Whether this run was the first dive into 裏, which brings new stock.
-  final bool newStock;
+  /// What this run opened up, told in a popup each once the screen is in.
+  final List<Unlock> unlocks;
   final int? goldEarned;
 
   /// Chips from first big boss clears; shown only when above zero.
@@ -76,6 +69,9 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
   bool _doubled = false;
   bool _busy = false;
 
+  /// The route's way in, until the popups for [ResultScreen.unlocks] start.
+  Animation<double>? _arrival;
+
   @override
   void initState() {
     super.initState();
@@ -84,6 +80,37 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
         (widget.chipsEarned ?? 0) > 0 ||
         widget.chipDrops.isNotEmpty) {
       Sound.instance.play(Sfx.reward, delay: const Duration(milliseconds: 900));
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_arrival != null || widget.unlocks.isEmpty) return;
+    _arrival = ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
+    if (_arrival!.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tellUnlocks());
+    } else {
+      _arrival!.addStatusListener(_onArrival);
+    }
+  }
+
+  @override
+  void dispose() {
+    _arrival?.removeStatusListener(_onArrival);
+    super.dispose();
+  }
+
+  void _onArrival(AnimationStatus status) {
+    if (!status.isCompleted) return;
+    _arrival!.removeStatusListener(_onArrival);
+    _tellUnlocks();
+  }
+
+  Future<void> _tellUnlocks() async {
+    for (final unlock in widget.unlocks) {
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      await showUnlock(context, unlock);
     }
   }
 
@@ -102,6 +129,55 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
     Sound.fx(Sfx.reward);
     setState(() => _doubled = true);
   }
+
+  /// One reward: its name, and how much of it at the right end.
+  Widget _amount(String name, Widget amount) => Panel(
+    child: Row(
+      children: [
+        Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: amount,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _drops() => Panel(
+    key: const Key('chipDrops'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr(
+            'チップドロップ ×${widget.chipDrops.length}',
+            'Chip drops ×${widget.chipDrops.length}',
+          ),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          children: [
+            for (final t in widget.chipDrops)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ChipBadge(t, rank: true),
+                  const SizedBox(width: 4),
+                  Text(t.label),
+                ],
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -167,8 +243,11 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     floorLabel(floorReached, widget.tower),
-                    style: const TextStyle(
-                      fontSize: 72,
+                    style: TextStyle(
+                      // Short screens keep room for the rewards.
+                      fontSize: MediaQuery.sizeOf(context).height < 640
+                          ? 44
+                          : 72,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -180,149 +259,54 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                   style: TextStyle(fontSize: Fs.body, color: p.muted),
                 ),
               ),
-              if (widget.reverseOpened) ...[
-                const SizedBox(height: 16),
-                Panel(
-                  key: const Key('reverse-opened'),
-                  child: Text(
-                    tr(
-                      '裏の1000層への道が開きました。\nホームで表と裏を切り替えられます。',
-                      'The way to the reverse 1000 floors is open.\nSwitch sides on the Home screen.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: p.accent,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-              if (widget.endlessOpened) ...[
-                const SizedBox(height: 16),
-                Panel(
-                  key: const Key('endless-opened'),
-                  child: Text(
-                    tr(
-                      '無限への道が開きました。\n終わりのないダイブに、ホームから挑戦できます。\nチップを+$maxBlockLevelより上まで強化できるようになりました。',
-                      'The way to Endless is open: a dive with no last floor, from the Home screen.\nChips can now be fused past +$maxBlockLevel.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: p.accent,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-              if (widget.newStock) ...[
-                const SizedBox(height: 16),
-                Panel(
-                  key: const Key('new-stock-arrived'),
-                  child: Text(
-                    tr(
-                      'ショップに新商品が入荷しました。\n究極ガチャ、GPU、新しいパーツが並んでいます。\nZRの欠片5個で、URを合成できるようになりました。',
-                      'New stock is in at the Shop:\nthe Ultimate Gacha, GPUs and new parts.\n5 ZR fragments can now make a UR chip.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: p.accent,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-              if (goldEarned != null) ...[
-                const SizedBox(height: 24),
-                Panel(
-                  child: Row(
+              const SizedBox(height: 16),
+              // All the room down to the buttons is for what the run brought
+              // in. It scrolls when many chips dropped.
+              Expanded(
+                child: SingleChildScrollView(
+                  key: const Key('rewards'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        tr('獲得ゴールド', 'Gold earned'),
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const Spacer(),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: PriceLabel(
+                      if (goldEarned != null) ...[
+                        _amount(
+                          tr('獲得ゴールド', 'Gold earned'),
+                          PriceLabel(
                             _doubled ? goldEarned * 2 : goldEarned,
                             reward: true,
                             prefix: _doubled ? tr('2倍', 'x2') : '',
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (goldEarned > 0 && !_doubled) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    style: secondaryButton(),
-                    onPressed: _busy ? null : _double,
-                    child: Text(
-                      tr(
-                        '${adPrefix(GameScope.of(context))}報酬2倍',
-                        '${adPrefix(GameScope.of(context))}Double rewards',
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-              if ((chipsEarned ?? 0) > 0) ...[
-                const SizedBox(height: 8),
-                Panel(
-                  child: Row(
-                    children: [
-                      Text(
-                        tr('レアメタルドロップ', 'Rare metal drop'),
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const Spacer(),
-                      PriceLabel(chipsEarned!, metal: true, reward: true),
-                    ],
-                  ),
-                ),
-              ],
-              if (widget.chipDrops.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                // Scrolls when many chips dropped on a short screen.
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Panel(
-                      key: const Key('chipDrops'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr(
-                              'チップドロップ ×${widget.chipDrops.length}',
-                              'Chip drops ×${widget.chipDrops.length}',
+                        if (goldEarned > 0 && !_doubled) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            style: secondaryButton(),
+                            onPressed: _busy ? null : _double,
+                            child: Text(
+                              tr(
+                                '${adPrefix(GameScope.of(context))}報酬2倍',
+                                '${adPrefix(GameScope.of(context))}Double rewards',
+                              ),
                             ),
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 6,
-                            children: [
-                              for (final t in widget.chipDrops)
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ChipBadge(t, rank: true),
-                                    const SizedBox(width: 4),
-                                    Text(t.label),
-                                  ],
-                                ),
-                            ],
                           ),
                         ],
-                      ),
-                    ),
+                      ],
+                      if ((chipsEarned ?? 0) > 0) ...[
+                        const SizedBox(height: 8),
+                        _amount(
+                          tr('レアメタルドロップ', 'Rare metal drop'),
+                          PriceLabel(chipsEarned!, metal: true, reward: true),
+                        ),
+                      ],
+                      if (widget.chipDrops.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        _drops(),
+                      ],
+                    ],
                   ),
                 ),
-              ],
-              const Spacer(),
+              ),
+              const SizedBox(height: 12),
               FilledButton(
                 style: primaryButton(),
                 key: const Key('retry'),

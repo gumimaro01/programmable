@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'balance.dart';
 import 'blocks.dart';
+import 'boost.dart';
 import 'hardware.dart';
 import 'program.dart';
 import '../l10n/l10n.dart';
@@ -125,14 +126,11 @@ class ProgramRunner {
   /// Slots hit by データ破損. Cleared by the engine when it wears off.
   final Set<int> corrupted = {};
 
-  // MOD bonuses waiting for the next attack or special block.
-  double _pendingPower = 0;
-  double _pendingSpeed = 0;
-  int _pendingHits = 0;
+  /// MOD bonuses waiting for the next attack or special block.
+  Boost _pending = Boost.none;
 
-  // Bonuses locked in for the block being processed.
-  double _currentPower = 0;
-  int _currentHits = 0;
+  /// Bonuses locked in for the block being processed.
+  Boost _current = Boost.none;
 
   /// ウォームアップ speed bonus for this floor.
   double warmUp = 0;
@@ -150,29 +148,13 @@ class ProgramRunner {
   double get progress => duration <= 0 ? 1 : (elapsed / duration).clamp(0, 1);
 
   /// Power bonus waiting for the next attack (+1.0 = +100%).
-  double get pendingPower => _pendingPower;
+  double get pendingPower => _pending.power;
 
   /// Speed bonus waiting for the next attack.
-  double get pendingSpeed => _pendingSpeed;
-
-  /// The block a loop-type block at [i] re-runs: the block
-  /// [BlockType.ticks] places before it (ループ: 1, バックトラック: 2),
-  /// wrapping around the file. Returns null if that is also a loop.
-  BlockType? loopTarget(int i) {
-    final t = loopTargetIndex(i);
-    return t == null ? null : file.blocks[t];
-  }
-
-  /// Position of the block a loop-type block at [i] re-runs, or null.
-  int? loopTargetIndex(int i) {
-    final n = file.blocks.length;
-    final back = math.max(1, file.blocks[i].ticks);
-    final t = ((i - back) % n + n) % n;
-    return file.blocks[t].isLoop ? null : t;
-  }
+  double get pendingSpeed => _pending.speed;
 
   /// Position of the block whose effect the current slot actually uses.
-  int? get _effectiveIndex => current.isLoop ? loopTargetIndex(index) : index;
+  int? get _effectiveIndex => file.effectiveIndex(index);
 
   /// The block whose effect the current slot actually uses.
   BlockType? get _effective {
@@ -198,10 +180,9 @@ class ProgramRunner {
     final eff = _effective;
     var speed = 0.0;
     if (eff != null && eff.isAction) {
-      speed = pendingSpeed;
-      _currentPower = pendingPower;
-      _currentHits = _pendingHits;
-      _dropPending();
+      _current = _pending;
+      _pending = Boost.none;
+      speed = _current.speed;
     }
     final warm = 1 + warmUp;
     duration = blockSeconds(cpuSpeed * warm, speedBonus: speed);
@@ -211,15 +192,9 @@ class ProgramRunner {
   /// ロールバック: the bonuses waiting for the next attack are lost. Returns
   /// whether there were any. The block being processed keeps its own.
   bool rollback() {
-    final had = _pendingPower != 0 || _pendingSpeed != 0 || _pendingHits != 0;
-    _dropPending();
+    final had = !_pending.isEmpty;
+    _pending = Boost.none;
     return had;
-  }
-
-  void _dropPending() {
-    _pendingPower = 0;
-    _pendingSpeed = 0;
-    _pendingHits = 0;
   }
 
   /// Called by the engine when a new floor starts.
@@ -316,9 +291,9 @@ class ProgramRunner {
       return ActionRun(
         block: eff,
         viaLoop: viaLoop,
-        powerFactor: math.max(minPowerFactor, 1 + _currentPower) * corrupt,
+        powerFactor: _current.powerTimes * corrupt,
         // Extra hits come in proportion: +1 doubles the block's own hits.
-        hits: (eff.hits + comboHits) * (1 + _currentHits),
+        hits: (eff.hits + comboHits) * _current.hitTimes,
         basePower: base,
         level: lv,
       );
@@ -349,21 +324,16 @@ class ProgramRunner {
       );
     }
     if (eff.changesCombo) return ComboBoost(eff, lv, viaLoop: viaLoop);
-    final powerBonus = eff.effect == BlockEffect.comboCharge
-        ? math.min(eff.capAt(lv), eff.perUnitAt(lv) * combo)
-        : eff.powerBonusAt(lv);
-    final speedBonus = eff.speedBonusAt(lv);
+    assert(eff.boostsNext);
     // Every copy adds up until the next attack uses the bonuses.
-    _pendingPower += powerBonus;
-    _pendingSpeed += speedBonus;
-    _pendingHits += eff.extraHits;
+    final boost = boostOf(eff, lv, combo);
+    _pending += boost;
+    final Boost(:power, :speed, :extraHits) = boost;
     final parts = [
-      if (powerBonus != 0)
-        tr('威力${_signed(powerBonus)}', 'Power ${_signed(powerBonus)}'),
-      if (speedBonus != 0)
-        tr('処理速度${_signed(speedBonus)}', 'Speed ${_signed(speedBonus)}'),
-      if (eff.extraHits != 0)
-        tr('ヒット数+${eff.extraHits * 100}%', 'Hits +${eff.extraHits * 100}%'),
+      if (power != 0) tr('威力${_signed(power)}', 'Power ${_signed(power)}'),
+      if (speed != 0) tr('処理速度${_signed(speed)}', 'Speed ${_signed(speed)}'),
+      if (extraHits != 0)
+        tr('ヒット数+${extraHits * 100}%', 'Hits +${extraHits * 100}%'),
     ];
     return BattleEvent(
       tr(
