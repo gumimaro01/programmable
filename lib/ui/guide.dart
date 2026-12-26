@@ -4,8 +4,11 @@ import '../battle/blocks.dart';
 import '../l10n/l10n.dart';
 
 class Tip {
-  const Tip(this.target, this.title, this.body);
+  const Tip(this.target, this.title, this.body, {this.figure});
   final String target, title, body;
+
+  /// Shown under the text, e.g. what icons mean.
+  final Widget? figure;
 }
 
 /// Only successful actions in the training navigator advance the lesson.
@@ -218,7 +221,10 @@ class _GuideLayerState extends State<GuideLayer> {
                   ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxHeight: (room - 18).clamp(65.0, 260.0),
+                      maxHeight: (room - 18).clamp(
+                        65.0,
+                        tip.figure == null ? 260.0 : 340.0,
+                      ),
                     ),
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -264,6 +270,10 @@ class _GuideLayerState extends State<GuideLayer> {
                               height: 1.45,
                             ),
                           ),
+                          if (tip.figure case final figure?) ...[
+                            const SizedBox(height: 6),
+                            figure,
+                          ],
                           if (!practice)
                             Row(
                               children: [

@@ -13,6 +13,7 @@ import '../battle/dps.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'block_query.dart';
+import 'boost_totals.dart';
 import 'device_case.dart';
 import 'chip_card.dart';
 import 'program_list_screen.dart';
@@ -257,7 +258,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       Expanded(
                         child: Text(
                           over
-                              ? tr('RAM超過のため実行できません', 'Over RAM, cannot run')
+                              ? tr('RAM超過で実行不可', 'Not enough RAM')
                               : tr('通常の敵・30秒平均', 'Normal enemy, 30s average'),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -267,7 +268,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      _BoostSwitch(game),
+                      BoostSwitch(game),
                     ],
                   ),
                 ],
@@ -447,9 +448,10 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
               'boost-totals',
               tr('次の攻撃の倍率', 'Boosts for the next attack'),
               tr(
-                '重ねがけの合計を行の左に出します。稲妻は威力、重なった四角はヒット数、早送りは処理速度です。明るい枠は、その攻撃にかかる倍率です。',
-                'Shows on the left what stacked chips add up to: the bolt is power, the layers are hits and the arrows are speed. A bright frame marks what an attack gets.',
+                '重ねがけの合計を行の左に出します。横の「i」を押すと、いつでもこの説明が出ます。',
+                'Shows on the left what stacked chips add up to. The "i" next to it brings this list up.',
               ),
+              figure: const BoostLegend(),
             ),
           ]),
         ],
@@ -740,39 +742,6 @@ class _ProgramRowsState extends State<_ProgramRows>
   }
 }
 
-/// 倍率: shows or hides the totals for the next attack ([_BoostTotals]).
-class _BoostSwitch extends StatelessWidget {
-  const _BoostSwitch(this.game);
-  final GameState game;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final on = game.boostTotalsOn;
-    return OutlinedButton.icon(
-      key: const Key('boost-totals'),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: on ? p.accent : p.muted,
-        side: BorderSide(color: on ? p.accent : p.line),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(0, 28),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        textStyle: const TextStyle(
-          fontFamily: appFont,
-          fontSize: Fs.caption,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      onPressed: () {
-        Sound.fx(Sfx.toggle);
-        game.setBoostTotalsOn(!on);
-      },
-      icon: Icon(on ? Icons.visibility : Icons.visibility_off, size: 16),
-      label: Text(tr('倍率', 'Boosts')),
-    );
-  }
-}
-
 /// Left end of a row: its number, and the chip plugged in there. With 倍率
 /// on, rows with a part in the next attack show its multipliers instead.
 class _RowNumber extends StatelessWidget {
@@ -788,7 +757,7 @@ class _RowNumber extends StatelessWidget {
     return SizedBox(
       width: 65,
       child: saved != null && !saved.shown.isEmpty
-          ? _BoostTotals(saved, key: Key('boost-$index'), number: _number())
+          ? BoostTotals(saved, key: Key('boost-$index'), number: _number())
           : Row(
               children: [
                 SizedBox(width: 20, child: _number()),
@@ -851,119 +820,6 @@ class _RowNumber extends StatelessWidget {
       color: Colors.white,
     ),
   );
-}
-
-/// What the next attack is multiplied by at one row: power, hits and speed,
-/// each as an icon and a number, under the [number] of the row.
-class _BoostTotals extends StatelessWidget {
-  const _BoostTotals(this.row, {super.key, required this.number});
-  final RowBoost row;
-  final Widget number;
-
-  static const _power = Color(0xffffb46b);
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final RowBoost(:shown, :total) = row;
-    final lines = [
-      if (shown.power != 0)
-        (
-          icon: Icons.bolt,
-          name: tr('威力', 'Power'),
-          times: total.powerTimes,
-          color: _power,
-        ),
-      if (shown.extraHits != 0)
-        (
-          icon: Icons.layers,
-          name: tr('ヒット数', 'Hits'),
-          times: total.hitTimes,
-          color: const Color(0xff7fdcff),
-        ),
-      if (shown.speed != 0)
-        (
-          icon: Icons.fast_forward,
-          name: tr('処理速度', 'Speed'),
-          times: total.speedTimes,
-          color: const Color(0xff9df0a8),
-        ),
-    ];
-    final size = switch (lines.length) {
-      1 => 18.0,
-      2 => 15.0,
-      _ => 12.0,
-    };
-    return Container(
-      margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.fromLTRB(3, 1, 3, 2),
-      decoration: BoxDecoration(
-        color: row.lands
-            ? Color.lerp(const Color(0xff0a1018), p.accent, .16)
-            : const Color(0xff0a1018),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(
-          color: row.lands ? p.accent : Colors.white24,
-          width: row.lands ? 1.6 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              number,
-              if (row.carried)
-                const Icon(Icons.refresh, size: 11, color: Colors.white),
-              const Spacer(),
-              // Over the power, the first line below.
-              if (row.upTo && shown.power != 0)
-                Text(
-                  tr('最大', 'max'),
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: _power,
-                  ),
-                ),
-            ],
-          ),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final line in lines)
-                  // A long number gets smaller on its own.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      children: [
-                        Icon(
-                          line.icon,
-                          size: size - 2,
-                          color: line.color,
-                          semanticLabel: line.name,
-                        ),
-                        Text(
-                          timesNumber(line.times),
-                          style: TextStyle(
-                            fontSize: size,
-                            height: 1.1,
-                            fontWeight: FontWeight.bold,
-                            color: line.color,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _InsertedChip extends StatelessWidget {
