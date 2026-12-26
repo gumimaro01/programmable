@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -19,9 +20,15 @@ final privacyPolicyUrl = Uri.parse(
   'https://gumimaro01.github.io/programmable/privacy/',
 );
 
+/// Whether the settings offer tools for testing (全チップ解放): on the web
+/// preview and in debug runs. A release build for the App Store or Google
+/// Play never has them.
+const bool hasTestTools = kIsWeb || kDebugMode;
+
 /// 設定 (spec on Notion, 6.1): sound, design, data.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.testTools = hasTestTools});
+  final bool testTools;
 
   @override
   Widget build(BuildContext context) {
@@ -253,6 +260,22 @@ class SettingsScreen extends StatelessWidget {
                       mode: LaunchMode.externalApplication,
                     ),
                   ),
+                  if (testTools) ...[
+                    const Divider(),
+                    _SectionTitle(tr('テスト用', 'For testing')),
+                    ListTile(
+                      key: const Key('unlock-all-chips'),
+                      leading: const Icon(Icons.lock_open),
+                      title: Text(tr('全チップ解放', 'Unlock all chips')),
+                      subtitle: Text(
+                        tr(
+                          '全${BlockType.values.length}種類を${GameState.testCopies}枚ずつ持てます。アプリの配信版には出ません',
+                          '${GameState.testCopies} copies of all ${BlockType.values.length} chips. Not in the released app',
+                        ),
+                      ),
+                      onTap: () => _unlockAllChips(context, game),
+                    ),
+                  ],
                   const Divider(),
                   Padding(
                     padding: EdgeInsets.all(16),
@@ -279,6 +302,42 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks first: chips cannot be locked again.
+Future<void> _unlockAllChips(BuildContext context, GameState game) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('全チップ解放', 'Unlock all chips')),
+      content: Text(
+        tr(
+          '今のデータに全種類のチップを入れます。元には戻せません。',
+          'Puts every chip into your current data. This cannot be undone.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(tr('キャンセル', 'Cancel')),
+        ),
+        TextButton(
+          key: const Key('unlock-all-ok'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(tr('解放する', 'Unlock')),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  game.unlockAllChips();
+  Sound.fx(Sfx.buy);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(content: Text(tr('全チップを解放しました', 'All chips unlocked'))),
+    );
 }
 
 class _SectionTitle extends StatelessWidget {

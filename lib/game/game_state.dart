@@ -737,6 +737,16 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Copies of each chip that [unlockAllChips] makes sure of.
+  static const testCopies = 10;
+
+  /// For testing (全チップ解放): finds every chip there is, hidden ones too,
+  /// and fills each up to [testCopies] copies.
+  void unlockAllChips() => grantBlocks([
+    for (final t in BlockType.values)
+      for (var n = ownedCount(t); n < testCopies; n++) t,
+  ]);
+
   int _nextId = 1;
 
   OwnedBlock _addOwned(BlockType t) {
