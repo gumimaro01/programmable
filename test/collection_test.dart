@@ -19,6 +19,22 @@ void main() {
       expect(group.last.secret, isTrue);
     }
   });
+  test('archive numbers run in rarity order within each category', () {
+    final entries = GameState(files: [], inventory: []).archiveEntries;
+    expect(entries.map((t) => t.archiveNo), [
+      for (var i = 1; i <= entries.length; i++) i,
+    ]);
+    for (final c in BlockCategory.values) {
+      final tiers = [
+        for (final t in entries)
+          if (t.category == c) t.rarity.index,
+      ];
+      expect(tiers, orderedEquals([...tiers]..sort()));
+    }
+    // Secrets are numbered after all of them.
+    final secrets = BlockType.values.where((t) => t.secret);
+    expect(secrets.map((t) => t.archiveNo), everyElement(greaterThan(101)));
+  });
   test('model numbers follow performance within each family', () {
     for (final k in PartKind.values) {
       final models = shopParts.where((s) => s.kind == k).toList()

@@ -163,7 +163,7 @@ Future<bool> analyzeDialog(
 
 class ChipArchive extends StatelessWidget {
   const ChipArchive({super.key});
-  String number(BlockType t) => '${t.index + 1}'.padLeft(3, '0');
+  String number(BlockType t) => '${t.archiveNo}'.padLeft(3, '0');
   Future<void> _detail(
     BuildContext context,
     GameState game,

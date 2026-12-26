@@ -1052,6 +1052,21 @@ enum BlockType {
   bool get secret => rarity == Rarity.zr;
   static final archive = values.where((t) => !t.secret).toList(growable: false);
 
+  /// Every block in the order of its 図鑑 number: by category, then from C to
+  /// XR. The secret ZR blocks come last, so finding one moves no number.
+  static final _numbered = [...values]
+    ..sort((a, b) {
+      if (a.secret != b.secret) return a.secret ? 1 : -1;
+      final category = a.category.index - b.category.index;
+      if (category != 0) return category;
+      final rarity = a.rarity.index - b.rarity.index;
+      return rarity != 0 ? rarity : a.index - b.index;
+    });
+  static final _archiveNo = {for (final (i, t) in _numbered.indexed) t: i + 1};
+
+  /// Number in the 図鑑, from 1.
+  int get archiveNo => _archiveNo[this]!;
+
   const BlockType({
     required this._label,
     required this.category,

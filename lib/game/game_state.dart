@@ -413,10 +413,14 @@ class GameState extends ChangeNotifier {
   final _fragments = <Rarity, int>{};
   static const copyCost = 5;
   int get discoveredCount => _discovered.length;
+
+  /// The 図鑑: by category, and by number (rarity order) within each.
   List<BlockType> get archiveEntries => [
     for (final category in BlockCategory.values)
-      for (final t in BlockType.values)
-        if (t.category == category && (!t.secret || discovered(t))) t,
+      ...BlockType.values
+          .where((t) => t.category == category && (!t.secret || discovered(t)))
+          .toList()
+        ..sort((a, b) => a.archiveNo - b.archiveNo),
   ];
 
   bool needsTutorial = false;
