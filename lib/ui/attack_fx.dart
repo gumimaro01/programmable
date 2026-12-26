@@ -950,6 +950,124 @@ class _Stroke {
         for (int i = 0; i < n; i++) {
           beam(Offset(0, (i - 3) * .4), head, .06);
         }
+      case AttackCue.uppercut:
+        final fist = end.translate(-.45 + flight * .45, 1.3 - flight * 1.9);
+        line(fist.translate(-.2, .85), fist, .3, alpha: .35);
+        box(fist, .5, .5, solid: true);
+        box(fist, .32, .32, color: _white);
+        arc(end, 1.1, math.pi * .75, -math.pi * .9 * flight, .11);
+      case AttackCue.windSickle:
+        for (int i = 0; i < n; i++) {
+          final k = ((t - i * .09) * 2.4).clamp(0.0, 1.0);
+          if (k <= 0 || k >= 1) continue;
+          final p = Offset(d * k, (i - 1.5) * .55 * (1 - k));
+          arc(p, .55, -1.25 + i * .2, 2.5, .14);
+          arc(p.translate(-.17, 0), .55, -1 + i * .2, 2, .06, color: _white);
+        }
+      case AttackCue.comboBreak:
+        for (final sign in [-1, 1]) {
+          for (int i = 0; i < 3; i++) {
+            c.drawOval(
+              Rect.fromCenter(
+                center: end.translate(
+                  sign * (.28 + i * .42 + impact * .75),
+                  sign * impact * (i + 1) * .32,
+                ),
+                width: .52,
+                height: i.isEven ? .36 : .16,
+              ),
+              brush(i == 0 ? _white : ink, .1, 1),
+            );
+          }
+        }
+        cut(-1.2, 1.3, width: .1);
+        if (impact > 0) shards(10);
+      case AttackCue.syncAttack:
+        for (final sign in [-1, 1]) {
+          final p = Offset(d * flight, sign * apex * 1.2);
+          beam(Offset(d * flight * .6, sign * apex * 1.1), p, .12);
+          ring(p, .3, color: _white);
+        }
+        for (int i = 0; i < 3; i++) {
+          arc(
+            end,
+            .5 + i * .32,
+            t * 8 * (i.isEven ? 1 : -1),
+            _tau * .8 * flight,
+            .08,
+            color: i == 1 ? _white : ink,
+          );
+        }
+      case AttackCue.stardust:
+        for (int i = 0; i < 14; i++) {
+          final k = ((t - i * .045) * 2.3).clamp(0.0, 1.0);
+          if (k <= 0 || k >= 1) continue;
+          final p =
+              end +
+              Offset(math.sin(i * 2.4) * 1.1, math.cos(i * 1.7) * .5) +
+              const Offset(-1.9, -2.3) * (1 - k);
+          line(p + const Offset(-.6, -.73) * (1 - k), p, .06, alpha: .6);
+          rays(p, 4, 0, .24, spin: i + t * 3, color: i % 3 == 0 ? _gold : ink);
+          dot(p, .07, color: _white);
+        }
+      case AttackCue.comboBurst:
+        for (int i = 0; i < 12; i++) {
+          final v = Offset.fromDirection(i * 2.4, 2.4 * (1 - flight) + .2);
+          beam(end + v * 1.25, end + v, .09, color: i.isEven ? ink : _gold);
+        }
+        if (impact > 0) {
+          dot(end, .4 + impact * 1.8, alpha: .4);
+          dot(end, .2 + impact, color: _white, alpha: .7);
+          shock(1 + impact * 1.6);
+          shards(24);
+        }
+      case AttackCue.rhythmHack:
+        for (int i = 0; i < 12; i++) {
+          if (i > flight * 12) break;
+          final x = d * (i + .5) / 12;
+          final h = .15 + math.sin(i * 1.9 + t * 22).abs() * .55;
+          line(
+            Offset(x, -h),
+            Offset(x, h),
+            .14,
+            color: i % 4 == 0 ? _white : ink,
+          );
+        }
+        box(end, 1.3 * flight, 1.3 * flight);
+      case AttackCue.feedback:
+        for (int i = 0; i < 6; i++) {
+          final k = (t * 1.8 + i / 6) % 1;
+          arc(
+            Offset(d * k * .8, 0),
+            .35 + k * .9,
+            -.9,
+            1.8,
+            .1,
+            color: i.isOdd ? _white : ink,
+          );
+        }
+        ring(end, .5 + math.sin(t * 40).abs() * .3, width: .1);
+      case AttackCue.beatCrash:
+        for (int i = 0; i < 4; i++) {
+          ring(end, (1.7 - i * .36) * flight, width: i == 0 ? .15 : .06);
+        }
+        dot(end, .36 * flight, color: _white);
+        dot(end, .13, color: _black);
+        for (int i = 0; i < n; i++) {
+          final k = ((t - i * .05) * 2.4).clamp(0.0, 1.0);
+          if (k <= 0 || k >= 1) continue;
+          box(
+            end * k,
+            .16,
+            .4 + 1.5 * (1 - k),
+            solid: true,
+            color: i.isEven ? ink : _gold,
+          );
+        }
+        if (impact > 0) {
+          shock(1 + impact * 1.4);
+          shards(20);
+        }
       // 補助: these gather on the own ship, so [end] is the ship itself.
       case AttackCue.followUp:
         for (int i = 0; i < 2; i++) {
@@ -1084,6 +1202,76 @@ class _Stroke {
         dot(end, .2 + .45 * flight, color: _white);
         ring(end, 1 + impact * 1.6, width: .13);
         ring(end, .8 + impact, width: .06, color: _gold);
+      case AttackCue.countUp:
+        final y = .5 - flight;
+        line(Offset(-.42, y), Offset(.42, y), .2);
+        line(Offset(0, y - .42), Offset(0, y + .42), .2);
+      case AttackCue.tempoUp:
+        for (final sign in [-1, 1]) {
+          line(Offset(sign * .62, .8), Offset(sign * .2, -.9), .1);
+        }
+        line(const Offset(-.62, .8), const Offset(.62, .8), .1);
+        final arm = Offset(math.sin(t * 16) * .9, -.8);
+        line(const Offset(0, .7), arm, .11, color: _white);
+        dot(Offset.lerp(const Offset(0, .7), arm, .62)!, .15);
+      case AttackCue.comboKeep:
+        for (final sign in [-1, 1]) {
+          final x = sign * (1.6 - flight * .65);
+          line(Offset(x, -.8), Offset(x, .8), .13);
+          for (final y in [-.8, .8]) {
+            line(Offset(x, y), Offset(x - sign * .36, y), .13);
+          }
+        }
+        dot(end, .22, color: _white);
+      case AttackCue.comboDrive:
+        poly(end, 8, .8, spin: t * 8, width: .13);
+        rays(end, 8, .8, .24, spin: t * 8, width: .16);
+        poly(end, 3, .42, spin: -t * 8, color: _white);
+      case AttackCue.comboCharge:
+        box(end, 1.9, .95);
+        box(const Offset(1.05, 0), .2, .42, solid: true);
+        for (int i = 0; i < 5; i++) {
+          if (i > flight * 5) break;
+          box(
+            Offset(-.7 + i * .35, 0),
+            .25,
+            .65,
+            solid: true,
+            color: i == 4 ? _white : ink,
+          );
+        }
+      case AttackCue.fever:
+        for (int i = 0; i < 10; i++) {
+          final hue = (i * 36 + t * 360) % 360;
+          final v = Offset.fromDirection(i * _tau / 10 + t * 3);
+          line(
+            v * .6,
+            v * (1 + flight * .9),
+            .13,
+            color: HSVColor.fromAHSV(1, hue, .6, 1).toColor(),
+          );
+        }
+        dot(end, .52, color: _white, alpha: .85);
+        for (int i = -1; i <= 1; i++) {
+          line(Offset(-.45, i * .24), Offset(.45, i * .24), .05);
+          line(Offset(i * .24, -.45), Offset(i * .24, .45), .05);
+        }
+      case AttackCue.comboInject:
+        final x = -2.2 + flight * 1.3;
+        final push = .55 * (1 - flight);
+        box(Offset(x, 0), 1.2, .55);
+        box(Offset(x + .25, 0), .6, .4, solid: true);
+        line(Offset(x + .6, 0), Offset(x + 1.2, 0), .08, color: _white);
+        line(Offset(x - .6 - push, 0), Offset(x - .6, 0), .1);
+        line(Offset(x - .6 - push, -.27), Offset(x - .6 - push, .27), .11);
+        for (int i = 0; i < 3; i++) {
+          ring(
+            end,
+            (impact - i * .18).clamp(0.0, 1.0) * 1.9,
+            width: .1,
+            color: i.isOdd ? _white : ink,
+          );
+        }
     }
     // Rarity adds layers rather than screening the entire arena in white.
     if (impact <= 0) return;

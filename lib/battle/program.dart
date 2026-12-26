@@ -8,13 +8,13 @@ class ProgramFile {
   final String name;
   final List<BlockType> blocks;
 
-  /// Fusion level (強化値, +0 to +[maxBlockLevel]) of each block, by
+  /// Fusion level (強化値, +0 to +[endlessBlockLevel]) of each block, by
   /// position. Missing entries are +0.
   final List<int> levels;
 
   /// Fusion level of the block at [i].
   int levelAt(int i) =>
-      i < levels.length ? levels[i].clamp(0, maxBlockLevel) : 0;
+      i < levels.length ? levels[i].clamp(0, endlessBlockLevel) : 0;
 
   double get totalCostGb => blocks.fold(0.0, (sum, b) => sum + b.costGb);
 

@@ -11,6 +11,7 @@ import '../battle/program.dart';
 import '../game/game_state.dart';
 import '../battle/attack_cue.dart';
 import 'attack_fx.dart';
+import 'combo_meter.dart';
 import 'cyber_space.dart';
 import 'duel.dart';
 import 'emergency.dart';
@@ -39,10 +40,14 @@ const double travelSeconds = .8;
 /// on the last floor. The battle waits until it is in place.
 const double finalEntranceSeconds = 3.6;
 
-/// Whether the battle speed is held at x1 on [floor]: the B1000 boss is
-/// fought at x1 until it has been beaten once ([bestCleared] reaches it).
-bool speedLockedOn(int floor, {required int bestCleared}) =>
-    floor == maxFloor && bestCleared < maxFloor;
+/// Whether the battle speed is held at x1 on [floor]: the B1000 boss of 表
+/// and 裏 is fought at x1 until it has been beaten once ([bestCleared]
+/// reaches it).
+bool speedLockedOn(
+  int floor, {
+  required int bestCleared,
+  Tower tower = Tower.front,
+}) => tower.isLast(floor) && bestCleared < floor;
 
 /// Live battle effects are driven by the engine’s chip and damage events.
 class BattleScreen extends StatefulWidget {
@@ -61,7 +66,6 @@ class BattleScreen extends StatefulWidget {
   /// Floor the run starts on.
   final int startFloor;
 
-  /// 表 or 裏.
   final Tower tower;
 
   /// Called once when the run ends; returns the reward. Null for debug
@@ -79,7 +83,7 @@ class _BattleScreenState extends State<BattleScreen>
   @override
   Bgm? get music => _finale != null
       ? null
-      : _floor == maxFloor
+      : widget.tower.isLast(_floor)
       ? Bgm.finalCore
       : battleMusic(rankForFloor(_floor));
 
@@ -102,6 +106,7 @@ class _BattleScreenState extends State<BattleScreen>
 
   /// Hits that made up [_damage].
   int _hits = 0;
+  final _combo = ComboShow();
   BlockType? _chip;
   bool _finished = false;
   // The inspector belongs to the battle route. It cannot intercept the
@@ -158,7 +163,8 @@ class _BattleScreenState extends State<BattleScreen>
     _attacks.clear();
     _floorLife = 1;
     // The last boss rises in slowly before the fight starts.
-    if (_engine.floor == maxFloor && _engine.state == BattleState.running) {
+    if (widget.tower.isLast(_engine.floor) &&
+        _engine.state == BattleState.running) {
       _entranceLeft = finalEntranceSeconds;
     }
     _bossAppears();
@@ -221,6 +227,7 @@ class _BattleScreenState extends State<BattleScreen>
         speedLockedOn(
           _engine.floor,
           bestCleared: game.bestClearedOn(widget.tower),
+          tower: widget.tower,
         );
   }
 
@@ -255,7 +262,7 @@ class _BattleScreenState extends State<BattleScreen>
     if (e.skillsUsed > skillsBefore) Sound.fx(Sfx.disrupt);
     if (floorBefore != e.floor || e.state == BattleState.cleared) {
       if (e.state == BattleState.cleared &&
-          e.floor == maxFloor &&
+          widget.tower.isLast(e.floor) &&
           !MediaQuery.disableAnimationsOf(context)) {
         // The last boss goes slowly: it blows up and fades, then the ship
         // takes back the control core.
@@ -331,6 +338,7 @@ class _BattleScreenState extends State<BattleScreen>
     _attacks.removeWhere((fx) => fx.progress(seconds) >= 1);
     _burst = (_burst - dt / _burstSeconds).clamp(0, 1);
     _alertTime += dt;
+    _combo.pass(dt);
     if (_finale case final before?) {
       final now = before + dt;
       _finale = now;
@@ -422,6 +430,9 @@ class _BattleScreenState extends State<BattleScreen>
       Sound.fx(Sfx.hit);
     }
     _sound(before, skillsBefore);
+    if (_combo.update(_engine.combo, _engine.comboBonus) case final fx?) {
+      Sound.fx(fx);
+    }
     setState(() {
       if (_engine.skillsUsed > skillsBefore) {
         _counter = 1;
@@ -431,7 +442,12 @@ class _BattleScreenState extends State<BattleScreen>
       } else {
         _counter =
             (_counter -
-                    dt / enemyAttackSeconds(enemyAttackTierFor(_engine.floor)))
+                    dt /
+                        enemyAttackSeconds(
+                          enemyAttackTierFor(
+                            widget.tower.sceneFloor(_engine.floor),
+                          ),
+                        ))
                 .clamp(0, 1);
       }
       if ((before != _engine.floor || _engine.state == BattleState.cleared) &&
@@ -445,10 +461,10 @@ class _BattleScreenState extends State<BattleScreen>
           ? 1
           : (_floorLife - dt / .52).clamp(0, 1);
       _hitFlash = (_hitFlash - dt * 3.3).clamp(0, 1);
-      final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
+      final damage = events.fold(0, (sum, e) => addAmounts(sum, e.damage));
       if (damage > 0 && !_holding && _finale == null) {
         _damage = damage;
-        _hits = events.where((e) => e.damage > 0).length;
+        _hits = events.fold(0, (sum, e) => sum + e.hits);
         _hitFlash = 1;
       }
     });
@@ -465,6 +481,7 @@ class _BattleScreenState extends State<BattleScreen>
     _ticker.stop();
     final game = GameScope.maybeOf(context);
     final reverseWasOpen = game?.reverseUnlocked ?? true;
+    final endlessWasOpen = game?.endlessUnlocked ?? true;
     final stockWasIn = game?.expansionUnlocked ?? true;
     final reward = widget.onRunEnd?.call(
       _engine.floor,
@@ -481,6 +498,7 @@ class _BattleScreenState extends State<BattleScreen>
         startFloor: widget.startFloor,
         tower: widget.tower,
         reverseOpened: !reverseWasOpen && game!.reverseUnlocked,
+        endlessOpened: !endlessWasOpen && game!.endlessUnlocked,
         newStock: !stockWasIn && game!.expansionUnlocked,
         goldEarned: reward?.gold,
         chipsEarned: reward?.chips,
@@ -562,7 +580,11 @@ class _BattleScreenState extends State<BattleScreen>
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'FLOOR ${floorLabel(_between ? _beatenFloor : e.floor, widget.tower)} / ${floorLabel(maxFloor, widget.tower)}',
+                                  [
+                                    'FLOOR ${floorLabel(_between ? _beatenFloor : e.floor, widget.tower)}',
+                                    if (widget.tower.lastFloor case final last?)
+                                      floorLabel(last, widget.tower),
+                                  ].join(' / '),
                                   style: const TextStyle(
                                     fontSize: Fs.title,
                                     fontWeight: FontWeight.bold,
@@ -618,6 +640,14 @@ class _BattleScreenState extends State<BattleScreen>
                                 ),
                               ),
                               Tip(
+                                'combo',
+                                tr('コンボ', 'Combo'),
+                                tr(
+                                  '敵に当てたヒットの数です。$comboStepコンボごとに、与えるダメージが${(comboBonusStep * 100).round()}%ずつ上がります（最大+${(comboBonusMax * 100).round()}%）。次の階層へ進むと0に戻ります。',
+                                  'The number of hits landed. Every $comboStep of them add ${(comboBonusStep * 100).round()}% to your damage (up to +${(comboBonusMax * 100).round()}%). It goes back to 0 on the next floor.',
+                                ),
+                              ),
+                              Tip(
                                 'battle-controls',
                                 tr('速度と帰還', 'Speed and return'),
                                 tr(
@@ -661,8 +691,8 @@ class _BattleScreenState extends State<BattleScreen>
                           key: const Key('battle-hp'),
                           label: tr('敵HP', 'Enemy HP'),
                           valueText: _between
-                              ? '0 / $_beatenMaxHp'
-                              : '${e.enemyHp} / ${e.enemyMaxHp}',
+                              ? '0 / ${shortNumber(_beatenMaxHp)}'
+                              : '${shortNumber(e.enemyHp)} / ${shortNumber(e.enemyMaxHp)}',
                           value: _between || e.enemyMaxHp == 0
                               ? 0
                               : e.enemyHp / e.enemyMaxHp,
@@ -675,9 +705,10 @@ class _BattleScreenState extends State<BattleScreen>
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              ReverseTint(
-                                on: widget.tower == Tower.reverse,
+                              TowerTint(
+                                widget.tower,
                                 child: Duel(
+                                  tower: widget.tower,
                                   defeated: _travelling
                                       ? _beatenFloor
                                       : _defeated,
@@ -712,6 +743,7 @@ class _BattleScreenState extends State<BattleScreen>
                                   entrance: _entering ? _entrance : null,
                                 ),
                               ),
+                              ComboMeter(_combo),
                               Align(
                                 alignment: const Alignment(-1, .78),
                                 child: FractionallySizedBox(

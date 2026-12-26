@@ -9,7 +9,9 @@ import '../game/catalog.dart';
 import 'theme.dart';
 import 'chip_card.dart';
 import '../l10n/l10n.dart';
+import '../l10n/numbers.dart';
 
+export '../l10n/numbers.dart';
 export 'theme.dart';
 
 /// Extra space kept below the system's bottom inset on phones with rounded
@@ -442,17 +444,6 @@ String goldText(int gold) => 'G ${withCommas(gold)}';
 String chipText(int chips) =>
     tr('メタル ${withCommas(chips)}', 'Metal ${withCommas(chips)}');
 
-/// [n] with thousands separators, e.g. "18,000".
-String withCommas(int n) {
-  final s = n.toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
-    buf.write(s[i]);
-  }
-  return buf.toString();
-}
-
 /// Small bordered tag, e.g. "攻撃" or "SR". [color] defaults to the ink
 /// colour; [inverted] draws it for use on the accent colour.
 class Tag extends StatelessWidget {
@@ -617,7 +608,9 @@ class BlockCard extends StatelessWidget {
                           children: [
                             if (level > 0)
                               Text(
-                                tr('強化+$level ', 'Lv+$level '),
+                                level < 1000
+                                    ? tr('強化+$level ', 'Lv+$level ')
+                                    : '${shortLevel(level)} ',
                                 style: TextStyle(
                                   fontSize: Fs.caption,
                                   fontWeight: FontWeight.bold,
@@ -747,8 +740,8 @@ class BlockDetailBody extends StatelessWidget {
                       child: Text(
                         level > 0
                             ? tr(
-                                '${type.label} 強化+$level',
-                                '${type.label} Lv+$level',
+                                '${type.label} 強化+${withCommas(level)}',
+                                '${type.label} Lv+${withCommas(level)}',
                               )
                             : type.label,
                         style: const TextStyle(

@@ -32,6 +32,10 @@ class CodeListScreen extends StatefulWidget {
 class _CodeListScreenState extends State<CodeListScreen> {
   BlockQuery _query = const BlockQuery();
   CardKind? _selected;
+
+  /// 一括解析: the copies picked so far, while the list is open for picking.
+  /// Tapping a chip then picks it instead of opening its detail.
+  BulkPicks? _picks;
   OverlayEntry? _notice;
   final _scroll = ScrollController();
 
@@ -55,23 +59,66 @@ class _CodeListScreenState extends State<CodeListScreen> {
     super.didUpdateWidget(old);
     if (old.active && !widget.active) {
       _selected = null;
+      _picks = null;
       // The overlay cannot change while the tree is building.
       WidgetsBinding.instance.addPostFrameCallback((_) => _clear());
     }
   }
 
-  Future<void> _analyze(GameState game, CardKind card) async {
-    if (game.analyzable(card.type, card.level) == 0) {
-      _notify(
-        !game.fragmentTiers.contains(card.type.rarity)
-            ? tr('合成限定チップは解析できません。', 'Synthesis-only chips cannot be analyzed.')
-            : tr(
-                'プログラムで使用中のチップは解析できません。プログラムから外すと解析できます。',
-                'Chips used in a program cannot be analyzed. Take it out of the program first.',
-              ),
-      );
+  /// Whether [card] can be analyzed; says why not if it cannot.
+  bool _canAnalyze(GameState game, CardKind card) {
+    if (game.analyzable(card.type, card.level) > 0) return true;
+    _notify(
+      !game.fragmentTiers.contains(card.type.rarity)
+          ? tr('合成限定チップは解析できません。', 'Synthesis-only chips cannot be analyzed.')
+          : tr(
+              'プログラムで使用中のチップは解析できません。プログラムから外すと解析できます。',
+              'Chips used in a program cannot be analyzed. Take it out of the program first.',
+            ),
+    );
+    return false;
+  }
+
+  /// 一括解析: a tap picks a chip or lets it go again.
+  void _togglePick(GameState game, CardKind card) {
+    final picks = _picks!;
+    if (picks[card] == 0 && !_canAnalyze(game, card)) {
+      Sound.fx(Sfx.error);
       return;
     }
+    Sound.fx(Sfx.toggle);
+    setState(() {
+      if (picks[card] > 0) {
+        picks.set(card, 0);
+      } else {
+        picks.pick(game, card);
+      }
+    });
+  }
+
+  Future<void> _analyzePicks(GameState game) async {
+    final picks = _picks!;
+    if (!await confirmBulkAnalyze(context, game, picks) || !mounted) return;
+    final done = game.analyzeMany(picks.counts);
+    Sound.fx(done ? Sfx.fuse : Sfx.error);
+    if (!done) return;
+    setState(() => _picks = null);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              '${picks.total}枚を解析しました　${gainText(picks.gain)}',
+              'Analyzed ${picks.total} chips  ${gainText(picks.gain)}',
+            ),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _analyze(GameState game, CardKind card) async {
+    if (!_canAnalyze(game, card)) return;
     PracticeScope.done(context, 'analyze-chip');
     final done = await analyzeDialog(context, game, card.type, card.level);
     if (done && mounted) _closeDetail();
@@ -88,7 +135,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
           .copiesAt(type, level)
           .any((b) => game.fileUsing(b.id) != null);
       _notify(
-        inUse && level < maxBlockLevel
+        inUse && level < game.levelCapOf(type)
             ? tr(
                 '使用中のチップは素材にできません。同じ強化値以下の未使用チップがもう1枚必要です。',
                 'Chips in use cannot be material. You need another unused copy at the same level or lower.',
@@ -99,11 +146,12 @@ class _CodeListScreenState extends State<CodeListScreen> {
     }
     _clear();
     PracticeScope.done(context, 'fuse-chip');
-    if (!await confirmFusion(context, game, type, level) || !mounted) return;
-    if (game.fuseCard(type, level) != null) return;
+    final count = await confirmFusion(context, game, type, level);
+    if (count == null || !mounted) return;
+    if (game.fuseCard(type, level, count: count) != null) return;
     Sound.fx(Sfx.fuse);
     PracticeScope.done(context, 'fuse-ok');
-    final fused = (type: type, level: level + 1);
+    final fused = (type: type, level: level + count);
     setState(() {
       _selected = null;
       _fused = fused;
@@ -113,7 +161,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
       }
     });
     _scrollToFused();
-    await showFusionResult(context, game, type, level);
+    await showFusionResult(context, game, type, level, count);
     if (mounted) PracticeScope.done(context, 'fusion-closed');
   }
 
@@ -191,7 +239,8 @@ class _CodeListScreenState extends State<CodeListScreen> {
     final query = _query.copyWith(sort: game.listSort);
     final cards = query.apply(game);
     final selected = _selected;
-    return Column(
+    final picks = _picks;
+    final list = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ScreenHeader(
@@ -225,8 +274,8 @@ class _CodeListScreenState extends State<CodeListScreen> {
               'bulk-analyze',
               tr('一括解析', 'Bulk analysis'),
               tr(
-                '何種類ものチップを、種類ごとに枚数を決めてまとめて解析できます。',
-                'Analyze many kinds of chips at once, choosing how many of each.',
+                'チップをタップして選び、−と+で枚数を決めて、何種類でもまとめて解析できます。',
+                'Tap chips to pick them, set how many with − and +, and analyze them all at once.',
               ),
             ),
             Tip(
@@ -271,45 +320,75 @@ class _CodeListScreenState extends State<CodeListScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              OutlinedButton(
-                key: const Key('bulk-analyze'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+              if (picks != null)
+                OutlinedButton(
+                  key: const Key('bulk-cancel'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  onPressed: () => setState(() => _picks = null),
+                  child: Text(tr('やめる', 'Cancel')),
+                )
+              else ...[
+                OutlinedButton(
+                  key: const Key('bulk-analyze'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  onPressed: () {
+                    _closeDetail();
+                    setState(() => _picks = BulkPicks());
+                  },
+                  child: Text(tr('一括解析', 'Analyze')),
                 ),
-                onPressed: () {
-                  _closeDetail();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const BulkAnalyzeScreen(),
-                    ),
-                  );
-                },
-                child: Text(tr('一括解析', 'Analyze')),
-              ),
-              const SizedBox(width: 6),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                const SizedBox(width: 6),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  icon: const Icon(Icons.auto_awesome, size: 16),
+                  key: const Key('synthesize'),
+                  label: Text(tr('合成', 'Synthesize')),
+                  onPressed: () {
+                    _closeDetail();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SynthesisScreen(),
+                      ),
+                    );
+                  },
                 ),
-                icon: const Icon(Icons.auto_awesome, size: 16),
-                key: const Key('synthesize'),
-                label: Text(tr('合成', 'Synthesize')),
-                onPressed: () {
-                  _closeDetail();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const SynthesisScreen()),
-                  );
-                },
-              ),
+              ],
             ],
           ),
         ),
+        if (picks != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Wrap(
+              children: [
+                TextButton(
+                  key: const Key('bulk-spares'),
+                  onPressed: () {
+                    Sound.fx(Sfx.toggle);
+                    setState(() => picks.pickSpares(game, cards));
+                  },
+                  child: Text(tr('1枚残して余りを選択', 'Pick spares, keep one each')),
+                ),
+                TextButton(
+                  key: const Key('bulk-clear'),
+                  onPressed: picks.isEmpty ? null : () => setState(picks.clear),
+                  child: Text(tr('選択をクリア', 'Clear')),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: cards.isEmpty
               ? Center(
                   child: Text(
                     game.cardKinds.isEmpty
-                        ? 'チップがありません'
+                        ? tr('チップがありません', 'No chips')
                         : tr('条件に合うチップがありません', 'No chips match'),
                     style: TextStyle(color: p.muted),
                   ),
@@ -347,21 +426,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                               ))
                                 KeyedSubtree(
                                   key: c == _fused ? _fusedKey : null,
-                                  child: ChipCard(
-                                    raised: true,
-                                    key: Key('chip-${c.type.name}-${c.level}'),
-                                    type: c.type,
-                                    count: game.ownedCountAt(c.type, c.level),
-                                    level: c.level,
-                                    selected: c == selected,
-                                    onTap: () {
-                                      setState(() => _selected = c);
-                                      PracticeScope.done(
-                                        context,
-                                        'chip-${c.type.name}-${c.level}',
-                                      );
-                                    },
-                                  ),
+                                  child: _card(game, c),
                                 ),
                             ],
                           ),
@@ -370,6 +435,8 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   ),
                 ),
         ),
+        if (picks != null)
+          BulkAnalyzeBar(picks: picks, onAnalyze: () => _analyzePicks(game)),
         if (selected != null &&
             game.ownedCountAt(selected.type, selected.level) > 0)
           ConstrainedBox(
@@ -395,6 +462,53 @@ class _CodeListScreenState extends State<CodeListScreen> {
           ),
       ],
     );
+    // The system's back button leaves the picking first.
+    return PopScope<void>(
+      canPop: picks == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _picks = null);
+      },
+      child: list,
+    );
+  }
+
+  /// One card of the list. While picking for 一括解析 a picked one has its
+  /// count with − and + on it, and those that cannot be analyzed are dim.
+  Widget _card(GameState game, CardKind c) {
+    final id = '${c.type.name}-${c.level}';
+    final picks = _picks;
+    final card = ChipCard(
+      raised: true,
+      key: Key('chip-$id'),
+      type: c.type,
+      count: game.ownedCountAt(c.type, c.level),
+      level: c.level,
+      selected: picks != null ? picks[c] > 0 : c == _selected,
+      onTap: () {
+        if (picks != null) {
+          _togglePick(game, c);
+          return;
+        }
+        setState(() => _selected = c);
+        PracticeScope.done(context, 'chip-$id');
+      },
+    );
+    if (picks == null) return card;
+    final cap = game.analyzable(c.type, c.level);
+    if (cap == 0) return Opacity(opacity: .35, child: card);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        card,
+        if (picks[c] > 0)
+          PickStepper(
+            id: id,
+            count: picks[c],
+            cap: cap,
+            onChanged: (n) => setState(() => picks.set(c, n)),
+          ),
+      ],
+    );
   }
 }
 
@@ -414,9 +528,8 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final target = game.cardFusionTarget(type, level);
-    final material = target == null ? null : game.fusionMaterial(type, target);
-    final maxed = level >= maxBlockLevel;
+    final materials = game.cardFusionLevels(type, level);
+    final cap = game.levelCapOf(type);
     return BlockDetailBody(
       onClose: onClose,
       type: type,
@@ -432,17 +545,26 @@ class _Detail extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  maxed
+                  level >= cap
                       ? tr(
-                          '強化合成（最大 +$maxBlockLevel）',
-                          'Level up (max +$maxBlockLevel)',
+                          '強化合成（最大 +${withCommas(cap)}）',
+                          'Level up (max +${withCommas(cap)})',
                         )
-                      : material == null
-                      ? tr('強化合成　+${level + 1}へ', 'Level up to +${level + 1}')
-                      : tr(
-                          '強化合成　+${level + 1}へ（+${material.level}を1枚消費）',
-                          'Level up to +${level + 1} (uses one +${material.level})',
-                        ),
+                      : switch (materials.length) {
+                          0 => tr(
+                            '強化合成　+${level + 1}へ',
+                            'Level up to +${level + 1}',
+                          ),
+                          1 => tr(
+                            '強化合成　+${level + 1}へ（+${materials.single}を1枚消費）',
+                            'Level up to +${level + 1} (uses one +${materials.single})',
+                          ),
+                          // How many to use is picked in the preview.
+                          final n => tr(
+                            '強化合成　最大+${level + n}へ（素材$n枚）',
+                            'Level up to +${level + n} at most ($n spare)',
+                          ),
+                        },
                 ),
               ),
             ),

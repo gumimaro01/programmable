@@ -77,6 +77,15 @@ enum Sfx {
   victory,
   defeat,
 
+  /// The combo's damage bonus going up, a little higher each time, and the
+  /// milestones: every 100 hits, and 1000.
+  comboUp1,
+  comboUp2,
+  comboUp3,
+  comboUp4,
+  comboBig,
+  comboMax,
+
   attackNormalAttack(AttackCue.normalAttack),
   attackJab(AttackCue.jab),
   attackRapidShot(AttackCue.rapidShot),
@@ -188,7 +197,23 @@ enum Sfx {
   attackOmegaCode(AttackCue.omegaCode),
   attackBigBang(AttackCue.bigBang),
   attackGenesisEngine(AttackCue.genesisEngine),
-  attackCoreOfAll(AttackCue.coreOfAll);
+  attackCoreOfAll(AttackCue.coreOfAll),
+  attackUppercut(AttackCue.uppercut),
+  attackWindSickle(AttackCue.windSickle),
+  attackComboBreak(AttackCue.comboBreak),
+  attackSyncAttack(AttackCue.syncAttack),
+  attackStardust(AttackCue.stardust),
+  attackComboBurst(AttackCue.comboBurst),
+  attackRhythmHack(AttackCue.rhythmHack),
+  attackFeedback(AttackCue.feedback),
+  attackBeatCrash(AttackCue.beatCrash),
+  attackCountUp(AttackCue.countUp),
+  attackTempoUp(AttackCue.tempoUp),
+  attackComboKeep(AttackCue.comboKeep),
+  attackComboDrive(AttackCue.comboDrive),
+  attackComboCharge(AttackCue.comboCharge),
+  attackFever(AttackCue.fever),
+  attackComboInject(AttackCue.comboInject);
 
   const Sfx([this.cue]);
   final AttackCue? cue;
@@ -381,6 +406,26 @@ void _sparkle(
     );
   }
 }
+
+/// One step up of the combo's damage bonus: two quick glints from [note].
+(double, double, void Function(Track)) _comboUp(int note) => (
+  0.5,
+  0.3,
+  (t) {
+    for (final (i, n) in [note, note + 7].indexed) {
+      t.bell(i * 0.05, midiHz(n), amp: 0.2, decay: 0.07, ratio: 2, index: 1.4);
+      t.note(
+        i * 0.05,
+        midiHz(n),
+        hold: 0.02,
+        amp: 0.07,
+        wave: Wave.square,
+        cutoff: 5200,
+        env: _blip,
+      );
+    }
+  },
+);
 
 void _whoosh(
   Track t,
@@ -1250,6 +1295,48 @@ final Map<Sfx, _Def> _sfx = {
         wave: Wave.triangle,
         env: const Env(attack: 0.003, decay: 1, sustain: 1, release: 0.03),
       );
+    },
+  ),
+  Sfx.comboUp1: _comboUp(79),
+  Sfx.comboUp2: _comboUp(81),
+  Sfx.comboUp3: _comboUp(84),
+  Sfx.comboUp4: _comboUp(86),
+  Sfx.comboBig: (
+    1.0,
+    0.5,
+    (t) {
+      _whoosh(t, 0, 0.09, from: 900, to: 9000, amp: 0.3);
+      t.kick(0.09, amp: 0.45, from: 190, to: 52);
+      _chord(
+        t,
+        0.09,
+        [72, 76, 79, 84],
+        hold: 0.16,
+        amp: 0.13,
+        cutoff: 5200,
+        release: 0.3,
+      );
+      _arp(t, [84, 88, 91, 96], 0.045, at: 0.1, amp: 0.13, decay: 0.16);
+    },
+  ),
+  Sfx.comboMax: (
+    1.8,
+    0.6,
+    (t) {
+      _whoosh(t, 0, 0.12, from: 600, to: 10000, amp: 0.35);
+      t.kick(0.12, amp: 0.6, from: 210, to: 42);
+      t.kick(0.3, amp: 0.45, from: 210, to: 42);
+      _chord(
+        t,
+        0.12,
+        [60, 67, 72, 76, 79, 84],
+        hold: 0.5,
+        amp: 0.12,
+        cutoff: 6000,
+        release: 0.6,
+      );
+      _arp(t, [79, 84, 88, 91, 96, 100], 0.055, at: 0.13, decay: 0.3);
+      _sparkle(t, 0.45, 0.7, 12, seed: 23);
     },
   ),
   Sfx.victory: (

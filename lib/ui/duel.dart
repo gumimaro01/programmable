@@ -12,6 +12,7 @@ import 'enemy_painter.dart';
 import 'finale.dart';
 import 'theme.dart';
 import '../l10n/l10n.dart';
+import '../l10n/numbers.dart';
 
 /// How much bigger the B1000 boss is drawn than the other bosses.
 const double finalBossScale = 1.32;
@@ -21,6 +22,7 @@ class Duel extends StatelessWidget {
   const Duel({
     super.key,
     required this.floor,
+    this.tower = Tower.front,
     required this.shields,
     required this.attacks,
     this.defeated = 0,
@@ -68,6 +70,9 @@ class Duel extends StatelessWidget {
   final int defeated;
   final double burst;
   final int floor, damage, hits, shields;
+
+  /// The side [floor] is on; it decides the floor that is drawn.
+  final Tower tower;
   final List<AttackFx> attacks;
   final EnemyRank rank;
   final BlockType? chip;
@@ -80,9 +85,10 @@ class Duel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-
+    final scene = tower.sceneFloor(floor);
+    final beaten = tower.sceneFloor(defeated);
     final sector = arenaDepthFor(
-      travel != null && travel! < .5 && defeated > 0 ? defeated : floor,
+      travel != null && travel! < .5 && defeated > 0 ? beaten : scene,
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -93,7 +99,7 @@ class Duel extends StatelessWidget {
             key: const Key('duel'),
             painter: _Arena(
               context.pal,
-              floor,
+              scene,
               rank,
               still ? 0 : time,
               still ? 0 : hit,
@@ -104,7 +110,7 @@ class Duel extends StatelessWidget {
               chip,
               shields,
               still ? const [] : attacks,
-              defeated,
+              beaten,
               still ? 0 : burst,
               dissolve,
               still ? const [] : ripples,
@@ -192,7 +198,7 @@ class Duel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '−$damage',
+                      '−${shortNumber(damage)}',
                       key: const Key('hit-value'),
                       style: const TextStyle(
                         color: Colors.white,
@@ -203,7 +209,7 @@ class Duel extends StatelessWidget {
                     ),
                     if (hits > 1)
                       Text(
-                        '$hits HIT',
+                        '${withCommas(hits)} HIT',
                         key: const Key('hit-count'),
                         style: const TextStyle(
                           color: Color(0xffffe08a),
@@ -737,7 +743,11 @@ class FloorFlash extends StatelessWidget {
           child: Opacity(
             opacity: still ? 1 : math.min(1, life * 4),
             child: Container(
-              width: tower == Tower.reverse ? 176 : 134,
+              width: switch (tower) {
+                Tower.front => 134,
+                Tower.reverse => 176,
+                Tower.endless => 210,
+              },
               padding: const EdgeInsets.symmetric(vertical: 2),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -751,16 +761,18 @@ class FloorFlash extends StatelessWidget {
                 ),
                 border: Border.symmetric(horizontal: BorderSide(color: aqua)),
               ),
-              child: Text(
-                floorLabel(floor, tower),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 27,
-                  fontStyle: FontStyle.italic,
-                  fontWeight: FontWeight.w900,
-                  height: 1.2,
-                  color: Colors.white,
-                  shadows: [Shadow(color: aqua, blurRadius: 16)],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  floorLabel(floor, tower),
+                  style: const TextStyle(
+                    fontSize: 27,
+                    fontStyle: FontStyle.italic,
+                    fontWeight: FontWeight.w900,
+                    height: 1.2,
+                    color: Colors.white,
+                    shadows: [Shadow(color: aqua, blurRadius: 16)],
+                  ),
                 ),
               ),
             ),

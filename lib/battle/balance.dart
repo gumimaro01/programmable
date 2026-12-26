@@ -17,25 +17,41 @@ const double floorTimeLimit = 30.0;
 
 /// How a floor is shown to the player. The story goes underground, so
 /// floors read as basement levels: B1, B2 … B1000.
-/// The reverse side marks its floors: 裏B1 … 裏B1000.
+/// The other sides mark their floors: 裏B1 … 裏B1000, 無限B1 …
 String floorLabel(int floor, [Tower tower = Tower.front]) => switch (tower) {
   Tower.front => 'B$floor',
   Tower.reverse => tr('裏B$floor', 'Rev B$floor'),
+  Tower.endless => tr('無限B$floor', 'End B$floor'),
 };
 
-/// The two sides of cyberspace. 裏 opens once 表's B1000 has been cleared
-/// and keeps its own records: the same 1000 floors with far tougher enemies
-/// ([reverseHpMultiplier]), one more disruption skill, and better rewards.
+/// The sides of cyberspace, each with its own records. Clearing B1000 of one
+/// opens the next.
+/// - 裏: the same 1000 floors with far tougher enemies
+///   ([reverseHpMultiplierAt]), one more disruption skill, better rewards.
+/// - 無限: no last floor. Enemies keep growing ([endlessHpGrowth]), and chips
+///   can be fused past +[maxBlockLevel].
 enum Tower {
   front('表'),
-  reverse('裏');
+  reverse('裏'),
+  endless('無限');
 
   const Tower(this._label);
   final String _label;
   String get label => trData(_label);
+
+  /// The floor that ends it, or null when it never ends.
+  int? get lastFloor => this == endless ? null : maxFloor;
+
+  /// Whether [floor] is the one that ends it.
+  bool isLast(int floor) => floor == lastFloor;
+
+  /// The floor whose enemy and scenery are drawn on [floor]: 無限 goes round
+  /// the 1000 floors again and again.
+  int sceneFloor(int floor) =>
+      this == endless && floor > 0 ? (floor - 1) % maxFloor + 1 : floor;
 }
 
-/// Highest floor (spec: 1000).
+/// Highest floor of 表 and 裏 (spec: 1000).
 const int maxFloor = 1000;
 
 /// Start floors unlock in steps of this many floors.
@@ -43,15 +59,14 @@ const int startFloorStep = 10;
 
 /// Floors a run can start from: 1F always, and each multiple of
 /// [startFloorStep] once the player has gone past it (reached a higher floor).
-List<int> startFloorOptionsFor(int bestFloor) => [
-  1,
-  for (
-    var f = startFloorStep;
-    f < maxFloor && f < bestFloor;
-    f += startFloorStep
-  )
-    f,
-];
+List<int> startFloorOptionsFor(int bestFloor, [Tower tower = Tower.front]) {
+  final last = tower.lastFloor ?? bestFloor;
+  return [
+    1,
+    for (var f = startFloorStep; f < last && f < bestFloor; f += startFloorStep)
+      f,
+  ];
+}
 
 enum EnemyRank {
   normal(''),
@@ -105,25 +120,46 @@ const double enemyHpLateExponent = 2;
 const double midBossHpMultiplier = 3.0;
 const double bossHpMultiplier = 8.0;
 
-/// Enemy HP on the reverse side, as a multiple of the same front floor
-/// (spec 5.6), at the top floors.
+/// Enemy HP on the reverse side, as a multiple of the same front floor (spec
+/// 5.6): x[reverseHpMultiplier] on 裏B1 and x[reverseHpGrowth] more every 100
+/// floors (裏B101 x25, 裏B501 x977, 裏B1000 x94,496).
+///
+/// 裏B1000 (27.2 billion HP) is set by the strongest programs a full rig can
+/// run (78 chips, 384GB, GPU x2): one attack at the end of dozens of power
+/// and extra hit MODs. Before the time is up (72 seconds with タイムリープ +10)
+/// they deal
+/// - 19 billion with chips up to XR, all at +10: not enough;
+/// - 32 billion with a ZR attack at +10 and mostly SSR and XR MODs: that
+///   clears it with 5 to 10 seconds left;
+/// - 100 billion with nothing but UR and ZR at +10, some 800 of them.
+/// See test/reverse_tower_test.dart.
 const double reverseHpMultiplier = 10;
-
-/// What the multiplier has grown by at B1000, with the square of the depth:
-/// x20 at B500, x50 at B1000. 裏B1000 has 14,374,200 HP: the gear from before
-/// 裏 stops at B600-B900 even at +10, and the new stock (a GPU, bigger parts,
-/// fused ZR or UR chips) is what gets there (test/reverse_tower_test.dart).
-const double reverseHpDeepening = 40;
+const double reverseHpGrowth = 2.5;
 
 /// HP multiplier of [floor] on the reverse side.
 double reverseHpMultiplierAt(int floor) =>
-    reverseHpMultiplier + reverseHpDeepening * math.pow(floor / maxFloor, 2);
+    reverseHpMultiplier * math.pow(reverseHpGrowth, (floor - 1) / 100);
+
+/// 無限: HP of a normal enemy on its first floor, about that of 裏B700, and
+/// how many times more it gets every 100 floors. A program that just cleared
+/// 裏B1000 gets to about 無限B500.
+const double endlessHpBase = 100000000;
+const double endlessHpGrowth = 2;
 
 /// Enemy HP for a floor, x3 for mid-bosses and x8 for big bosses, and
-/// x[reverseHpMultiplier] on the reverse side.
+/// x[reverseHpMultiplierAt] on the reverse side. 無限 has a curve of its own.
 /// Examples: 1F 60, 10F mid-boss 517, 20F mid-boss 673, 100F boss 6,692,
 /// 995F 35,504, 1000F boss 287,484.
 int enemyHpForFloor(int floor, [Tower tower = Tower.front]) {
+  final mult = switch (rankForFloor(floor)) {
+    EnemyRank.normal => 1.0,
+    EnemyRank.midBoss => midBossHpMultiplier,
+    EnemyRank.boss => bossHpMultiplier,
+  };
+  if (tower == Tower.endless) {
+    final growth = math.pow(endlessHpGrowth, (floor - 1) / 100);
+    return toAmount(endlessHpBase * growth * mult);
+  }
   final late =
       1 +
       enemyHpLateBoost *
@@ -134,16 +170,38 @@ int enemyHpForFloor(int floor, [Tower tower = Tower.front]) {
           early +
           enemyHpScale * math.pow(floor - 1, enemyHpExponent)) *
       late;
-  final mult = switch (rankForFloor(floor)) {
-    EnemyRank.normal => 1.0,
-    EnemyRank.midBoss => midBossHpMultiplier,
-    EnemyRank.boss => bossHpMultiplier,
-  };
   final front = (base * mult).round();
   return tower == Tower.reverse
       ? (front * reverseHpMultiplierAt(floor)).round()
       : front;
 }
+
+/// Largest enemy HP and damage: near the limit of a 64-bit integer. Sums stay
+/// at it instead of running over ([addAmounts]).
+const int maxAmount = 9000000000000000000;
+
+/// [amount] as a whole number, at most [maxAmount].
+int toAmount(double amount) => amount >= maxAmount ? maxAmount : amount.round();
+
+/// [a] + [b], at most [maxAmount]. Neither may be negative.
+int addAmounts(int a, int b) => a >= maxAmount - b ? maxAmount : a + b;
+
+// ---- コンボ -------------------------------------------------------------------
+
+/// Every hit that lands adds 1 to the combo, damage over time included. Each
+/// [comboStep] of them raise the damage of every hit by [comboBonusStep], up
+/// to +[comboBonusMax] (at 1000). It starts again on every floor.
+///
+/// Kept low on purpose: a program of single heavy hits lands 30-60 of them in
+/// a 30 second boss fight (+2-6% at the end), one of many small hits a few
+/// hundred.
+const int comboStep = 20;
+const double comboBonusStep = 0.02;
+const double comboBonusMax = 1.0;
+
+/// Damage bonus with [combo] hits held (+0.1 = +10%).
+double comboBonusFor(int combo) =>
+    math.min(comboBonusMax, comboBonusStep * (combo ~/ comboStep));
 
 // ---- 妨害スキル (boss disruption, spec 4.3) ----------------------------------
 //
@@ -164,8 +222,8 @@ enum DisruptSkill {
   /// one more block and restarts the timer for all of them.
   corrupt('データ破損'),
 
-  /// 裏 big bosses only: every support effect saved up for the next attack
-  /// is lost. Hits builds that stack many boosts onto one attack.
+  /// Big bosses past the front only: every support effect saved up for the
+  /// next attack is lost. Hits builds that stack many boosts onto one attack.
   rollback('ロールバック');
 
   const DisruptSkill(this._label);
@@ -233,15 +291,15 @@ String disruptDetail(DisruptSkill s) => switch (s) {
     'The targeted attack or special chip loses ${_percentLess(corruptPowerFactor)}% power for ${_secs(corruptSeconds)}s. Repeats hit more chips.',
   ),
   DisruptSkill.rollback => tr(
-    '次の攻撃・特殊のために溜めた補助チップの効果が、すべて消えます。裏の大ボスだけが使います。',
-    'Every support effect saved up for the next attack or special is lost. Only big bosses on the reverse side use it.',
+    '次の攻撃・特殊のために溜めた補助チップの効果が、すべて消えます。裏と無限の大ボスだけが使います。',
+    'Every support effect saved up for the next attack or special is lost. Only big bosses on the reverse and endless sides use it.',
   ),
 };
 
 /// Skills the boss on [floor] uses, in order; it repeats the list. Normal
 /// floors have none. Each mid-boss uses one skill (10F フリーズ, 20F
 /// クロックダウン, 30F データ破損, 40F フリーズ...). Big bosses use all three
-/// in turn. On the reverse side mid-bosses use two, and big bosses add
+/// in turn. Past the front (裏, 無限) mid-bosses use two, and big bosses add
 /// ロールバック.
 List<DisruptSkill> bossSkillsFor(int floor, [Tower tower = Tower.front]) {
   const basic = [
@@ -249,15 +307,15 @@ List<DisruptSkill> bossSkillsFor(int floor, [Tower tower = Tower.front]) {
     DisruptSkill.clockDown,
     DisruptSkill.corrupt,
   ];
-  final reverse = tower == Tower.reverse;
+  final hard = tower != Tower.front;
   final i = floor ~/ 10 - 1;
   return switch (rankForFloor(floor)) {
     EnemyRank.normal => const [],
     EnemyRank.midBoss => [
       basic[i % basic.length],
-      if (reverse) basic[(i + 1) % basic.length],
+      if (hard) basic[(i + 1) % basic.length],
     ],
-    EnemyRank.boss when reverse => const [
+    EnemyRank.boss when hard => const [
       DisruptSkill.freeze,
       DisruptSkill.rollback,
       DisruptSkill.clockDown,

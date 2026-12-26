@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:programmable/battle/balance.dart';
 import 'package:programmable/battle/battle_engine.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/battle/hardware.dart';
@@ -18,12 +19,15 @@ import 'package:programmable/ui/theme.dart';
 const levels = [0, 1, 5, maxBlockLevel];
 
 /// The number after [before] in the Japanese text of [b].
-int promised(BlockType b, int level, String before) {
+double promisedAmount(BlockType b, int level, String before) {
   final text = blockDescription(b, level);
-  final m = RegExp('${RegExp.escape(before)}(\\d+)').firstMatch(text);
+  final m = RegExp('${RegExp.escape(before)}([\\d.]+)').firstMatch(text);
   expect(m, isNotNull, reason: '「$before」 in $text');
-  return int.parse(m!.group(1)!);
+  return double.parse(m!.group(1)!);
 }
+
+int promised(BlockType b, int level, String before) =>
+    promisedAmount(b, level, before).toInt();
 
 /// A battle on an enemy that does not fall, with [b] at [level] and the rest
 /// of the program at +0.
@@ -58,8 +62,17 @@ List<int> damages(List<BattleEvent> events) => [
     if (e.damage > 0) e.damage,
 ];
 
+/// Damage of the first volley of [b] with [combo] hits before it.
+int withCombo(BlockType b, int level, int combo) =>
+    damages((battle([b], b, level)..combo = combo).tick(.5)).single;
+
 Iterable<BlockType> withEffect(BlockEffect effect) =>
     BlockType.values.where((b) => b.effect == effect);
+
+final comboPowered = [
+  ...withEffect(BlockEffect.combo),
+  ...withEffect(BlockEffect.comboSpend),
+];
 
 void main() {
   setUpAll(() async {
@@ -78,10 +91,12 @@ void main() {
         // Not the first hit of the floor, on a normal enemy at 60% HP, in the
         // middle of the time limit, in a program with more chips.
         final e = battle([BlockType.jab, b, BlockType.jab], b, level);
-        final hits = damages(e.tick(1)).skip(1).toList();
+        final volley = e.tick(1).where((x) => x.damage > 0).last;
         final one = switch (b.effect) {
           BlockEffect.finale => b.powerAt(level) * 3,
-          BlockEffect.combo => b.powerAt(level) * 2,
+          // The hit of the jab.
+          BlockEffect.combo || BlockEffect.comboSpend =>
+            b.powerAt(level) + b.perUnitAt(level).round(),
           BlockEffect.floorScale => b.powerAt(level) + 41 ~/ b.perUnit,
           BlockEffect.mobHunter => (b.powerAt(level) * b.mul).round(),
           BlockEffect.execute when b.threshold > .59 =>
@@ -90,15 +105,15 @@ void main() {
             (b.powerAt(level) * b.mul).round(),
           _ => b.powerAt(level),
         };
-        // The base is rounded once per hit, so allow for that.
-        expect(hits, hasLength(b.hits));
-        for (final (i, hit) in hits.indexed) {
-          expect(
-            hit,
-            (one * b.hitFactor(i)).round(),
-            reason: '${b.label} +$level, hit ${i + 1}',
-          );
-        }
+        expect(volley.hits, b.hits, reason: b.label);
+        expect(
+          volley.damage,
+          [
+            for (var i = 0; i < b.hits; i++)
+              (one * b.hitFactor(i) * (1 + comboBonusFor(1 + i))).round(),
+          ].reduce((a, d) => a + d),
+          reason: '${b.label} +$level',
+        );
         expect(
           blockDescription(b, level),
           allOf(contains('威力${b.powerAt(level)}'), contains('${b.hits}回ヒット')),
@@ -149,14 +164,6 @@ void main() {
         final e = battle([b], b, level)..floor = 1000;
         expect(damages(e.tick(.5)), [promised(b, level, 'B1000で威力')]);
       }
-      for (final b in withEffect(BlockEffect.combo)) {
-        final e = battle(
-          [for (var i = 0; i < 3; i++) BlockType.jab, b],
-          b,
-          level,
-        );
-        expect(damages(e.tick(2)).last, promised(b, level, '3回なら威力'));
-      }
       for (final b in withEffect(BlockEffect.stack)) {
         final e = battle([b], b, level);
         final hits = damages(e.tick(6));
@@ -166,16 +173,111 @@ void main() {
     }
   });
 
-  test('a combo chip names every chip that sets its count back', () {
-    final combos = withEffect(BlockEffect.combo).toList();
-    expect(combos, hasLength(4));
-    for (final a in combos) {
-      for (final b in combos) {
-        expect(blockDescription(a), contains(b.label));
-        if (a == b) continue;
-        // Two attacks, then the other combo chip: the count starts again.
-        final e = battle([BlockType.jab, BlockType.jab, b, a], a, 0);
-        expect(damages(e.tick(2)).last, a.power);
+  test('what the combo chips get out of it is in the texts', () {
+    for (final level in levels) {
+      for (final b in comboPowered) {
+        final most = promised(b, level, 'コンボで最大の');
+        final at = promised(b, level, '（');
+        // The power of a hit is a whole number.
+        expect(
+          withCombo(b, level, 10),
+          closeTo(
+            b.powerAt(level) + 10 * promisedAmount(b, level, 'ごとに威力+'),
+            1,
+          ),
+          reason: b.label,
+        );
+        for (final combo in [at, at * 3]) {
+          // What was spent no longer raises the damage.
+          final spent = b.effect == BlockEffect.comboSpend;
+          expect(
+            withCombo(b, level, combo),
+            (most * (1 + comboBonusFor(spent ? 0 : combo))).round(),
+            reason: '${b.label} +$level at $combo',
+          );
+        }
+        expect(withCombo(b, level, at - 2), lessThan(withCombo(b, level, at)));
+        expect(
+          blockDescription(b, level).contains('コンボを使い切り'),
+          b.effect == BlockEffect.comboSpend,
+        );
+      }
+      for (final b in withEffect(BlockEffect.comboGate)) {
+        final text = blockDescription(b, level);
+        final m = RegExp(r'(\d+)コンボ以上なら威力(\d+)倍').firstMatch(text)!;
+        final (at, mul) = (int.parse(m.group(1)!), int.parse(m.group(2)!));
+        final power = b.powerAt(level);
+        double one(int combo) => power * (1 + comboBonusFor(combo));
+        expect(withCombo(b, level, at - 1), one(at - 1).round());
+        expect(withCombo(b, level, at), (one(at) * mul).round());
+      }
+      for (final b in withEffect(BlockEffect.comboHits)) {
+        final every = promised(b, level, '回ヒット。');
+        final most = promised(b, level, 'ヒット数+1（最大+');
+        int hits(int combo) =>
+            (battle([b], b, level)..combo = combo).tick(.5).single.hits;
+        expect(hits(every - 1), b.hits);
+        expect(hits(every), b.hits + 1);
+        expect(hits(every * most * 2), b.hits + most);
+      }
+    }
+  });
+
+  test('what the combo MODs do is in the texts', () {
+    for (final level in levels) {
+      for (final b in withEffect(BlockEffect.comboAdd)) {
+        final e = battle([b], b, level)..tick(.5);
+        expect(e.combo, promised(b, level, 'その場で+'), reason: b.label);
+      }
+      for (final b in withEffect(BlockEffect.comboKeep)) {
+        final e = battle([b, BlockType.jab], b, level)
+          ..combo = 999
+          ..enemyHp = 1;
+        e.tick(1);
+        expect(e.floor, 42);
+        expect(e.combo, promised(b, level, 'コンボの') * 10);
+      }
+      for (final b in withEffect(BlockEffect.comboDrive)) {
+        final e = battle([b], b, level)..combo = 1000;
+        e.tick(.5);
+        expect(
+          (e.comboBonus - 1) * 100,
+          closeTo(promisedAmount(b, level, '割合+'), .06),
+        );
+        e.tick(10);
+        expect(
+          (e.comboBonus - 1) * 100,
+          closeTo(promised(b, level, '最大+'), .06),
+        );
+      }
+      for (final b in withEffect(BlockEffect.comboGain)) {
+        final e = battle([b, BlockType.jab], b, level)..tick(20);
+        final before = e.combo;
+        e.tick(1);
+        expect(e.combo - before, 1 + promised(b, level, '最大+'));
+      }
+      for (final b in withEffect(BlockEffect.comboCharge)) {
+        int jab(int combo) => damages(
+          (battle([b, BlockType.jab], b, level)..combo = combo).tick(1),
+        ).single;
+        final per = promisedAmount(b, level, 'コンボ1ごとに+');
+        final most = promised(b, level, '最大+');
+        final power = BlockType.jab.power;
+        expect(jab(10), closeTo(power * (1 + per * 10 / 100), 1));
+        expect(jab(1000), closeTo(power * (1 + most / 100) * 2, 1));
+      }
+      for (final b in withEffect(BlockEffect.comboFever)) {
+        double speed(int combo) {
+          final e = battle([b], b, level)..combo = combo;
+          e.tick(.5);
+          return e.runners.single.warmUp * 100;
+        }
+
+        final per = promisedAmount(b, level, '処理速度+');
+        expect(speed(comboStep - 1), 0);
+        expect(speed(comboStep), closeTo(per, .06));
+        expect(speed(comboStep * 2 + 1), closeTo(per * 2, .12));
+        expect(speed(9000), closeTo(promised(b, level, '最大+'), .6));
       }
     }
   });

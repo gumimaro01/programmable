@@ -8,7 +8,7 @@ import 'package:programmable/ui/chip_archive.dart';
 void main() {
   test('each discovered secret stays with its own category', () {
     final g = GameState(inventory: BlockType.values, files: []);
-    expect(g.archiveEntries, hasLength(154));
+    expect(g.archiveEntries, hasLength(170));
     for (final c in BlockCategory.values) {
       final group = g.archiveEntries.where((t) => t.category == c);
       final start = g.archiveEntries.indexOf(group.first);
@@ -33,7 +33,7 @@ void main() {
     }
     // Secrets are numbered after all of them.
     final secrets = BlockType.values.where((t) => t.secret && !t.expansion);
-    expect(secrets.map((t) => t.archiveNo()), [102, 103, 104]);
+    expect(secrets.map((t) => t.archiveNo()), [118, 119, 120]);
   });
   test('model numbers follow performance within each family', () {
     for (final k in PartKind.values) {
@@ -54,7 +54,7 @@ void main() {
         ..['version'] = 3
         ..['discovered'] = ['infinityCore'];
       game.restore(old);
-      expect(game.archiveEntries.length, 102);
+      expect(game.archiveEntries.length, 118);
       expect(game.archiveEntries, contains(BlockType.infinityCore));
       expect(game.discoveredCount, 1);
     },
@@ -72,15 +72,15 @@ void main() {
           child: const MaterialApp(home: ChipArchive()),
         ),
       );
-      expect(find.text('1 / 102'), findsOneWidget);
-      await t.scrollUntilVisible(find.byKey(const Key('registered-102')), 420);
+      expect(find.text('1 / 118'), findsOneWidget);
+      await t.scrollUntilVisible(find.byKey(const Key('registered-118')), 420);
       await t.pumpAndSettle();
-      await t.ensureVisible(find.byKey(const Key('registered-102')));
+      await t.ensureVisible(find.byKey(const Key('registered-118')));
       await t.pumpAndSettle();
-      expect(find.text('No.103'), findsNothing);
-      expect(find.text('No.104'), findsNothing);
-      expect(find.text('No.102'), findsOneWidget);
-      await t.tap(find.byKey(const Key('registered-102')));
+      expect(find.text('No.119'), findsNothing);
+      expect(find.text('No.120'), findsNothing);
+      expect(find.text('No.118'), findsOneWidget);
+      await t.tap(find.byKey(const Key('registered-118')));
       await t.pumpAndSettle();
       expect(find.text('合成限定'), findsOneWidget);
       expect(find.text('欠片5個で複製'), findsNothing);

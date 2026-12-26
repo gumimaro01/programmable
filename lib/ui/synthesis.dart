@@ -412,21 +412,36 @@ class _Reveal extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (reveal > 0)
-                        Opacity(
+                      // A long text gets smaller instead of running over.
+                      Expanded(
+                        child: Opacity(
                           opacity: reveal,
-                          child: Text(
-                            blockDescription(reward),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.topCenter,
+                            child: SizedBox(
+                              width: 320,
+                              child: Text(
+                                reveal > 0 ? blockDescription(reward) : '',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
                           ),
                         ),
-                      const Spacer(),
-                      if (t == 1)
-                        FilledButton(
+                      ),
+                      const SizedBox(height: 8),
+                      // Its place is kept free until the end.
+                      Visibility(
+                        visible: t == 1,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: FilledButton(
                           onPressed: () => Navigator.pop(context),
                           child: Text(tr('閉じる', 'Close')),
                         ),
+                      ),
                     ],
                   );
                 },

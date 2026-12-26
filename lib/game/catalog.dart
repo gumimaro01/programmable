@@ -1,5 +1,6 @@
 import '../battle/blocks.dart';
 import '../l10n/l10n.dart';
+import '../l10n/numbers.dart';
 import 'chip_text.dart';
 
 export '../battle/blocks.dart' show Rarity;
@@ -32,9 +33,13 @@ String blockTag(BlockType t) => tr(t.category.label, switch (t.category) {
 /// Rarity of each block. PLACEHOLDER: the spec does not assign rarities yet.
 Rarity rarityOf(BlockType t) => t.rarity;
 
-/// Block name with its fusion level, e.g. "重撃 +3" (no suffix at +0).
-String blockName(BlockType t, int level) =>
-    level > 0 ? '${t.label} +$level' : t.label;
+/// Block name with its fusion level, e.g. "重撃 +3" (no suffix at +0). With
+/// [short], a level too long for a list is cut ("重撃 +1234...").
+String blockName(BlockType t, int level, {bool short = false}) => level <= 0
+    ? t.label
+    : short
+    ? '${t.label} ${shortLevel(level)}'
+    : '${t.label} +${withCommas(level)}';
 
 /// Formats a GB value without a trailing ".0".
 String gb(double v) => trimNumber(v);

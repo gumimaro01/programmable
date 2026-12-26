@@ -244,7 +244,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        dps.toStringAsFixed(1),
+                        dps < 10000 ? dps.toStringAsFixed(1) : shortNumber(dps),
                         key: const Key('estimated-dps'),
                         style: TextStyle(
                           fontSize: Fs.title,
@@ -1006,7 +1006,7 @@ class _Cartridge extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            blockName(type, level),
+                            blockName(type, level, short: true),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,

@@ -109,7 +109,9 @@ void main() {
     expect(has(events, 'データ破損から復旧'), isTrue);
     expect(e.runners.single.corrupted, isEmpty);
     events = e.tick(1);
-    expect(damages(events), [40, 10]);
+    // The combo is past 20 hits by now: +2%.
+    expect(e.combo, inInclusiveRange(20, 39));
+    expect(damages(events), [41, 10]);
   });
 
   test('corruption picks the next strongest block on a second cast', () {

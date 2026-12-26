@@ -5,6 +5,7 @@ import '../game/catalog.dart';
 import 'chip_finish.dart';
 import 'theme.dart';
 import '../l10n/l10n.dart';
+import '../l10n/numbers.dart';
 
 /// Cartridge colour of each chip category. Fixed (not per design) so a chip
 /// looks the same on every theme.
@@ -168,6 +169,22 @@ IconData chipGlyph(BlockType type) => switch (type) {
   BlockType.limitBreak => Icons.lock_open,
   BlockType.multiplex => Icons.schema,
   BlockType.hyperThread => Icons.dynamic_feed,
+  BlockType.uppercut => Icons.north_east,
+  BlockType.windSickle => Icons.wind_power,
+  BlockType.comboBreak => Icons.link_off,
+  BlockType.syncAttack => Icons.sync,
+  BlockType.stardust => Icons.auto_awesome,
+  BlockType.comboBurst => Icons.new_releases,
+  BlockType.rhythmHack => Icons.graphic_eq,
+  BlockType.feedback => Icons.volume_up,
+  BlockType.beatCrash => Icons.album,
+  BlockType.countUp => Icons.plus_one,
+  BlockType.tempoUp => Icons.queue_music,
+  BlockType.comboKeep => Icons.save,
+  BlockType.comboDrive => Icons.multiline_chart,
+  BlockType.comboCharge => Icons.ev_station,
+  BlockType.fever => Icons.nightlife,
+  BlockType.comboInject => Icons.vaccines,
   BlockType.railgun => Icons.power_input,
   BlockType.gatling => Icons.rotate_right,
   BlockType.chainsaw => Icons.carpenter,
@@ -421,7 +438,10 @@ class ChipCard extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(right: 3),
                             child: Text(
-                              tr('強化+$level', 'Lv+$level'),
+                              // Without the word once the number is long.
+                              level < 1000
+                                  ? tr('強化+$level', 'Lv+$level')
+                                  : shortLevel(level),
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,

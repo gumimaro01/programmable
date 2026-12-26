@@ -9,23 +9,35 @@ import '../l10n/l10n.dart';
 const aqua = Color(0xff54ffdf);
 const sky = Color(0xff42adff);
 
-/// The mirrored look of the reverse side (裏): red and blue change places,
-/// so its blue shafts turn to embers while the dark stays dark.
-class ReverseTint extends StatelessWidget {
-  const ReverseTint({super.key, required this.on, required this.child});
-  final bool on;
+/// The look of each side of cyberspace. 裏 is mirrored: its blue shafts turn
+/// to embers. 無限 glows violet. The dark stays dark on both.
+class TowerTint extends StatelessWidget {
+  const TowerTint(this.tower, {super.key, required this.child});
+  final Tower tower;
   final Widget child;
 
-  static const _swap = ColorFilter.matrix([
+  /// Blue and red trade places.
+  static const _reverse = ColorFilter.matrix([
     0, 0, 1, 0, 0, //
     0, 1, 0, 0, 0, //
     1, 0, 0, 0, 0, //
     0, 0, 0, 1, 0, //
   ]);
 
+  /// Blue turns violet and red turns green. White stays white.
+  static const _endless = ColorFilter.matrix([
+    .25, 0, .75, 0, 0, //
+    .7, .3, 0, 0, 0, //
+    0, 0, 1, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ]);
+
   @override
-  Widget build(BuildContext context) =>
-      on ? ColorFiltered(colorFilter: _swap, child: child) : child;
+  Widget build(BuildContext context) => switch (tower) {
+    Tower.front => child,
+    Tower.reverse => ColorFiltered(colorFilter: _reverse, child: child),
+    Tower.endless => ColorFiltered(colorFilter: _endless, child: child),
+  };
 }
 
 /// A flight down a shaft of nested gates. Project each point using its depth.
@@ -41,8 +53,8 @@ class DiveGate extends StatelessWidget {
   final int floor, best;
   final double height;
   @override
-  Widget build(BuildContext context) => ReverseTint(
-    on: tower == Tower.reverse,
+  Widget build(BuildContext context) => TowerTint(
+    tower,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: TweenAnimationBuilder<double>(
@@ -62,7 +74,9 @@ class DiveGate extends StatelessWidget {
               Positioned(
                 top: 12,
                 child: Text(
-                  'D I V E    /    1 0 0 0',
+                  tower.lastFloor == null
+                      ? 'D I V E    /    ∞'
+                      : 'D I V E    /    1 0 0 0',
                   style: TextStyle(
                     color: aqua,
                     fontSize: 11,
@@ -71,26 +85,34 @@ class DiveGate extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                floorLabel(floor, tower),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize:
-                      height *
-                      (floor >= 100 ? .14 : .19) *
-                      (tower == Tower.reverse ? .72 : 1),
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -1,
-                  shadows: const [Shadow(color: sky, blurRadius: 20)],
+              // 無限 has no longest label, so it shrinks to fit the ring.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: height * .38),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    floorLabel(floor, tower),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize:
+                          height *
+                          (floor >= 100 ? .14 : .19) *
+                          (tower == Tower.front ? 1 : .72),
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -1,
+                      shadows: const [Shadow(color: sky, blurRadius: 20)],
+                    ),
+                  ),
                 ),
               ),
               Positioned(
                 bottom: 12,
                 child: Text(
-                  tr(
-                    '最高到達 ${floorLabel(best, tower)} / ${floorLabel(maxFloor, tower)}',
-                    'Deepest ${floorLabel(best, tower)} / ${floorLabel(maxFloor, tower)}',
-                  ),
+                  [
+                    '${tr('最高到達', 'Deepest')} ${floorLabel(best, tower)}',
+                    if (tower.lastFloor case final last?)
+                      floorLabel(last, tower),
+                  ].join(' / '),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,
@@ -251,8 +273,8 @@ Route<void> diveRoute(
           children: [
             Opacity(opacity: t < _breakThrough ? 0 : 1, child: child),
             IgnorePointer(
-              child: ReverseTint(
-                on: tower == Tower.reverse,
+              child: TowerTint(
+                tower,
                 child: CustomPaint(
                   painter: _DiveWarp(t),
                   child: _DiveLabel(t: t, floor: floor, tower: tower),

@@ -45,8 +45,17 @@ class HomeScreen extends StatelessWidget {
                 'towerPicker',
                 tr('表と裏', 'Front and reverse'),
                 tr(
-                  '裏は敵のHPが表の${reverseHpMultiplier.round()}倍です。中ボスは妨害を2種類、大ボスは4種類使います。\nその代わり、ゴールドは$reverseGoldMultiplier倍、チップとメタルも出やすく、チップはR以上だけが出ます。',
-                  'On the reverse side enemies have x${reverseHpMultiplier.round()} HP. Mid-bosses use two disruptions and big bosses four.\nIn return, gold is x$reverseGoldMultiplier, chips and metal drop more often, and every chip is R or better.',
+                  '裏の敵のHPは表の${reverseHpMultiplier.round()}倍から始まり、潜るほど差が開きます。中ボスは妨害を2種類、大ボスは4種類使います。\nその代わり、ゴールドも表の$reverseGoldMultiplier倍から潜るほど増えます。チップとメタルも出やすく、チップはR以上だけが出ます。',
+                  'On the reverse side enemies start at x${reverseHpMultiplier.round()} HP, and the gap widens as you dive. Mid-bosses use two disruptions and big bosses four.\nIn return, gold starts at x$reverseGoldMultiplier and grows as you dive, chips and metal drop more often, and every chip is R or better.',
+                ),
+              ),
+            if (game.endlessUnlocked)
+              Tip(
+                'towerPicker',
+                tr('無限', 'Endless'),
+                tr(
+                  '終わりのないダイブです。敵のHPは100階ごとに${endlessHpGrowth.round()}倍になり、中ボスと大ボスの妨害は裏と同じです。\n報酬も裏より良く、チップはSR以上だけが出ます。',
+                  'A dive with no last floor. Enemy HP grows x${endlessHpGrowth.round()} every 100 floors, and bosses use the same disruptions as on the reverse side.\nRewards are better than there, and every chip is SR or better.',
                 ),
               ),
             Tip(
@@ -303,7 +312,7 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// 表 / 裏, shown once B1000 has been cleared.
+/// 表 / 裏, shown once B1000 has been cleared, and 無限 once 裏B1000 has.
 class _TowerPicker extends StatelessWidget {
   const _TowerPicker({required this.game});
 
@@ -315,7 +324,7 @@ class _TowerPicker extends StatelessWidget {
     showSelectedIcon: false,
     style: const ButtonStyle(visualDensity: VisualDensity.compact),
     segments: [
-      for (final t in Tower.values)
+      for (final t in game.openTowers)
         ButtonSegment(
           value: t,
           label: Text(t.label, key: Key('tower-${t.name}')),
@@ -329,7 +338,8 @@ class _TowerPicker extends StatelessWidget {
   );
 }
 
-/// Row of start floors: 1F, then every 10F the player has gone past.
+/// Row of start floors: 1F, then the 10F steps the player has gone past
+/// ([GameState.startFloorChoices]).
 class _StartFloorPicker extends StatelessWidget {
   const _StartFloorPicker({required this.game});
 
@@ -338,7 +348,7 @@ class _StartFloorPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final options = game.startFloorOptions;
+    final options = game.startFloorChoices;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

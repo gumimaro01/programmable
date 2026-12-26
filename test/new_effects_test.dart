@@ -21,6 +21,12 @@ List<int> damages(List<BattleEvent> events) => [
     if (e.damage > 0) e.damage,
 ];
 
+/// Hits of each volley.
+List<int> hitCounts(List<BattleEvent> events) => [
+  for (final e in events)
+    if (e.damage > 0) e.hits,
+];
+
 ActionRun run(BlockType b, {int? base}) => ActionRun(
   block: b,
   viaLoop: false,
@@ -132,7 +138,7 @@ void main() {
   test('multi-hit attacks stop when a boss falls', () {
     final normal = engine([BlockType.eclipse], startFloor: 9);
     normal.enemyHp = 4;
-    expect(damages(normal.tick(0.5)), hasLength(4));
+    expect(hitCounts(normal.tick(0.5)), [1, 3]);
     expect(normal.floor, 10);
     expect(normal.enemyHp, lessThan(enemyHpForFloor(10)));
 
@@ -141,7 +147,7 @@ void main() {
       e.enemyHp = 4;
       final events = e.tick(0.5);
       expect(e.floor, floor + 1);
-      expect(damages(events), hasLength(1), reason: '${floor}F');
+      expect(hitCounts(events), [1], reason: '${floor}F');
       expect(e.enemyHp, enemyHpForFloor(floor + 1), reason: '${floor}F');
     }
   });
