@@ -752,6 +752,15 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Gold that [setTestGold] leaves in hand.
+  static const testGold = 1000000000;
+
+  /// For testing (ゴールドを10億に): sets the gold to [testGold].
+  void setTestGold() {
+    gold = testGold;
+    notifyListeners();
+  }
+
   int _nextId = 1;
 
   OwnedBlock _addOwned(BlockType t) {
