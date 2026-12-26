@@ -50,7 +50,10 @@ void main() {
       blockDescription(BlockType.timeExtend, 1),
       'この階層の制限時間を2.5秒延ばす（1階層につき合計7.5秒まで）',
     );
-    expect(blockDescription(BlockType.deepStrike, 1), contains('B1000で威力69'));
+    expect(
+      blockDetails(BlockType.deepStrike, 1).join(),
+      contains('B1000で威力69'),
+    );
     expect(
       blockDescription(BlockType.loop, 10),
       blockDescription(BlockType.loop),

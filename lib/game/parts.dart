@@ -120,7 +120,7 @@ class PartSpec {
     PartKind.ram => 'RAM ${_n(value)}GB',
     PartKind.ssd => tr('SSD ${_n(value)}チップ', 'SSD ${_n(value)} chips'),
     PartKind.psu => tr('電源 ${_n(value)}W', 'PSU ${_n(value)}W'),
-    PartKind.gpu => 'GPU ×${value.toStringAsFixed(1)}',
+    PartKind.gpu => 'GPU $_attack',
   };
 
   /// Shop title: the label plus the role tag, if any.
@@ -135,11 +135,14 @@ class PartSpec {
     PartKind.ram => tr('RAM容量 +${_n(value)}GB', 'RAM +${_n(value)}GB'),
     PartKind.ssd => tr('チップ容量 +${_n(value)}チップ', 'Chip slots +${_n(value)}'),
     PartKind.psu => tr('利用可能電力 ${_n(value)}W', 'Power ${_n(value)}W'),
-    PartKind.gpu => tr(
-      '攻撃力 ×${value.toStringAsFixed(1)}',
-      'Attack ×${value.toStringAsFixed(1)}',
-    ),
+    PartKind.gpu => _attack,
   };
+
+  /// What a GPU does, e.g. "攻撃力×1.2".
+  String get _attack {
+    final times = value.toStringAsFixed(1);
+    return tr('攻撃力×$times', 'Attack ×$times');
+  }
 
   /// Power line shown in the shop and on the customize screen.
   String get powerText => kind == PartKind.psu

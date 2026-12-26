@@ -21,6 +21,7 @@ import 'guide.dart';
 import '../battle/blocks.dart';
 import 'result_screen.dart';
 import 'story_player.dart';
+import 'unlock_notice.dart';
 import 'widgets.dart';
 import '../l10n/l10n.dart';
 
@@ -497,9 +498,11 @@ class _BattleScreenState extends State<BattleScreen>
         files: widget.files,
         startFloor: widget.startFloor,
         tower: widget.tower,
-        reverseOpened: !reverseWasOpen && game!.reverseUnlocked,
-        endlessOpened: !endlessWasOpen && game!.endlessUnlocked,
-        newStock: !stockWasIn && game!.expansionUnlocked,
+        unlocks: [
+          if (!reverseWasOpen && game!.reverseUnlocked) Unlock.reverse,
+          if (!stockWasIn && game!.expansionUnlocked) Unlock.newStock,
+          if (!endlessWasOpen && game!.endlessUnlocked) Unlock.endless,
+        ],
         goldEarned: reward?.gold,
         chipsEarned: reward?.chips,
         chipDrops: reward?.drops ?? const [],

@@ -15,6 +15,7 @@ import 'package:programmable/main.dart';
 import 'package:programmable/ui/chip_archive.dart';
 import 'package:programmable/ui/chip_card.dart';
 import 'package:programmable/ui/result_screen.dart';
+import 'package:programmable/ui/unlock_notice.dart';
 
 final newChips = BlockType.values.where((t) => t.expansion).toList();
 
@@ -112,6 +113,11 @@ void main() {
       expect(l.hardware.gpuPower, 1);
     });
 
+    test('a GPU says how much it multiplies attack power', () {
+      expect(spec('gpu_1_2').label, 'GPU 攻撃力×1.2');
+      expect(spec('gpu_2_0').detail, '攻撃力×2.0');
+    });
+
     test('the biggest power supply runs the biggest parts', () {
       final rig = Rig(boardIndex: boardLevels.length - 1);
       void fit(String id, PartKind kind) {
@@ -154,6 +160,8 @@ void main() {
 
     test('only the 究極 gacha has them, from SR to ZR', () {
       expect(GachaKind.ultimate.price(1, GachaCurrency.gold), 100000);
+      expect(GachaKind.ultimate.price(1, GachaCurrency.chip), 1);
+      expect(GachaKind.ultimate.price(10, GachaCurrency.chip), 10);
       final s = stocked(gold: 1 << 50);
       final got = <GachaKind, Set<BlockType>>{
         for (final k in GachaKind.values)
@@ -195,6 +203,15 @@ void main() {
       final copy = stocked(inventory: List.filled(6, zr))..analyzeChips(zr, 5);
       expect(copy.duplicateChip(zr), isTrue);
       expect(copy.ownedCount(zr), 2);
+    });
+
+    test('one metal pulls the 究極 gacha once', () {
+      final s = stocked()..chips = 1;
+      const kind = GachaKind.ultimate, metal = GachaCurrency.chip;
+      expect(s.mine(10, kind: kind, currency: metal), isNull);
+      expect(s.mine(1, kind: kind, currency: metal), hasLength(1));
+      expect(s.chips, 0);
+      expect(s.mine(1, kind: kind, currency: metal), isNull);
     });
 
     test('the 図鑑 grows with the stock; UR hides until found', () {
@@ -269,6 +286,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('ULTIMATE  /  CHIP DRAW'), findsOneWidget);
       expect(find.byKey(const Key('pull-gold-10')), findsOneWidget);
+      expect(find.byKey(const Key('pull-chip-1')), findsOneWidget);
       expect(s.hasNewStock, isFalse);
       await tester.tap(find.byKey(const Key('mining-back')));
       await tester.pumpAndSettle();
@@ -287,12 +305,30 @@ void main() {
               hardware: Hardware(),
               files: [],
               tower: Tower.reverse,
-              newStock: true,
+              unlocks: [Unlock.newStock],
             ),
           ),
         ),
       );
-      expect(find.byKey(const Key('new-stock-arrived')), findsOneWidget);
+      await tester.pumpAndSettle();
+      final notice = find.byKey(const Key('unlock-newStock'));
+      expect(notice, findsOneWidget);
+      for (final text in [
+        'ショップに新商品が入荷しました',
+        '新しいチップ 50種類',
+        '攻撃力×1.2〜×2.0',
+        'SR〜ZR、メタル1個でも1回',
+      ]) {
+        expect(
+          find.descendant(of: notice, matching: find.text(text)),
+          findsOneWidget,
+          reason: text,
+        );
+      }
+      await tester.tap(find.byKey(const Key('unlock-ok')));
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(find.byType(ResultScreen), findsOneWidget);
     });
 
     testWidgets('the archive of a full collection scrolls to UR', (t) async {

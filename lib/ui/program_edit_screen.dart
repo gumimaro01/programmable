@@ -8,6 +8,7 @@ import 'guide.dart';
 
 import '../audio/sound.dart';
 import '../battle/blocks.dart';
+import '../battle/boost.dart';
 import '../battle/dps.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
@@ -257,10 +258,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                         child: Text(
                           over
                               ? tr('RAM超過のため実行できません', 'Over RAM, cannot run')
-                              : tr(
-                                  '通常の敵・30秒平均（このファイル単体）',
-                                  'Normal enemy, 30s average (this file alone)',
-                                ),
+                              : tr('通常の敵・30秒平均', 'Normal enemy, 30s average'),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: Fs.caption,
@@ -268,6 +266,8 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 6),
+                      _BoostSwitch(game),
                     ],
                   ),
                 ],
@@ -293,6 +293,9 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                               key: _rowsKey,
                               game: game,
                               file: file,
+                              boosts: game.boostTotalsOn
+                                  ? rowBoosts(game.toProgram(file))
+                                  : const [],
                               onRemove: (id) => _remove(game, id),
                             ),
                           ),
@@ -436,8 +439,16 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
               'estimated-dps',
               tr('推定DPS', 'Estimated DPS'),
               tr(
-                '1秒あたりのダメージの目安です。チップの順番を変えて比べましょう。',
-                'A guide to damage per second. Try different chip orders and compare.',
+                '1秒あたりのダメージの目安です。このファイルだけを動かした時の、通常の敵への30秒平均です。チップの順番を変えて比べましょう。',
+                'A guide to damage per second: this file alone against a normal enemy, over 30 seconds. Try different chip orders and compare.',
+              ),
+            ),
+            Tip(
+              'boost-totals',
+              tr('次の攻撃の倍率', 'Boosts for the next attack'),
+              tr(
+                '重ねがけの合計を行の左に出します。稲妻は威力、重なった四角はヒット数、早送りは処理速度です。明るい枠は、その攻撃にかかる倍率です。',
+                'Shows on the left what stacked chips add up to: the bolt is power, the layers are hits and the arrows are speed. A bright frame marks what an attack gets.',
               ),
             ),
           ]),
@@ -457,11 +468,16 @@ class _ProgramRows extends StatefulWidget {
     super.key,
     required this.game,
     required this.file,
+    required this.boosts,
     required this.onRemove,
   });
 
   final GameState game;
   final SavedFile file;
+
+  /// What is saved up for the next attack at every row; empty while the
+  /// player has the totals switched off.
+  final List<RowBoost> boosts;
 
   /// The X of a block, or a drag that ended outside the rows.
   final ValueChanged<int> onRemove;
@@ -512,6 +528,9 @@ class _ProgramRowsState extends State<_ProgramRows>
 
   int get _slots =>
       math.max(widget.game.hardware.ssdBlocks, widget.file.blockIds.length);
+
+  /// Every row makes room for the totals as soon as one of them has any.
+  bool get _wide => widget.boosts.any((b) => !b.shown.isEmpty);
 
   /// Scrolls just far enough to show row [i].
   void reveal(int i) {
@@ -653,7 +672,7 @@ class _ProgramRowsState extends State<_ProgramRows>
     if (kind != null) {
       return Row(
         children: [
-          _RowNumber(i, type: kind.type),
+          _RowNumber(i, type: kind.type, wide: _wide),
           Expanded(
             child: _Cartridge(
               type: kind.type,
@@ -665,7 +684,7 @@ class _ProgramRowsState extends State<_ProgramRows>
       );
     }
     if (id == null) {
-      return _EmptySlot(index: i, highlight: false);
+      return _EmptySlot(index: i, highlight: false, wide: _wide);
     }
     final b = game.block(id);
     return Row(
@@ -681,12 +700,21 @@ class _ProgramRowsState extends State<_ProgramRows>
             onDragStarted: () => Sound.fx(Sfx.dragStart),
             onDraggableCanceled: (_, _) => widget.onRemove(id),
             feedback: _FloatingChip(type: b.type, level: b.level),
-            childWhenDragging: _EmptySlot(index: i, highlight: false),
+            childWhenDragging: _EmptySlot(
+              index: i,
+              highlight: false,
+              wide: _wide,
+            ),
             child: GestureDetector(
               onTap: () => showBlockPopup(context, b.type, level: b.level),
               child: Row(
                 children: [
-                  _RowNumber(i, type: b.type),
+                  _RowNumber(
+                    i,
+                    type: b.type,
+                    boost: i < widget.boosts.length ? widget.boosts[i] : null,
+                    wide: _wide,
+                  ),
                   Expanded(
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(b.id),
@@ -720,29 +748,178 @@ class _ProgramRowsState extends State<_ProgramRows>
   }
 }
 
+/// 倍率: shows or hides the totals for the next attack ([_BoostTotals]).
+class _BoostSwitch extends StatelessWidget {
+  const _BoostSwitch(this.game);
+  final GameState game;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final on = game.boostTotalsOn;
+    return OutlinedButton.icon(
+      key: const Key('boost-totals'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: on ? p.accent : p.muted,
+        side: BorderSide(color: on ? p.accent : p.line),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(0, 28),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: const TextStyle(
+          fontFamily: appFont,
+          fontSize: Fs.caption,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      onPressed: () {
+        Sound.fx(Sfx.toggle);
+        game.setBoostTotalsOn(!on);
+      },
+      icon: Icon(on ? Icons.visibility : Icons.visibility_off, size: 16),
+      label: Text(tr('倍率', 'Boosts')),
+    );
+  }
+}
+
+/// What the next attack is multiplied by at one row: power, hits and speed,
+/// each as an icon and a number.
+class _BoostTotals extends StatelessWidget {
+  const _BoostTotals(this.row);
+  final RowBoost row;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final RowBoost(:shown, :total) = row;
+    final lines = [
+      if (shown.power != 0)
+        (
+          icon: Icons.bolt,
+          name: tr('威力', 'Power'),
+          times: total.powerTimes,
+          upTo: row.upTo,
+          color: const Color(0xffffb46b),
+        ),
+      if (shown.extraHits != 0)
+        (
+          icon: Icons.layers,
+          name: tr('ヒット数', 'Hits'),
+          times: total.hitTimes,
+          upTo: false,
+          color: const Color(0xff7fdcff),
+        ),
+      if (shown.speed != 0)
+        (
+          icon: Icons.fast_forward,
+          name: tr('処理速度', 'Speed'),
+          times: total.speedTimes,
+          upTo: false,
+          color: const Color(0xff9df0a8),
+        ),
+    ];
+    final size = switch (lines.length) {
+      1 => 18.0,
+      2 => 16.0,
+      _ => 13.0,
+    };
+    return Container(
+      margin: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      decoration: BoxDecoration(
+        color: row.lands
+            ? Color.lerp(const Color(0xff0a1018), p.accent, .16)
+            : const Color(0xff0a1018),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: row.lands ? p.accent : Colors.white24,
+          width: row.lands ? 1.6 : 1,
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final line in lines)
+            // A long number gets smaller on its own.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                children: [
+                  Icon(
+                    line.icon,
+                    size: size - 2,
+                    color: line.color,
+                    semanticLabel: line.name,
+                  ),
+                  if (line.upTo)
+                    Text(
+                      tr('最大', 'max'),
+                      style: TextStyle(fontSize: 9, color: line.color),
+                    ),
+                  Text(
+                    timesNumber(line.times),
+                    style: TextStyle(
+                      fontSize: size,
+                      height: 1.15,
+                      fontWeight: FontWeight.bold,
+                      color: line.color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RowNumber extends StatelessWidget {
-  const _RowNumber(this.index, {this.type});
+  const _RowNumber(this.index, {this.type, this.boost, this.wide = false});
   final int index;
   final BlockType? type;
+
+  /// Shown in place of the plugged-in chip, if the row has a part in it.
+  final RowBoost? boost;
+
+  /// Leaves room for the totals, on every row alike.
+  final bool wide;
+
   @override
   Widget build(BuildContext context) {
     final chip = type;
-    return SizedBox(
-      width: 65,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 20,
-            child: Text(
-              (index + 1).toString().padLeft(2, '0'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+    final saved = boost;
+    if (saved != null && !saved.shown.isEmpty) {
+      return SizedBox(
+        width: _wideWidth(context),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 20,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _number(),
+                  if (saved.carried)
+                    const Icon(Icons.refresh, size: 13, color: Colors.white),
+                ],
               ),
             ),
-          ),
+            Expanded(
+              child: SizedBox.expand(
+                key: Key('boost-$index'),
+                child: _BoostTotals(saved),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return SizedBox(
+      width: wide ? _wideWidth(context) : 65,
+      child: Row(
+        children: [
+          SizedBox(width: 20, child: _number()),
           Expanded(
             child: SizedBox(
               height: 32,
@@ -792,6 +969,20 @@ class _RowNumber extends StatelessWidget {
       ),
     );
   }
+
+  /// Narrow phones need the room for the chip's name.
+  static double _wideWidth(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 360 ? 74 : 86;
+
+  Widget _number() => Text(
+    (index + 1).toString().padLeft(2, '0'),
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.bold,
+      color: Colors.white,
+    ),
+  );
 }
 
 class _InsertedChip extends StatelessWidget {
@@ -853,16 +1044,20 @@ class _InsertedChip extends StatelessWidget {
 
 /// An empty SSD slot, waiting for a dropped block.
 class _EmptySlot extends StatelessWidget {
-  const _EmptySlot({required this.index, required this.highlight});
+  const _EmptySlot({
+    required this.index,
+    required this.highlight,
+    this.wide = false,
+  });
   final int index;
-  final bool highlight;
+  final bool highlight, wide;
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     return Row(
       children: [
-        _RowNumber(index),
+        _RowNumber(index, wide: wide),
         Expanded(
           child: Container(
             alignment: Alignment.center,

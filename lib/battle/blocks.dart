@@ -1861,6 +1861,17 @@ enum BlockType {
 
   /// True for loop-like MOD blocks (ループ, バックトラック).
   bool get isLoop => effect == BlockEffect.loop;
+
+  /// MOD that saves up bonuses for the next attack or special. The others
+  /// work on their own.
+  bool get boostsNext => switch (effect) {
+    BlockEffect.warmUp ||
+    BlockEffect.comboFever ||
+    BlockEffect.firewall ||
+    BlockEffect.timeExtend ||
+    BlockEffect.loop => false,
+    _ => !isAction && !changesCombo,
+  };
 }
 
 /// 増幅's power bonus (spec: x2).
