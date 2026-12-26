@@ -412,6 +412,7 @@ class _TransferRestoreScreenState extends State<TransferRestoreScreen> {
         content: Text(
           '${tr('最高到達', 'Deepest')} ${floorLabel(preview.bestFloor)}\n'
           '${preview.reverseBestFloor > 0 ? '${tr('裏の最高到達', 'Deepest (reverse)')} ${floorLabel(preview.reverseBestFloor, Tower.reverse)}\n' : ''}'
+          '${preview.endlessBestFloor > 0 ? '${tr('無限の最高到達', 'Deepest (endless)')} ${floorLabel(preview.endlessBestFloor, Tower.endless)}\n' : ''}'
           '${tr('ゴールド', 'Gold')} ${withCommas(preview.gold)}\n'
           '${tr('メタル', 'Metal')} ${preview.chips}\n'
           '${tr('保存日時', 'Saved')} ${saved.year}/${saved.month}/${saved.day} '

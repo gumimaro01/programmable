@@ -10,9 +10,16 @@ BattleEngine engine(List<BlockType> blocks, {double cpu = 1.0}) => BattleEngine(
   files: [ProgramFile('t.prg', blocks)],
 );
 
+/// Damage of each volley: the hits a chip lands on one enemy in one go.
 List<int> damages(List<BattleEvent> events) => [
   for (final e in events)
     if (e.damage > 0) e.damage,
+];
+
+/// Hits of each volley.
+List<int> hitCounts(List<BattleEvent> events) => [
+  for (final e in events)
+    if (e.damage > 0) e.hits,
 ];
 
 void main() {
@@ -113,15 +120,16 @@ void main() {
         BlockType.chain,
         BlockType.normalAttack,
       ]);
-      // Two MODs: each later hit gains +15%.
-      expect(damages(hits.tick(1.5)), [15, 17, 20]);
+      final three = hits.tick(1.5);
+      expect(damages(three), [3 * 15]);
+      expect(hitCounts(three), [3]);
       final split = engine([
         BlockType.split,
         BlockType.split,
         BlockType.heavyAttack,
       ]);
       // -50% twice stops at the lowest factor, x0.1.
-      expect(damages(split.tick(1.5)), [4, 5, 5]);
+      expect(damages(split.tick(1.5)), [3 * 4]);
     });
 
     test('different MOD chips add up', () {
@@ -243,25 +251,28 @@ void main() {
 
   group('attack effects', () {
     test('rapid shot hits 3 times', () {
-      final e = engine([BlockType.rapidShot]);
-      expect(damages(e.tick(0.5)), [8, 8, 9]);
+      final events = engine([BlockType.rapidShot]).tick(0.5);
+      expect(damages(events), [3 * 8]);
+      expect(hitCounts(events), [3]);
     });
 
-    test('chain adds a hit', () {
+    test('chain doubles the hits', () {
       final e = engine([BlockType.chain, BlockType.heavyAttack]);
-      expect(damages(e.tick(1.0)), [40, 44]);
+      final events = e.tick(1.0);
+      expect(damages(events), [2 * 40]);
+      expect(hitCounts(events), [2]);
     });
 
-    test('stacked MODs do more for an attack with many hits', () {
-      List<int> run(BlockType attack) => damages(
-        engine([for (var i = 0; i < 4; i++) BlockType.focus, attack]).tick(2.5),
-      );
-      // +160% on every hit, and five steps of +5% more from hit to hit.
-      expect(run(BlockType.triple), [42, 52, 62]);
-      // The growth per hit stops at +50%.
-      expect(BlockType.triple.hitFactor(1, 9), 1.5);
-      expect(BlockType.triple.hitFactor(1, 40), 1.5);
-      expect(BlockType.triple.hitFactor(2, 40), 2);
+    test('MODs count for every hit, and extra hits grow with the chip', () {
+      List<BattleEvent> run(BlockType mod, BlockType attack) =>
+          engine([for (var i = 0; i < 2; i++) mod, attack]).tick(1.5);
+      // +80% on each of the 3 hits: 3 x 29.
+      expect(damages(run(BlockType.focus, BlockType.triple)), [87]);
+      // +200% hits: 1 becomes 3, and 3 become 9.
+      for (final (b, hits) in [(BlockType.jab, 3), (BlockType.triple, 9)]) {
+        final all = hitCounts(run(BlockType.chain, b));
+        expect(all.fold(0, (a, n) => a + n), hits);
+      }
     });
 
     test('double strike hits twice and both hits are boosted', () {
@@ -271,7 +282,8 @@ void main() {
           ProgramFile('d', [BlockType.boost, BlockType.doubleStrike]),
         ],
       );
-      expect(damages(e.tick(1.0)), [80, 88]);
+      // The first one beats B1 (60 HP), the second strikes the next enemy.
+      expect(damages(e.tick(1.0)), [80, 80]);
     });
 
     test('first strike is x4 only on the first hit of a floor', () {
@@ -311,7 +323,7 @@ void main() {
       expect(e.damageOf(run), 50);
     });
 
-    test('combo grows with the attacks run since the last combo', () {
+    test('combo grows with the hits landed on the floor', () {
       final e = BattleEngine(
         hardware: const Hardware(ramGb: [8]),
         files: const [
@@ -323,7 +335,7 @@ void main() {
           ]),
         ],
       );
-      expect(damages(e.tick(2.0)), [10, 10, 10, 48]);
+      expect(damages(e.tick(2.0)), [10, 10, 10, 18 + 3]);
     });
 
     test('finale scales with the number of blocks in the file', () {

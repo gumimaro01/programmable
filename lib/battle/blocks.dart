@@ -3,6 +3,9 @@
 /// Rules every block follows:
 /// - Every block takes the same processing time (0.5s at CPU 1.0x). Attack
 ///   and special blocks never change speed by themselves.
+/// - Every hit adds 1 to the combo of the floor, and the combo raises the
+///   damage of every hit (comboBonusFor in balance.dart). So many small hits
+///   start behind one heavy hit and end ahead of it.
 /// - MOD blocks (補助) change the next attack or special block. Their power
 ///   and speed bonuses are percentages that add up while MOD blocks are
 ///   chained, copies of the same chip included, and are used up by the next
@@ -17,8 +20,11 @@
 /// Rough budget used for the lineup:
 /// - A plain attack deals about 15-20 power per GB, and blocks of the same
 ///   rarity, kind and cost deal the same total, give or take 10%. One heavy
-///   hit gains more from MODs that add hits; many small hits lose less when
-///   an enemy falls halfway.
+///   hit deals a little more up front; many small hits build the combo and
+///   lose less when an enemy falls halfway. MODs that add hits add them in
+///   proportion, so both gain the same from them.
+/// - A block that needs a combo deals about half of a plain one without it,
+///   and 2-6 times as much once the combo is there.
 /// - A block with a condition, or one that grows, deals more than the plain
 ///   ones while the condition holds and less the rest of the time.
 /// - Damage over time adds up to 10-30% more, because it comes late and is
@@ -107,9 +113,22 @@ enum BlockEffect {
   /// the floor timer.
   lastSpurt,
 
-  /// +power for every attack or special run since the last block with this
-  /// effect.
+  /// +[BlockType.perUnit] power for each hit of the combo held, up to
+  /// +[BlockType.cap].
   combo,
+
+  /// Like [combo], and the run uses the combo up: it starts again from 0.
+  comboSpend,
+
+  /// x[BlockType.mul] when the combo is [BlockType.threshold] or more.
+  comboGate,
+
+  /// One more hit for every [BlockType.perUnit] hits of the combo held, up to
+  /// [BlockType.cap] more.
+  comboHits,
+
+  /// The damage bonus of the combo counts x[BlockType.mul].
+  comboSync,
 
   /// Damage over time on the current enemy: power every
   /// [BlockType.interval] seconds, [BlockType.ticks] times.
@@ -131,8 +150,8 @@ enum BlockEffect {
   /// floor, up to +[BlockType.cap].
   stack,
 
-  /// Every hit after the first gets another +[BlockType.perUnit] power on top
-  /// of what every multi-hit attack gains ([hitRampStep]).
+  /// Every hit after the first deals +[BlockType.perUnit] more than the one
+  /// before (as a share of its power), up to +[BlockType.cap].
   crescendo,
 
   /// +[BlockType.perUnit] power (as a share) for each ファイアウォール shield
@@ -167,6 +186,30 @@ enum BlockEffect {
   /// [BlockType.cap] shields held. A shield blocks one boss disruption skill (妨害スキル). Shields are shared by
   /// every running file and are lost when the floor changes.
   firewall,
+
+  /// MOD: the combo grows by [BlockType.perUnit] at once.
+  comboAdd,
+
+  /// MOD: every hit counts [BlockType.perUnit] more for the combo for the
+  /// rest of the floor, up to +[BlockType.cap].
+  comboGain,
+
+  /// MOD: the damage bonus of the combo grows by [BlockType.perUnit] of itself
+  /// for the rest of the floor, up to +[BlockType.cap].
+  comboDrive,
+
+  /// MOD: [BlockType.perUnit] of the combo stays when the floor changes. The
+  /// strongest one run on the floor counts.
+  comboKeep,
+
+  /// MOD: power for the next attack, +[BlockType.perUnit] (as a share) for
+  /// each hit of the combo held, up to +[BlockType.cap].
+  comboCharge,
+
+  /// MOD: this file runs faster for the rest of the floor,
+  /// +[BlockType.perUnit] for every step of the combo held (comboStep in
+  /// balance.dart), up to +[BlockType.cap].
+  comboFever,
 }
 
 enum BlockType {
@@ -200,22 +243,22 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.c,
     costGb: 0.5,
-    power: 5,
-    hits: 2,
+    power: 3,
+    hits: 3,
   ),
   straight(
     label: 'ストレート',
     category: BlockCategory.attack,
     rarity: Rarity.c,
     costGb: 1.5,
-    power: 24,
+    power: 25,
   ),
   doubleTap(
     label: 'ダブルタップ',
     category: BlockCategory.attack,
     rarity: Rarity.c,
     costGb: 1,
-    power: 8,
+    power: 7,
     hits: 2,
   ),
   mobSweep(
@@ -251,8 +294,20 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.c,
     costGb: 1.5,
-    power: 6,
+    power: 10,
     effect: BlockEffect.combo,
+    perUnit: 0.5,
+    cap: 40,
+  ),
+  uppercut(
+    label: 'アッパー',
+    category: BlockCategory.attack,
+    rarity: Rarity.c,
+    costGb: 1,
+    power: 8,
+    effect: BlockEffect.comboGate,
+    threshold: 20,
+    mul: 4,
   ),
 
   /// spec: power 40, cost 2GB. Same speed as every other block.
@@ -346,6 +401,17 @@ enum BlockType {
     effect: BlockEffect.floorScale,
     perUnit: 20,
   ),
+  windSickle(
+    label: 'かまいたち',
+    category: BlockCategory.attack,
+    rarity: Rarity.uc,
+    costGb: 2,
+    power: 10,
+    hits: 2,
+    effect: BlockEffect.comboHits,
+    perUnit: 10,
+    cap: 8,
+  ),
   accumulate(
     label: '蓄積',
     category: BlockCategory.attack,
@@ -377,8 +443,20 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.r,
     costGb: 2,
-    power: 12,
+    power: 18,
     effect: BlockEffect.combo,
+    perUnit: 1,
+    cap: 80,
+  ),
+  comboBreak(
+    label: 'コンボブレイク',
+    category: BlockCategory.attack,
+    rarity: Rarity.r,
+    costGb: 2.5,
+    power: 25,
+    effect: BlockEffect.comboSpend,
+    perUnit: 1.5,
+    cap: 225,
   ),
   crusher(
     label: 'クラッシャー',
@@ -410,6 +488,15 @@ enum BlockType {
     power: 30,
     effect: BlockEffect.bossHunter,
     mul: 4,
+  ),
+  syncAttack(
+    label: 'シンクロアタック',
+    category: BlockCategory.attack,
+    rarity: Rarity.sr,
+    costGb: 3,
+    power: 45,
+    effect: BlockEffect.comboSync,
+    mul: 5,
   ),
   blitz(
     label: '電撃戦',
@@ -464,8 +551,10 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.ssr,
     costGb: 3,
-    power: 20,
+    power: 28,
     effect: BlockEffect.combo,
+    perUnit: 2,
+    cap: 220,
   ),
   judgement(
     label: '断罪',
@@ -484,6 +573,16 @@ enum BlockType {
     costGb: 6,
     power: 130,
   ),
+  comboBurst(
+    label: 'コンボバースト',
+    category: BlockCategory.attack,
+    rarity: Rarity.xr,
+    costGb: 6,
+    power: 60,
+    effect: BlockEffect.comboSpend,
+    perUnit: 6,
+    cap: 1500,
+  ),
   hunter(
     label: 'ハンター',
     category: BlockCategory.attack,
@@ -498,8 +597,19 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.ssr,
     costGb: 5,
-    power: 25,
+    power: 24,
     hits: 4,
+  ),
+  stardust(
+    label: 'スターダスト',
+    category: BlockCategory.attack,
+    rarity: Rarity.ssr,
+    costGb: 5,
+    power: 14,
+    hits: 4,
+    effect: BlockEffect.comboHits,
+    perUnit: 10,
+    cap: 14,
   ),
 
   // ==== 特殊 (special) =======================================================
@@ -565,6 +675,16 @@ enum BlockType {
     effect: BlockEffect.overflow,
     perUnit: 2,
   ),
+  rhythmHack(
+    label: 'リズムハック',
+    category: BlockCategory.special,
+    rarity: Rarity.r,
+    costGb: 3,
+    power: 28,
+    effect: BlockEffect.comboGate,
+    threshold: 50,
+    mul: 4,
+  ),
   guillotine(
     label: 'ギロチン',
     category: BlockCategory.special,
@@ -602,6 +722,16 @@ enum BlockType {
     perUnit: 20,
     cap: 90,
   ),
+  feedback(
+    label: 'フィードバック',
+    category: BlockCategory.special,
+    rarity: Rarity.sr,
+    costGb: 4,
+    power: 35,
+    effect: BlockEffect.combo,
+    perUnit: 2,
+    cap: 160,
+  ),
   deepDive(
     label: 'ディープダイブ',
     category: BlockCategory.special,
@@ -635,7 +765,7 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.lr,
     costGb: 6,
-    power: 40,
+    power: 42,
     hits: 3,
   ),
   ransomware(
@@ -661,8 +791,20 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.lr,
     costGb: 5,
-    power: 30,
+    power: 50,
     effect: BlockEffect.combo,
+    perUnit: 4,
+    cap: 600,
+  ),
+  beatCrash(
+    label: 'ビートクラッシュ',
+    category: BlockCategory.special,
+    rarity: Rarity.lr,
+    costGb: 6,
+    power: 70,
+    effect: BlockEffect.comboGate,
+    threshold: 200,
+    mul: 10,
   ),
   bossBuster(
     label: 'ボスバスター',
@@ -796,6 +938,14 @@ enum BlockType {
     cap: 0.25,
   ),
 
+  countUp(
+    label: 'カウントアップ',
+    category: BlockCategory.mod,
+    rarity: Rarity.c,
+    costGb: 0.5,
+    effect: BlockEffect.comboAdd,
+    perUnit: 5,
+  ),
   overload(
     label: 'オーバーロード',
     category: BlockCategory.mod,
@@ -880,6 +1030,15 @@ enum BlockType {
     perUnit: warmUpStep,
     cap: warmUpMax,
   ),
+  tempoUp(
+    label: 'テンポアップ',
+    category: BlockCategory.mod,
+    rarity: Rarity.uc,
+    costGb: 1,
+    effect: BlockEffect.comboGain,
+    perUnit: 1,
+    cap: 1,
+  ),
   duplex(
     label: '二重化',
     category: BlockCategory.mod,
@@ -911,6 +1070,14 @@ enum BlockType {
     rarity: Rarity.r,
     costGb: 2,
     powerBonus: 1.0,
+  ),
+  comboKeep(
+    label: 'コンボキープ',
+    category: BlockCategory.mod,
+    rarity: Rarity.r,
+    costGb: 1.5,
+    effect: BlockEffect.comboKeep,
+    perUnit: 0.2,
   ),
   heavyCharge(
     label: 'ヘビーチャージ',
@@ -968,6 +1135,15 @@ enum BlockType {
     costGb: 2.5,
     powerBonus: 1.3,
   ),
+  comboDrive(
+    label: 'コンボドライブ',
+    category: BlockCategory.mod,
+    rarity: Rarity.sr,
+    costGb: 2.5,
+    effect: BlockEffect.comboDrive,
+    perUnit: 0.1,
+    cap: 0.5,
+  ),
   compile(
     label: 'コンパイル',
     category: BlockCategory.mod,
@@ -1008,6 +1184,32 @@ enum BlockType {
     effect: BlockEffect.warmUp,
     perUnit: 0.2,
     cap: 0.6,
+  ),
+  comboCharge(
+    label: 'コンボチャージ',
+    category: BlockCategory.mod,
+    rarity: Rarity.ssr,
+    costGb: 3,
+    effect: BlockEffect.comboCharge,
+    perUnit: 0.02,
+    cap: 2.2,
+  ),
+  fever(
+    label: 'フィーバータイム',
+    category: BlockCategory.mod,
+    rarity: Rarity.lr,
+    costGb: 4,
+    effect: BlockEffect.comboFever,
+    perUnit: 0.05,
+    cap: 0.7,
+  ),
+  comboInject(
+    label: 'コンボインジェクション',
+    category: BlockCategory.mod,
+    rarity: Rarity.xr,
+    costGb: 4,
+    effect: BlockEffect.comboAdd,
+    perUnit: 50,
   ),
   timeExtend(
     label: 'タイムエクステンド',
@@ -1098,6 +1300,7 @@ enum BlockType {
     hits: 5,
     effect: BlockEffect.crescendo,
     perUnit: 0.3,
+    cap: 1,
   ),
   sonicEdge(
     label: 'ソニックエッジ',
@@ -1226,10 +1429,11 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.lr,
     costGb: 5.5,
-    power: 30,
+    power: 20,
     hits: 4,
     effect: BlockEffect.crescendo,
     perUnit: 0.35,
+    cap: 1,
   ),
   timeBomb(
     label: '時限爆弾',
@@ -1409,24 +1613,25 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.zr,
     costGb: 6,
-    power: 640,
+    power: 2600,
   ),
   thousandBlades(
     label: '千刃乱舞',
     category: BlockCategory.attack,
     rarity: Rarity.zr,
     costGb: 6,
-    power: 30,
+    power: 110,
     hits: 12,
     effect: BlockEffect.crescendo,
     perUnit: 0.2,
+    cap: 1,
   ),
   severance(
     label: '因果断絶',
     category: BlockCategory.attack,
     rarity: Rarity.zr,
     costGb: 5,
-    power: 260,
+    power: 1500,
     effect: BlockEffect.execute,
     threshold: 0.6,
     mul: 3,
@@ -1436,7 +1641,7 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.zr,
     costGb: 5,
-    power: 110,
+    power: 380,
     effect: BlockEffect.virus,
     ticks: 8,
     interval: 1,
@@ -1446,18 +1651,21 @@ enum BlockType {
     category: BlockCategory.special,
     rarity: Rarity.zr,
     costGb: 6,
-    power: 30,
-    hits: 18,
+    power: 90,
+    hits: 12,
+    effect: BlockEffect.comboHits,
+    perUnit: 10,
+    cap: 20,
   ),
   frostDomain(
     label: '氷結界',
     category: BlockCategory.special,
     rarity: Rarity.zr,
     costGb: 5,
-    power: 200,
+    power: 800,
     effect: BlockEffect.stack,
-    perUnit: 100,
-    cap: 600,
+    perUnit: 400,
+    cap: 2400,
   ),
   spacetimePress(
     label: '時空圧縮',
@@ -1480,17 +1688,18 @@ enum BlockType {
     category: BlockCategory.attack,
     rarity: Rarity.ur,
     costGb: 6,
-    power: 1400,
+    power: 4200,
   ),
   bigBang(
     label: '天地開闢',
     category: BlockCategory.attack,
     rarity: Rarity.ur,
     costGb: 5.5,
-    power: 160,
+    power: 260,
     hits: 8,
     effect: BlockEffect.crescendo,
     perUnit: 0.25,
+    cap: 1,
   ),
   genesisEngine(
     label: '創世神機',
@@ -1590,7 +1799,8 @@ enum BlockType {
   /// MOD: added to the next attack's processing speed (+0.3 = +30%).
   final double speedBonus;
 
-  /// MOD: extra hits for the next attack.
+  /// MOD: extra hits for the next attack, in shares of its own: 1 doubles
+  /// them (+100%), whether it has 1 or 30.
   final int extraHits;
 
   final BlockEffect effect;
@@ -1598,11 +1808,12 @@ enum BlockType {
   /// Damage multiplier when the effect's condition holds.
   final double mul;
 
-  /// Condition for the effect: an HP ratio, seconds left or a block count.
+  /// Condition for the effect: an HP ratio, seconds left, a block count or a
+  /// combo.
   final double threshold;
 
-  /// Amount per unit for scaling effects (power per second, floors per +1,
-  /// speed per run, seconds per run...).
+  /// Amount per unit for scaling effects (power per second or per hit of the
+  /// combo, floors per +1, speed per run, seconds per run...).
   final double perUnit;
 
   /// Virus: number of ticks. Loop: how many blocks back it reaches. Cycle:
@@ -1612,28 +1823,45 @@ enum BlockType {
   /// Virus: seconds between ticks.
   final double interval;
 
-  /// Upper limit for stacking power, warm-up speed or extra time per floor.
+  /// Upper limit for growing power, extra hits, warm-up speed or extra time
+  /// per floor.
   final double cap;
 
   /// MOD whose bonuses wait for the next attack. Copies chained before one
   /// attack add up.
-  bool get stacks => !isAction && effect == BlockEffect.none;
+  bool get stacks =>
+      !isAction &&
+      (effect == BlockEffect.none || effect == BlockEffect.comboCharge);
 
   /// Attack and special blocks use up the pending MOD bonuses.
   bool get isAction => category != BlockCategory.mod;
 
   bool get isAttack => isAction;
 
+  /// MOD that changes the combo itself, or what it does.
+  bool get changesCombo => switch (effect) {
+    BlockEffect.comboAdd ||
+    BlockEffect.comboGain ||
+    BlockEffect.comboDrive ||
+    BlockEffect.comboKeep => true,
+    _ => false,
+  };
+
+  /// Works with the combo in any way.
+  bool get usesCombo => switch (effect) {
+    BlockEffect.combo ||
+    BlockEffect.comboSpend ||
+    BlockEffect.comboGate ||
+    BlockEffect.comboHits ||
+    BlockEffect.comboSync ||
+    BlockEffect.comboCharge ||
+    BlockEffect.comboFever => true,
+    _ => changesCombo,
+  };
+
   /// True for loop-like MOD blocks (ループ, バックトラック).
   bool get isLoop => effect == BlockEffect.loop;
 }
-
-/// Every hit after the first of one attack deals more than the one before:
-/// +[hitRampStep], and as much again for each MOD chained before the attack,
-/// up to +[hitRampMax] a hit. So stacked MODs do more for an attack with many
-/// hits than for a single blow, and an extra hit is worth more than itself.
-const double hitRampStep = 0.05;
-const double hitRampMax = 0.50;
 
 /// 増幅's power bonus (spec: x2).
 const double boostMultiplier = 2.0;
@@ -1662,43 +1890,45 @@ const double warmUpMax = 0.50;
 
 // ---- 強化合成 (fusion) --------------------------------------------------------
 
-/// Highest fusion level. Each fusion uses up one spare copy of the same
-/// block and adds +1.
+/// Highest fusion level until 無限 opens. Each fusion uses up one spare copy
+/// of the same block and adds +1.
 const int maxBlockLevel = 10;
+
+/// Highest fusion level once 無限 is open. Only power keeps growing past
+/// +[maxBlockLevel] ([BlockLevel]).
+const int endlessBlockLevel = 100000000;
 
 /// Each +1 raises a block's effect numbers by this share of the base value,
 /// so +10 gives x3.5. Tuned so that a fused SSR build clears 1000F (test/floor_curve_test.dart).
 const double levelStep = 0.25;
 
-/// Multiplier for the effect numbers of a block at fusion [level]:
+/// Multiplier for the power of a block at fusion [level]:
 /// 1 + 0.25 x level (+0: x1.0, +5: x2.25, +10: x3.5).
-double levelFactor(int level) => 1 + levelStep * level.clamp(0, maxBlockLevel);
+double levelFactor(int level) =>
+    1 + levelStep * level.clamp(0, endlessBlockLevel);
+
+/// The same for speed, time, shields and the combo, which stop growing at
+/// +[maxBlockLevel]: without a limit a program would run endlessly fast and a
+/// floor would never run out of time.
+double limitedLevelFactor(int level) =>
+    levelFactor(math.min(level, maxBlockLevel));
 
 /// A block's effect numbers at a fusion level.
 ///
-/// What fusion raises (x [levelFactor]):
-/// - attack and special blocks: power (per hit, per virus tick), and the
-///   power growth of 蓄積 (stack) and オーバーフロー (overflow) blocks;
-/// - MOD blocks: power and speed bonuses that are above zero (penalties stay
-///   the same), the speed of ウォームアップ blocks and the extra time of
-///   タイムエクステンド, with their caps, and the shield cap of ファイアウォール
-///   (rounded down, so +5 and +10 each add one shield).
+/// What fusion raises:
+/// - power (x [levelFactor]): the power of attack and special blocks (per
+///   hit, per virus tick), what 蓄積, オーバーフロー and コンボ-type blocks add
+///   to it with their limits, and the power bonuses of MOD blocks that are
+///   above zero (penalties stay the same);
+/// - the rest (x [limitedLevelFactor]): speed bonuses above zero, the speed
+///   of ウォームアップ blocks and the extra time of タイムエクステンド with their
+///   limits, the shield limit of ファイアウォール (rounded down, so +5 and +10
+///   each add one shield), and what コンボ MODs do.
 /// Multipliers, conditions, hit counts and loops do not change.
 extension BlockLevel on BlockType {
-  bool get _scalesPerUnit => switch (effect) {
-    BlockEffect.stack ||
-    BlockEffect.overflow ||
-    BlockEffect.warmUp ||
-    BlockEffect.timeExtend => true,
-    _ => false,
-  };
-
-  /// Factor of the hit number [i] (from 0) of one attack with [mods] MODs
-  /// chained before it.
-  double hitFactor(int i, [int mods = 0]) {
-    final own = effect == BlockEffect.crescendo ? perUnit : 0.0;
-    return 1 + i * (own + math.min(hitRampMax, hitRampStep * (1 + mods)));
-  }
+  /// Factor of hit number [i] (from 0) of one run.
+  double hitFactor(int i) =>
+      effect == BlockEffect.crescendo ? 1 + math.min(cap, perUnit * i) : 1.0;
 
   int powerAt(int level) => (power * levelFactor(level)).round();
 
@@ -1706,22 +1936,52 @@ extension BlockLevel on BlockType {
       powerBonus > 0 ? powerBonus * levelFactor(level) : powerBonus;
 
   double speedBonusAt(int level) =>
-      speedBonus > 0 ? speedBonus * levelFactor(level) : speedBonus;
+      speedBonus > 0 ? speedBonus * limitedLevelFactor(level) : speedBonus;
 
-  double perUnitAt(int level) =>
-      _scalesPerUnit ? perUnit * levelFactor(level) : perUnit;
+  double perUnitAt(int level) => switch (effect) {
+    BlockEffect.stack ||
+    BlockEffect.overflow ||
+    BlockEffect.combo ||
+    BlockEffect.comboSpend ||
+    BlockEffect.comboCharge => perUnit * levelFactor(level),
+    BlockEffect.warmUp ||
+    BlockEffect.timeExtend ||
+    BlockEffect.comboAdd ||
+    BlockEffect.comboDrive ||
+    BlockEffect.comboKeep ||
+    BlockEffect.comboFever => perUnit * limitedLevelFactor(level),
+    _ => perUnit,
+  };
 
-  double capAt(int level) => _scalesPerUnit || effect == BlockEffect.firewall
-      ? cap * levelFactor(level)
-      : cap;
+  double capAt(int level) => switch (effect) {
+    BlockEffect.stack ||
+    BlockEffect.combo ||
+    BlockEffect.comboSpend ||
+    BlockEffect.comboCharge => cap * levelFactor(level),
+    BlockEffect.warmUp ||
+    BlockEffect.timeExtend ||
+    BlockEffect.firewall ||
+    BlockEffect.comboGain ||
+    BlockEffect.comboFever => cap * limitedLevelFactor(level),
+    _ => cap,
+  };
 
   /// False when fusion changes nothing about the block (分割, 連鎖, ループ).
-  bool get growsWithLevel =>
-      power > 0 ||
-      powerBonus > 0 ||
-      speedBonus > 0 ||
-      _scalesPerUnit ||
-      effect == BlockEffect.firewall;
+  bool get growsWithLevel => _growsFrom(0);
+
+  /// False when the block has reached all it can at +[maxBlockLevel]: it has
+  /// no power of its own and gives none.
+  bool get growsPastMax => _growsFrom(maxBlockLevel);
+
+  bool _growsFrom(int level) {
+    // Rounding can hide what a single step adds.
+    final later = level + maxBlockLevel;
+    return powerAt(later) != powerAt(level) ||
+        powerBonusAt(later) != powerBonusAt(level) ||
+        speedBonusAt(later) != speedBonusAt(level) ||
+        perUnitAt(later) != perUnitAt(level) ||
+        capAt(later) != capAt(level);
+  }
 
   /// ファイアウォール: most shields held at fusion [level].
   int shieldCapAt(int level) => (capAt(level) + 1e-9).floor();

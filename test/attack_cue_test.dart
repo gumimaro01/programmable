@@ -11,7 +11,9 @@ import 'package:programmable/ui/attack_fx.dart';
 
 void main() {
   test('each ATK, SP and new MOD has a dedicated drawing and sound', () {
-    final actions = BlockType.values.where((b) => b.isAction || b.expansion);
+    final actions = BlockType.values.where(
+      (b) => b.isAction || b.expansion || b.usesCombo,
+    );
     expect(AttackCue.values.map((a) => a.chip), unorderedEquals(actions));
     expect(Sfx.attacks.keys, unorderedEquals(AttackCue.values));
     final samples = <int>{};

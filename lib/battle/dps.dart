@@ -29,11 +29,10 @@ double estimateDps(
     ),
     files: [file],
   );
-  const hp = 1000000000000;
   engine
-    ..enemyMaxHp = hp
-    ..enemyHp = hp ~/ 2;
-  var total = 0;
+    ..enemyMaxHp = maxAmount
+    ..enemyHp = maxAmount ~/ 2;
+  var total = 0.0;
   for (final e in engine.tick(floorTimeLimit)) {
     total += e.damage;
   }

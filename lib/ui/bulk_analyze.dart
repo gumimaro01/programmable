@@ -2,263 +2,178 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../audio/sound.dart';
 import '../battle/blocks.dart';
-import '../game/catalog.dart';
 import '../game/game_state.dart';
 import '../l10n/l10n.dart';
-import 'block_query.dart';
-import 'chip_card.dart';
+import 'hold_repeat.dart';
 import 'widgets.dart';
 
-/// 一括解析: pick any number of chip kinds, how many copies of each, and
-/// analyze them all at once. Chips used in a program and synthesis-only
-/// chips are not listed, because they cannot be analyzed.
-class BulkAnalyzeScreen extends StatefulWidget {
-  const BulkAnalyzeScreen({super.key});
+/// 一括解析: copies picked per card on the chip list. Cards with none picked
+/// are left out. The chips used in a program and the synthesis-only ones
+/// cannot be picked ([GameState.analyzable]).
+class BulkPicks {
+  final Map<CardKind, int> _counts = {};
+  Map<CardKind, int> get counts => Map.unmodifiable(_counts);
 
-  @override
-  State<BulkAnalyzeScreen> createState() => _BulkAnalyzeScreenState();
-}
+  int operator [](CardKind c) => _counts[c] ?? 0;
+  bool get isEmpty => _counts.isEmpty;
 
-class _BulkAnalyzeScreenState extends State<BulkAnalyzeScreen> {
-  /// Low rarities first: those are what players clear out.
-  BlockQuery _query = const BlockQuery(sort: BlockSort.rarityAsc);
+  /// Kinds and copies picked, and the fragments they turn into.
+  int get kinds => _counts.length;
+  int get total => _counts.values.fold(0, (a, b) => a + b);
+  Map<Rarity, int> get gain => GameState.fragmentsFor(_counts);
 
-  /// Copies picked per card; cards with none are left out.
-  final Map<CardKind, int> _picks = {};
-
-  void _set(CardKind c, int count) => setState(() {
+  void set(CardKind c, int count) {
     if (count <= 0) {
-      _picks.remove(c);
+      _counts.remove(c);
     } else {
-      _picks[c] = count;
+      _counts[c] = count;
     }
-  });
+  }
+
+  void clear() => _counts.clear();
+
+  /// Picks [c]: every copy that can go, but one copy of the chip is left if
+  /// there is more than one. The player can still add it with +.
+  void pick(GameState game, CardKind c) {
+    final cap = game.analyzable(c.type, c.level);
+    final all = cap == game.ownedCount(c.type);
+    set(c, all && cap > 1 ? cap - 1 : cap);
+  }
 
   /// Picks every spare +0 copy of [cards], leaving at least one copy of
   /// each chip. Levelled chips are left alone.
-  void _pickSpares(GameState game, List<CardKind> cards) => setState(() {
+  void pickSpares(GameState game, Iterable<CardKind> cards) {
     for (final c in cards) {
       if (c.level > 0) continue;
       final spare = math.min(
         game.analyzable(c.type),
         game.ownedCount(c.type) - 1,
       );
-      if (spare > 0) _picks[c] = spare;
+      if (spare > 0) _counts[c] = spare;
     }
-  });
+  }
 
   /// Whether the picks use up every copy of some chip.
-  bool _usesLast(GameState game) {
+  bool usesLast(GameState game) {
     final byType = <BlockType, int>{};
-    _picks.forEach((c, n) => byType[c.type] = (byType[c.type] ?? 0) + n);
+    _counts.forEach((c, n) => byType[c.type] = (byType[c.type] ?? 0) + n);
     return byType.entries.any((e) => e.value >= game.ownedCount(e.key));
   }
+}
 
-  Future<void> _analyze(GameState game) async {
-    final total = _picks.values.fold(0, (a, b) => a + b);
-    final gain = GameState.fragmentsFor(_picks);
-    final last = _usesLast(game);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('$total枚を解析しますか？', 'Analyze $total chips?')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+/// "C +12  UC +3", one per rarity.
+String gainText(Map<Rarity, int> gain) => [
+  for (final r in Rarity.values)
+    if (gain[r] case final n?) '${r.label} +${withCommas(n)}',
+].join('  ');
+
+/// Asks before the picks are gone for good. True with 決定.
+Future<bool> confirmBulkAnalyze(
+  BuildContext context,
+  GameState game,
+  BulkPicks picks,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    useRootNavigator: false,
+    builder: (ctx) => AlertDialog(
+      key: const Key('bulk-confirm'),
+      title: Text(
+        tr('${picks.total}枚を解析しますか？', 'Analyze ${picks.total} chips?'),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(
+                '選んだ${picks.kinds}種類・${picks.total}枚のチップがなくなり、欠片になります。',
+                '${picks.total} chips of ${picks.kinds} kinds turn into fragments.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            _Gains(picks.gain),
+            if (picks.usesLast(game)) ...[
+              const SizedBox(height: 8),
               Text(
                 tr(
-                  '${_picks.length}種類のチップがなくなり、欠片になります。',
-                  '${_picks.length} kinds of chips turn into fragments.',
+                  '最後の1枚まで解析するチップがあります。図鑑の登録は残ります。',
+                  'Some chips lose their last copy. They stay in the archive.',
                 ),
+                key: const Key('bulk-last'),
+                style: TextStyle(color: ctx.pal.danger),
               ),
-              const SizedBox(height: 8),
-              _Gains(gain),
-              if (last) ...[
-                const SizedBox(height: 8),
-                Text(
-                  tr(
-                    '最後の1枚まで解析するチップがあります。図鑑の登録は残ります。',
-                    'Some chips lose their last copy. They stay in the archive.',
-                  ),
-                  key: const Key('bulk-last'),
-                  style: TextStyle(color: ctx.pal.danger),
-                ),
-              ],
             ],
-          ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('キャンセル', 'Cancel')),
-          ),
-          FilledButton(
-            key: const Key('bulk-ok'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('解析する', 'Analyze')),
-          ),
-        ],
       ),
-    );
-    if (ok != true || !mounted) return;
-    final done = game.analyzeMany({..._picks});
-    Sound.fx(done ? Sfx.fuse : Sfx.error);
-    if (!done) return;
-    setState(_picks.clear);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              '$total枚を解析しました　${_gainText(gain)}',
-              'Analyzed $total chips  ${_gainText(gain)}',
-            ),
-          ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(tr('キャンセル', 'Cancel')),
         ),
-      );
-  }
+        FilledButton(
+          key: const Key('bulk-ok'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(tr('決定', 'Confirm')),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
 
-  static String _gainText(Map<Rarity, int> gain) => [
-    for (final r in Rarity.values)
-      if (gain[r] case final n?) '${r.label} +$n',
-  ].join('  ');
+/// The bar under the chip list while chips are being picked: what they turn
+/// into and 解析, once there is something to analyze.
+class BulkAnalyzeBar extends StatelessWidget {
+  const BulkAnalyzeBar({
+    super.key,
+    required this.picks,
+    required this.onAnalyze,
+  });
+  final BulkPicks picks;
+  final VoidCallback onAnalyze;
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final game = GameScope.of(context);
-    final cards = [
-      for (final c in _query.apply(game))
-        if (game.analyzable(c.type, c.level) > 0) c,
-    ];
-    final total = _picks.values.fold(0, (a, b) => a + b);
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ScreenHeader(
-              title: tr('一括解析', 'Bulk analysis'),
-              leading: BackButton(onPressed: () => Navigator.pop(context)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: BlockQueryBar(
-                  query: _query,
-                  onChanged: (q) => setState(() => _query = q),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Wrap(
-                children: [
-                  TextButton(
-                    key: const Key('bulk-spares'),
-                    onPressed: cards.isEmpty
-                        ? null
-                        : () => _pickSpares(game, cards),
-                    child: Text(tr('1枚残して余りを選択', 'Pick spares, keep one each')),
-                  ),
-                  TextButton(
-                    key: const Key('bulk-clear'),
-                    onPressed: _picks.isEmpty
-                        ? null
-                        : () => setState(_picks.clear),
-                    child: Text(tr('選択をクリア', 'Clear')),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: cards.isEmpty
-                  ? Center(
-                      child: Text(
-                        tr('解析できるチップがありません', 'No chips to analyze'),
-                        style: TextStyle(color: p.muted),
-                      ),
-                    )
-                  : LayoutBuilder(
-                      builder: (_, box) => GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          // One list on a phone, side by side on a tablet.
-                          crossAxisCount: columnsFor(
-                            box.maxWidth - 32,
-                            itemWidth: 340,
-                            gap: 8,
-                            min: 1,
-                          ),
-                          mainAxisExtent: 60,
-                          mainAxisSpacing: 6,
-                          crossAxisSpacing: 8,
-                        ),
-                        itemCount: cards.length,
-                        itemBuilder: (_, i) => _PickRow(
-                          key: Key(
-                            'bulk-${cards[i].type.name}-${cards[i].level}',
-                          ),
-                          card: cards[i],
-                          cap: game.analyzable(cards[i].type, cards[i].level),
-                          count: _picks[cards[i]] ?? 0,
-                          onChanged: (n) => _set(cards[i], n),
-                        ),
-                      ),
-                    ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              decoration: BoxDecoration(
-                color: p.navBar,
-                border: Border(top: BorderSide(color: p.line)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_picks.isEmpty)
-                    Text(
-                      tr(
-                        'チップをタップして選び、枚数を決めてください',
-                        'Tap chips to pick them, then set how many',
-                      ),
-                      style: TextStyle(color: p.muted, fontSize: Fs.caption),
-                    )
-                  else
-                    _Gains(GameState.fragmentsFor(_picks)),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    key: const Key('bulk-analyze'),
-                    style: primaryButton(),
-                    onPressed: _picks.isEmpty ? null : () => _analyze(game),
-                    child: Text(
-                      _picks.isEmpty
-                          ? tr('解析', 'Analyze')
-                          : tr(
-                              '${_picks.length}種類・$total枚を解析',
-                              'Analyze $total (${_picks.length} kinds)',
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      decoration: BoxDecoration(
+        color: p.navBar,
+        border: Border(top: BorderSide(color: p.line)),
       ),
+      child: picks.isEmpty
+          ? Text(
+              tr('解析するチップをタップして選んでください', 'Tap the chips to analyze'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.muted, fontSize: Fs.caption),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Gains(picks.gain),
+                const SizedBox(height: 6),
+                FilledButton(
+                  key: const Key('bulk-go'),
+                  style: primaryButton(),
+                  onPressed: onAnalyze,
+                  child: Text(
+                    tr(
+                      '解析（${picks.kinds}種類・${picks.total}枚）',
+                      'Analyze ${picks.total} (${picks.kinds} kinds)',
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
 
-/// "C の欠片 +12" and so on, one per rarity.
 class _Gains extends StatelessWidget {
   const _Gains(this.gain);
   final Map<Rarity, int> gain;
@@ -275,7 +190,7 @@ class _Gains extends StatelessWidget {
         for (final r in Rarity.values)
           if (gain[r] case final n?)
             Text(
-              '${r.label} +$n',
+              '${r.label} +${withCommas(n)}',
               style: TextStyle(color: p.rarity(r), fontWeight: FontWeight.bold),
             ),
       ],
@@ -283,81 +198,95 @@ class _Gains extends StatelessWidget {
   }
 }
 
-/// One chip kind: tap to pick all copies or none, − / + to set the count.
-class _PickRow extends StatelessWidget {
-  const _PickRow({
+/// − count + along the bottom of a picked chip card, under its name.
+class PickStepper extends StatelessWidget {
+  const PickStepper({
     super.key,
-    required this.card,
-    required this.cap,
+    required this.id,
     required this.count,
+    required this.cap,
     required this.onChanged,
   });
-  final CardKind card;
 
-  /// Copies that can be analyzed, and how many are picked.
-  final int cap, count;
+  /// Tells the buttons of the cards apart ("bulk-minus-$id").
+  final String id;
+
+  /// Copies picked, and how many can be.
+  final int count, cap;
   final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final on = count > 0;
-    final id = '${card.type.name}-${card.level}';
-    return Material(
-      color: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: p.br,
-        side: BorderSide(color: on ? p.accent : p.line, width: on ? 2 : 1),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          Sound.fx(Sfx.toggle);
-          onChanged(on ? 0 : cap);
-        },
-        child: Padding(
-          padding: const EdgeInsets.only(left: 10),
-          child: Row(
-            children: [
-              ChipBadge(card.type, rank: true),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  blockName(card.type, card.level),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+    const accent = Color(0xff65ffdc);
+    Widget button(String name, IconData icon, String label, int? to) =>
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: label,
+            child: HoldRepeat(
+              key: Key('bulk-$name-$id'),
+              onStep: to == null ? null : () => onChanged(to),
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: 24,
+                  color: to == null ? Colors.white24 : Colors.white,
                 ),
               ),
-              IconButton(
-                key: Key('bulk-minus-$id'),
-                visualDensity: VisualDensity.compact,
-                tooltip: tr('減らす', 'Fewer'),
-                onPressed: on ? () => onChanged(count - 1) : null,
-                icon: const Icon(Icons.remove),
-              ),
-              SizedBox(
-                width: 56,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '$count / $cap',
-                    style: TextStyle(
-                      color: on ? p.accent : p.muted,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                key: Key('bulk-plus-$id'),
-                visualDensity: VisualDensity.compact,
-                tooltip: tr('増やす', 'More'),
-                onPressed: count < cap ? () => onChanged(count + 1) : null,
-                icon: const Icon(Icons.add),
-              ),
-            ],
+            ),
           ),
+        );
+    Widget number(String text, double size, {Key? key}) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        key: key,
+        style: TextStyle(
+          color: accent,
+          fontSize: size,
+          height: 1.15,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Container(
+        height: 42,
+        margin: const EdgeInsets.all(2.5),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xf5071018),
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+          border: Border.all(color: accent, width: 1.2),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            button(
+              'minus',
+              Icons.remove,
+              tr('減らす', 'Fewer'),
+              // Down to 0, which drops the card from the picks.
+              count > 0 ? count - 1 : null,
+            ),
+            SizedBox(
+              width: 24,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  number('$count', 17, key: Key('bulk-count-$id')),
+                  number('/$cap', 10),
+                ],
+              ),
+            ),
+            button(
+              'plus',
+              Icons.add,
+              tr('増やす', 'More'),
+              count < cap ? count + 1 : null,
+            ),
+          ],
         ),
       ),
     );

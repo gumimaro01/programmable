@@ -55,7 +55,7 @@ void main() {
       blockDescription(BlockType.loop, 10),
       blockDescription(BlockType.loop),
     );
-    expect(blockDescription(BlockType.combo, 1), contains('威力+15'));
+    expect(blockDescription(BlockType.combo, 1), contains('威力+1.3'));
     for (final b in BlockType.values.where((b) => b.isAction)) {
       for (var level = 1; level <= 10; level++) {
         final power = b.powerAt(level);

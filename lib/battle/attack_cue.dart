@@ -23,7 +23,8 @@ enum Voice {
 
 /// One score for the animation and the synthesized sound. Beats are
 /// audiovisual accents, independent of the engine's damage calculation.
-/// The 補助 chips of the expansion have one too, played on the own ship.
+/// The 補助 chips of the expansion and those that change the combo have one
+/// too, played on the own ship.
 enum AttackCue {
   normalAttack(BlockType.normalAttack, 0xff44eaff, Voice.laser, 880, 1),
   jab(BlockType.jab, 0xffffe785, Voice.punch, 310, 1),
@@ -136,7 +137,23 @@ enum AttackCue {
   omegaCode(BlockType.omegaCode, 0xffff5a3c, Voice.gravity, 58, 3),
   bigBang(BlockType.bigBang, 0xfffff6c8, Voice.siren, 72, 8),
   genesisEngine(BlockType.genesisEngine, 0xff7affd8, Voice.organ, 130.8, 7),
-  coreOfAll(BlockType.coreOfAll, 0xffffd9ff, Voice.charge, 440, 9);
+  coreOfAll(BlockType.coreOfAll, 0xffffd9ff, Voice.charge, 440, 9),
+  uppercut(BlockType.uppercut, 0xffffc46b, Voice.punch, 420, 2),
+  windSickle(BlockType.windSickle, 0xff9affc4, Voice.wind, 980, 4),
+  comboBreak(BlockType.comboBreak, 0xffff8f6b, Voice.crash, 460, 3),
+  syncAttack(BlockType.syncAttack, 0xff6affd8, Voice.chime, 620, 4),
+  stardust(BlockType.stardust, 0xfffff3a8, Voice.chime, 1046, 7),
+  comboBurst(BlockType.comboBurst, 0xffff5ab0, Voice.spark, 520, 9),
+  rhythmHack(BlockType.rhythmHack, 0xff7affea, Voice.glitch, 330, 4),
+  feedback(BlockType.feedback, 0xffff9af2, Voice.siren, 510, 4),
+  beatCrash(BlockType.beatCrash, 0xffb47aff, Voice.drum, 200, 7),
+  countUp(BlockType.countUp, 0xffd6ffb0, Voice.charge, 590, 1),
+  tempoUp(BlockType.tempoUp, 0xffffe0b0, Voice.drum, 420, 2),
+  comboKeep(BlockType.comboKeep, 0xffa8d4ff, Voice.lock, 640, 2),
+  comboDrive(BlockType.comboDrive, 0xffffb36a, Voice.rise, 360, 3),
+  comboCharge(BlockType.comboCharge, 0xff8cf6ff, Voice.charge, 840, 5),
+  fever(BlockType.fever, 0xffff7ad1, Voice.siren, 660, 6),
+  comboInject(BlockType.comboInject, 0xffb8ffce, Voice.metal, 520, 8);
 
   const AttackCue(this.chip, this.argb, this.voice, this.hz, this.beats);
   final BlockType chip;

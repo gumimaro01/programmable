@@ -199,15 +199,15 @@ void main() {
 
     test('the 図鑑 grows with the stock; UR hides until found', () {
       final before = GameState(files: [], inventory: []);
-      expect(before.archiveEntries, hasLength(101));
+      expect(before.archiveEntries, hasLength(117));
       final after = stocked();
-      expect(after.archiveEntries, hasLength(150));
+      expect(after.archiveEntries, hasLength(166));
       expect(after.archiveEntries.map(after.archiveNo), [
-        for (var i = 1; i <= 150; i++) i,
+        for (var i = 1; i <= 166; i++) i,
       ]);
       final found = stocked(inventory: [BlockType.omegaCode]);
-      expect(found.archiveEntries, hasLength(151));
-      expect(found.archiveNo(BlockType.omegaCode), greaterThan(150));
+      expect(found.archiveEntries, hasLength(167));
+      expect(found.archiveNo(BlockType.omegaCode), greaterThan(166));
     });
   });
 
@@ -245,9 +245,9 @@ void main() {
     });
 
     test('Chainsaw gains more with every hit', () {
-      expect(damages(engine([BlockType.chainsaw]).tick(.5)), [
-        12, 16, 20, 25, 29, //
-      ]);
+      final hits = engine([BlockType.chainsaw]).tick(.5);
+      expect(hits.fold(0, (sum, x) => sum + x.hits), 5);
+      expect(damages(hits), [12 + 16 + 19 + 23 + 24]);
     });
   });
 
@@ -303,8 +303,8 @@ void main() {
           child: const MaterialApp(home: ChipArchive()),
         ),
       );
-      expect(find.text('154 / 154'), findsOneWidget);
-      await t.scrollUntilVisible(find.byKey(const Key('registered-154')), 900);
+      expect(find.text('170 / 170'), findsOneWidget);
+      await t.scrollUntilVisible(find.byKey(const Key('registered-170')), 900);
       expect(t.takeException(), isNull);
     });
   });

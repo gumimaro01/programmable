@@ -8,10 +8,19 @@ import '../l10n/l10n.dart';
 
 /// Something that happened during a tick, for the UI log.
 class BattleEvent {
-  const BattleEvent(this.message, {this.damage = 0, this.source});
+  const BattleEvent(
+    this.message, {
+    this.damage = 0,
+    this.hits = 0,
+    this.source,
+  });
   final BlockType? source;
   final String message;
+
+  /// Damage of all [hits] together. One event covers every hit of a run that
+  /// landed on the same enemy.
   final int damage;
+  final int hits;
   @override
   String toString() => message;
 }
@@ -26,7 +35,6 @@ class ActionRun {
     required this.hits,
     required this.basePower,
     this.level = 0,
-    this.mods = 0,
   });
 
   final BlockType block;
@@ -39,12 +47,18 @@ class ActionRun {
   final double powerFactor;
   final int hits;
 
-  /// MOD blocks chained before it. Later hits gain from them ([hitRampStep]).
-  final int mods;
-
   /// Power per hit before enemy-dependent multipliers (コンボ and フィナーレ
   /// are worked out by the runner).
   final int basePower;
+}
+
+/// A MOD block that changes the combo (カウントアップ, テンポアップ, コンボドライブ,
+/// コンボキープ). The engine applies it, because the combo belongs to the floor.
+class ComboBoost {
+  const ComboBoost(this.block, this.level, {required this.viaLoop});
+  final BlockType block;
+  final int level;
+  final bool viaLoop;
 }
 
 /// A MOD block that adds time to the floor timer (タイムエクステンド). The
@@ -105,6 +119,9 @@ class ProgramRunner {
   /// Processing rate, below 1 during クロックダウン. Set by the engine.
   double rate = 1;
 
+  /// The combo held. Set by the engine before every step.
+  int combo = 0;
+
   /// Slots hit by データ破損. Cleared by the engine when it wears off.
   final Set<int> corrupted = {};
 
@@ -112,18 +129,13 @@ class ProgramRunner {
   double _pendingPower = 0;
   double _pendingSpeed = 0;
   int _pendingHits = 0;
-  int _pendingMods = 0;
 
   // Bonuses locked in for the block being processed.
   double _currentPower = 0;
   int _currentHits = 0;
-  int _currentMods = 0;
 
   /// ウォームアップ speed bonus for this floor.
   double warmUp = 0;
-
-  /// Attacks and specials run since the last combo-type block.
-  int comboStreak = 0;
 
   /// Runs of each slot on this floor, for stacking and cycling blocks (蓄積,
   /// 熱暴走).
@@ -189,7 +201,6 @@ class ProgramRunner {
       speed = pendingSpeed;
       _currentPower = pendingPower;
       _currentHits = _pendingHits;
-      _currentMods = _pendingMods;
       _dropPending();
     }
     final warm = 1 + warmUp;
@@ -209,7 +220,6 @@ class ProgramRunner {
     _pendingPower = 0;
     _pendingSpeed = 0;
     _pendingHits = 0;
-    _pendingMods = 0;
   }
 
   /// Called by the engine when a new floor starts.
@@ -242,8 +252,9 @@ class ProgramRunner {
 
   /// Advances by [dt], which must not exceed [remaining]. Returns what the
   /// finished block did, if it finished: a [BattleEvent] for a MOD block, a
-  /// [TimeBonus] for タイムエクステンド, a [ShieldCharge] for ファイアウォール or
-  /// an [ActionRun] for an attack or special block.
+  /// [TimeBonus] for タイムエクステンド, a [ShieldCharge] for ファイアウォール, a
+  /// [ComboBoost] for カウントアップ and its kind or an [ActionRun] for an attack
+  /// or special block.
   Object? advance(double dt) {
     if (frozen > 0) {
       final f = math.min(dt, frozen);
@@ -272,7 +283,10 @@ class ProgramRunner {
     if (eff.isAction) {
       final power = eff.powerAt(lv);
       final base = switch (eff.effect) {
-        BlockEffect.combo => power * (1 + comboStreak),
+        BlockEffect.combo || BlockEffect.comboSpend =>
+          power + math.min(eff.capAt(lv), eff.perUnitAt(lv) * combo).round(),
+        BlockEffect.comboGate when combo >= eff.threshold =>
+          (power * eff.mul).round(),
         BlockEffect.finale => power * file.blocks.length,
         BlockEffect.stack =>
           power +
@@ -292,7 +306,9 @@ class ProgramRunner {
       if (eff.effect == BlockEffect.stack || eff.effect == BlockEffect.cycle) {
         _stackRuns[index] = (_stackRuns[index] ?? 0) + 1;
       }
-      comboStreak = eff.effect == BlockEffect.combo ? 0 : comboStreak + 1;
+      final comboHits = eff.effect == BlockEffect.comboHits
+          ? math.min(eff.cap, combo / eff.perUnit).floor()
+          : 0;
       // A loop re-running a corrupted slot is corrupted too.
       final corrupt = corrupted.contains(_effectiveIndex)
           ? corruptPowerFactor
@@ -301,18 +317,19 @@ class ProgramRunner {
         block: eff,
         viaLoop: viaLoop,
         powerFactor: math.max(minPowerFactor, 1 + _currentPower) * corrupt,
-        hits: eff.hits + _currentHits,
+        // Extra hits come in proportion: +1 doubles the block's own hits.
+        hits: (eff.hits + comboHits) * (1 + _currentHits),
         basePower: base,
         level: lv,
-        mods: _currentMods,
       );
     }
-    if (eff.effect == BlockEffect.warmUp) {
+    if (eff.effect == BlockEffect.warmUp ||
+        eff.effect == BlockEffect.comboFever) {
+      final speed = eff.effect == BlockEffect.warmUp
+          ? warmUp + eff.perUnitAt(lv)
+          : eff.perUnitAt(lv) * (combo ~/ comboStep);
       // A weaker warm-up never lowers what a stronger one already reached.
-      warmUp = math.max(
-        warmUp,
-        math.min(eff.capAt(lv), warmUp + eff.perUnitAt(lv)),
-      );
+      warmUp = math.max(warmUp, math.min(eff.capAt(lv), speed));
       return BattleEvent(
         tr(
           '$prefix${eff.label}：処理速度+${_pct(warmUp)}（この階層）',
@@ -331,20 +348,22 @@ class ProgramRunner {
         cap: eff.capAt(lv),
       );
     }
-    final powerBonus = eff.powerBonusAt(lv);
+    if (eff.changesCombo) return ComboBoost(eff, lv, viaLoop: viaLoop);
+    final powerBonus = eff.effect == BlockEffect.comboCharge
+        ? math.min(eff.capAt(lv), eff.perUnitAt(lv) * combo)
+        : eff.powerBonusAt(lv);
     final speedBonus = eff.speedBonusAt(lv);
     // Every copy adds up until the next attack uses the bonuses.
     _pendingPower += powerBonus;
     _pendingSpeed += speedBonus;
     _pendingHits += eff.extraHits;
-    _pendingMods++;
     final parts = [
       if (powerBonus != 0)
         tr('威力${_signed(powerBonus)}', 'Power ${_signed(powerBonus)}'),
       if (speedBonus != 0)
         tr('処理速度${_signed(speedBonus)}', 'Speed ${_signed(speedBonus)}'),
       if (eff.extraHits != 0)
-        tr('ヒット+${eff.extraHits}', 'Hits +${eff.extraHits}'),
+        tr('ヒット数+${eff.extraHits * 100}%', 'Hits +${eff.extraHits * 100}%'),
     ];
     return BattleEvent(
       tr(
@@ -360,11 +379,16 @@ class ProgramRunner {
 
 /// Damage over time from a virus-type block on the current enemy.
 class _Dot {
-  _Dot(this.type, this.damage, this.ticksLeft, this.interval)
-    : nextIn = interval;
+  _Dot(this.type, this.damage, this.hits)
+    : ticksLeft = type.ticks,
+      nextIn = type.interval;
   final BlockType type;
-  final int damage;
-  final double interval;
+
+  /// Damage of one hit, before the combo.
+  final double damage;
+
+  /// Hits every tick deals.
+  final int hits;
   int ticksLeft;
   double nextIn;
 }
@@ -395,7 +419,7 @@ class BattleEngine {
     if (errors.isNotEmpty) {
       throw ArgumentError('${file.name}: ${errors.join(', ')}');
     }
-    if (startFloor < 1 || startFloor > maxFloor) {
+    if (startFloor < 1 || startFloor > (tower.lastFloor ?? startFloor)) {
       throw ArgumentError.value(startFloor, 'startFloor');
     }
     _enterFloor(startFloor);
@@ -430,6 +454,21 @@ class BattleEngine {
 
   /// True until the first hit lands on this floor (for 先制).
   bool _firstHitPending = true;
+
+  /// Hits that landed on this floor, and what MODs added.
+  int combo = 0;
+
+  /// What every hit counts on top of 1 (テンポアップ).
+  int _comboGain = 0;
+
+  /// Growth of [comboBonus] (コンボドライブ).
+  double _comboDrive = 0;
+
+  /// Share of the combo that the next floor starts with (コンボキープ).
+  double _comboKeep = 0;
+
+  /// Damage bonus every hit gets from the combo right now (+0.1 = +10%).
+  double get comboBonus => comboBonusFor(combo) * (1 + _comboDrive);
 
   /// Seconds added to this floor's timer by タイムエクステンド.
   double _extraTime = 0;
@@ -466,6 +505,10 @@ class BattleEngine {
     timeLeft = floorTimeLimit;
     _dots.clear();
     _firstHitPending = true;
+    combo = (combo * _comboKeep).floor();
+    _comboGain = 0;
+    _comboDrive = 0;
+    _comboKeep = 0;
     _extraTime = 0;
     shields = 0;
     skillsUsed = 0;
@@ -511,11 +554,13 @@ class BattleEngine {
 
       for (final r in runners) {
         final chip = r.current;
+        r.combo = combo;
         final result = r.advance(math.min(step, r.remaining));
         if (result != null) onActivation?.call(chip);
         if (result is BattleEvent) events.add(result);
         if (result is TimeBonus) _extendTime(result, events);
         if (result is ShieldCharge) _chargeShield(result, events);
+        if (result is ComboBoost) _boostCombo(result, events);
         if (result is ActionRun) {
           // Once per cast, including loop replays, before multi-hit or DoT.
           onAction?.call(result.block);
@@ -528,16 +573,16 @@ class BattleEngine {
       for (final d in dots) {
         if (!_dots.contains(d) || d.nextIn > 1e-9) continue;
         d.ticksLeft--;
-        d.nextIn = d.interval;
+        d.nextIn = d.type.interval;
         if (d.ticksLeft <= 0) _dots.remove(d);
-        events.add(
-          BattleEvent(
-            '${d.type.label} → ${d.damage} DMG',
-            damage: d.damage,
-            source: d.type,
-          ),
+        _land(
+          d.type,
+          d.hits,
+          (_) => math.max(1, toAmount(d.damage * (1 + comboBonus))),
+          d.type.label,
+          events,
+          onlyThisEnemy: true,
         );
-        _hit(d.damage, events);
         if (state != BattleState.running) return events;
       }
 
@@ -561,10 +606,16 @@ class BattleEngine {
     return events;
   }
 
-  /// Damage of hit number [hit] (from 0) of [run] against the current enemy.
-  /// The MOD bonuses count for every hit, and later hits of the same run are
-  /// stronger ([BlockLevel.hitFactor]).
+  /// Damage of hit number [hit] (from 0) of [run] against the current enemy,
+  /// with the combo held now. The MOD bonuses count for every hit.
   int damageOf(ActionRun run, [int hit = 0]) {
+    final b = run.block;
+    final sync = b.effect == BlockEffect.comboSync ? b.mul : 1.0;
+    return toAmount(_powerOf(run, hit) * (1 + comboBonus * sync));
+  }
+
+  /// [damageOf] before the combo.
+  double _powerOf(ActionRun run, int hit) {
     final b = run.block;
     var power = run.basePower.toDouble();
     final bool boosted = switch (b.effect) {
@@ -594,11 +645,7 @@ class BattleEngine {
       default:
         break;
     }
-    return (power *
-            run.powerFactor *
-            hardware.gpuPower *
-            b.hitFactor(hit, run.mods))
-        .round();
+    return power * run.powerFactor * hardware.gpuPower * b.hitFactor(hit);
   }
 
   void _act(ActionRun run, List<BattleEvent> events) {
@@ -606,11 +653,9 @@ class BattleEngine {
     final bonus = run.powerFactor != 1 ? ' x${_fmt(run.powerFactor)}' : '';
     final b = run.block;
     if (b.effect == BlockEffect.virus) {
-      int tick(int hit) => math.max(1, damageOf(run, hit));
-      for (var i = 0; i < run.hits; i++) {
-        _dots.add(_Dot(b, tick(i), b.ticks, b.interval));
-      }
-      final dmg = tick(0);
+      final damage = _powerOf(run, 0);
+      _dots.add(_Dot(b, damage, run.hits));
+      final dmg = math.max(1, toAmount(damage));
       final n = run.hits > 1 ? ' x${run.hits}' : '';
       final every = b.interval == 1
           ? tr('毎秒', 'every second')
@@ -625,25 +670,112 @@ class BattleEngine {
       );
       return;
     }
-    for (var i = 0; i < run.hits; i++) {
-      final dmg = damageOf(run, i);
-      final hitFloor = floor;
-      final n = run.hits > 1 ? ' (${i + 1}/${run.hits})' : '';
+    // The runner already turned the combo into power.
+    if (b.effect == BlockEffect.comboSpend) combo = 0;
+    _land(
+      b,
+      run.hits,
+      (hit) => damageOf(run, hit),
+      '$prefix${b.label}$bonus',
+      events,
+      carry: b.effect == BlockEffect.pierce,
+    );
+  }
+
+  /// Lands [count] hits of [source] one after another, each with the damage
+  /// [damageAt] gives at that moment: the combo grows with every hit, and the
+  /// enemy can fall halfway.
+  ///
+  /// The hits left after a kill go on to the next floor's enemy, unless the
+  /// kill was a boss (mid-boss or big boss) or they are [onlyThisEnemy]'s.
+  /// With [carry] (貫通) the damage left over after a kill goes on too, as a
+  /// hit of its own; otherwise it is lost.
+  void _land(
+    BlockType source,
+    int count,
+    int Function(int hit) damageAt,
+    String name,
+    List<BattleEvent> events, {
+    bool carry = false,
+    bool onlyThisEnemy = false,
+  }) {
+    var hits = 0;
+    var total = 0;
+    void report() {
+      if (hits == 0) return;
+      final n = hits > 1 ? ' ($hits HIT)' : '';
       events.add(
         BattleEvent(
-          '$prefix${run.block.label}$bonus$n → $dmg DMG',
-          damage: dmg,
-          source: b,
+          '$name → $total DMG$n',
+          damage: total,
+          hits: hits,
+          source: source,
         ),
       );
-      _hit(dmg, events, carry: b.effect == BlockEffect.pierce);
-      if (state != BattleState.running) return;
-      // The hits left after a boss falls are lost, not sent to the next
-      // floor's enemy.
-      if (floor != hitFloor && rankForFloor(hitFloor) != EnemyRank.normal) {
+      hits = 0;
+      total = 0;
+    }
+
+    var next = 0;
+    var over = 0;
+    while (over > 0 || next < count) {
+      final damage = over > 0 ? over : damageAt(next++);
+      over = math.max(0, damage - enemyHp);
+      enemyHp = math.max(0, enemyHp - damage);
+      _firstHitPending = false;
+      combo += 1 + _comboGain;
+      hits++;
+      total = addAmounts(total, damage);
+      if (enemyHp > 0) continue;
+
+      report();
+      final beaten = rank;
+      events.add(
+        BattleEvent(
+          tr(
+            '${floorLabel(floor, tower)} 撃破',
+            '${floorLabel(floor, tower)} cleared',
+          ),
+        ),
+      );
+      if (singleFloor || tower.isLast(floor)) {
+        state = BattleState.cleared;
         return;
       }
+      // Seamless: the next floor starts immediately.
+      _enterFloor(floor + 1);
+      if (beaten != EnemyRank.normal || onlyThisEnemy) return;
+      if (!carry) over = 0;
     }
+    report();
+  }
+
+  /// A weaker chip never lowers what a stronger one already reached.
+  void _boostCombo(ComboBoost c, List<BattleEvent> events) {
+    final b = c.block;
+    final prefix = c.viaLoop ? tr('ループ→', 'Loop→') : '';
+    final amount = b.perUnitAt(c.level);
+    final cap = b.capAt(c.level) + 1e-9;
+    final String what;
+    switch (b.effect) {
+      case BlockEffect.comboGain:
+        final gain = math.min(cap, _comboGain + amount).floor();
+        _comboGain = math.max(_comboGain, gain);
+        what = tr('1ヒットのコンボ+$_comboGain', 'combo per hit +$_comboGain');
+      case BlockEffect.comboDrive:
+        final drive = math.min(cap, _comboDrive + amount);
+        _comboDrive = math.max(_comboDrive, drive);
+        final pct = (_comboDrive * 100).round();
+        what = tr('コンボの効果+$pct%', 'combo bonus +$pct%');
+      case BlockEffect.comboKeep:
+        _comboKeep = math.max(_comboKeep, amount);
+        final pct = (_comboKeep * 100).round();
+        what = tr('コンボの$pct%を次の階層へ', '$pct% of the combo stays');
+      default:
+        combo += amount.round();
+        what = tr('コンボ+${amount.round()}', 'combo +${amount.round()}');
+    }
+    events.add(BattleEvent('$prefix${b.label}${tr('：', ': ')}$what'));
   }
 
   void _chargeShield(ShieldCharge c, List<BattleEvent> events) {
@@ -802,36 +934,4 @@ class BattleEngine {
 
   static String _fmt(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
-
-  /// Deals [damage] to the current enemy. With [carry] (貫通), damage left
-  /// over after a kill hits the next floor's enemy, unless the kill was a
-  /// boss (mid-boss or big boss).
-  void _hit(int damage, List<BattleEvent> events, {bool carry = false}) {
-    _firstHitPending = false;
-    final beaten = rank;
-    final over = damage - enemyHp;
-    enemyHp = math.max(0, enemyHp - damage);
-    if (enemyHp > 0) return;
-    events.add(
-      BattleEvent(
-        tr(
-          '${floorLabel(floor, tower)} 撃破',
-          '${floorLabel(floor, tower)} cleared',
-        ),
-      ),
-    );
-    if (singleFloor || floor >= maxFloor) {
-      state = BattleState.cleared;
-      return;
-    }
-    // Seamless: next floor starts immediately. Overkill damage is discarded
-    // unless the hit carries it past a normal enemy.
-    _enterFloor(floor + 1);
-    if (carry && over > 0 && beaten == EnemyRank.normal) {
-      events.add(
-        BattleEvent(tr('貫通 → $over DMG', 'Pierce → $over DMG'), damage: over),
-      );
-      _hit(over, events, carry: true);
-    }
-  }
 }

@@ -35,8 +35,8 @@ void main() {
     expect(GameState.effectiveRates.keys.toSet(), Rarity.publicTiers.toSet());
   });
 
-  test('the lineup has 101 blocks', () {
-    expect(BlockType.archive.length, 101);
+  test('the lineup has 117 blocks', () {
+    expect(BlockType.archive.length, 117);
   });
 
   test('every block costs at most 6GB', () {

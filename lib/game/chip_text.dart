@@ -7,8 +7,10 @@
 /// happens in battle.
 library;
 
+import '../battle/balance.dart';
 import '../battle/blocks.dart';
 import '../l10n/l10n.dart';
+import '../l10n/numbers.dart';
 
 /// What a chip does, in full sentences.
 String blockDescription(BlockType t, [int level = 0]) => _text(t, level).full;
@@ -17,33 +19,40 @@ String blockDescription(BlockType t, [int level = 0]) => _text(t, level).full;
 /// [blockDescription].
 String blockSummary(BlockType t, [int level = 0]) => _text(t, level).short;
 
-/// A number without a trailing ".0".
-String trimNumber(double v) => (v - v.roundToDouble()).abs() < 1e-9
+/// A number without a trailing ".0". One that fusion in 無限 made huge is
+/// shortened ("1,437万").
+String trimNumber(num v) => v >= 1000000
+    ? shortNumber(v)
+    : (v - v.roundToDouble()).abs() < 1e-9
     ? v.toStringAsFixed(0)
     : v.toStringAsFixed(1);
 
 /// One number of a chip before and after a fusion.
 typedef FusionChange = ({String label, String before, String after});
 
-/// The numbers of [t] that fusion raises, at +[level] and one level higher.
+/// The numbers of [t] that fusion raises, at +[level] and [by] levels higher.
 /// A number can stay the same for one level (rounding, ファイアウォール).
 /// Empty for a chip that fusion does not change.
-List<FusionChange> fusionChanges(BlockType t, int level) {
+List<FusionChange> fusionChanges(BlockType t, int level, {int by = 1}) {
   FusionChange row(String label, String Function(int level) at) =>
-      (label: label, before: at(level), after: at(level + 1));
+      (label: label, before: at(level), after: at(level + by));
   final max = tr('最大', 'Max');
   return [
-    if (t.power > 0) row(tr('威力', 'Power'), (l) => '${t.powerAt(l)}'),
+    if (t.power > 0) row(tr('威力', 'Power'), (l) => trimNumber(t.powerAt(l))),
     ...switch (t.effect) {
       BlockEffect.stack => [
         row(
           tr('実行ごとの威力', 'Power per run'),
           (l) => '+${trimNumber(t.perUnitAt(l))}',
         ),
+        row(tr('最大威力', 'Max power'), (l) => trimNumber(_fullPower(t, l))),
+      ],
+      BlockEffect.combo || BlockEffect.comboSpend => [
         row(
-          tr('最大威力', 'Max power'),
-          (l) => '${t.powerAt(l) + t.capAt(l).round()}',
+          tr('コンボ1ごとの威力', 'Power per combo'),
+          (l) => '+${trimNumber(t.perUnitAt(l))}',
         ),
+        row(tr('最大威力', 'Max power'), (l) => trimNumber(_fullPower(t, l))),
       ],
       BlockEffect.overflow => [
         row(
@@ -51,9 +60,25 @@ List<FusionChange> fusionChanges(BlockType t, int level) {
           (l) => '+${trimNumber(t.perUnitAt(l))}',
         ),
       ],
-      BlockEffect.warmUp => [
+      BlockEffect.warmUp || BlockEffect.comboFever => [
         row(tr('処理速度', 'Speed'), (l) => _signed(t.perUnitAt(l))),
         row(max, (l) => _signed(t.capAt(l))),
+      ],
+      BlockEffect.comboCharge => [
+        row(tr('威力', 'Power'), (l) => _signed(t.perUnitAt(l))),
+        row(max, (l) => _signed(t.capAt(l))),
+      ],
+      BlockEffect.comboAdd => [
+        row(tr('コンボ', 'Combo'), (l) => '+${t.perUnitAt(l).round()}'),
+      ],
+      BlockEffect.comboGain => [
+        row(tr('最大', 'Max'), (l) => '+${_wholeCap(t, l)}'),
+      ],
+      BlockEffect.comboDrive => [
+        row(tr('コンボの効果', 'Combo bonus'), (l) => _signed(t.perUnitAt(l))),
+      ],
+      BlockEffect.comboKeep => [
+        row(tr('持ち越す割合', 'Kept'), (l) => _percent(t.perUnitAt(l))),
       ],
       BlockEffect.timeExtend => [
         row(
@@ -84,6 +109,13 @@ List<FusionChange> fusionChanges(BlockType t, int level) {
   ];
 }
 
+/// Power of a chip that grows on the floor (蓄積, コンボ) at its limit.
+int _fullPower(BlockType t, int level) =>
+    t.powerAt(level) + t.capAt(level).round();
+
+/// A limit that counts whole things.
+int _wholeCap(BlockType t, int level) => (t.capAt(level) + 1e-9).floor();
+
 typedef _Text = ({String full, String short});
 
 String _sentences(Iterable<String> parts) => parts.join(tr('。', '. '));
@@ -111,7 +143,8 @@ _Text _text(BlockType t, int level) => switch (t.effect) {
 // ---- 攻撃・特殊 ---------------------------------------------------------------
 
 _Text _action(BlockType t, int level) {
-  final power = t.powerAt(level);
+  final base = t.powerAt(level);
+  final power = trimNumber(base);
   // What the power is multiplied by, and an example.
   final (times, example) = switch (t.effect) {
     BlockEffect.finale => (
@@ -119,14 +152,20 @@ _Text _action(BlockType t, int level) {
         full: tr('×プログラムのチップ数', ' × the number of chips in the program'),
         short: tr('×チップ数', ' × chips'),
       ),
-      tr('（10枚なら威力${power * 10}）', ' (${power * 10} with 10 chips)'),
+      tr(
+        '（10枚なら威力${trimNumber(base * 10)}）',
+        ' (${trimNumber(base * 10)} with 10 chips)',
+      ),
     ),
     BlockEffect.parallel => (
       (
         full: tr('×装着しているRAMの枚数', ' × the number of RAM sticks fitted'),
         short: tr('×RAMの枚数', ' × RAM sticks'),
       ),
-      tr('（4枚なら威力${power * 4}）', ' (${power * 4} with 4 sticks)'),
+      tr(
+        '（4枚なら威力${trimNumber(base * 4)}）',
+        ' (${trimNumber(base * 4)} with 4 sticks)',
+      ),
     ),
     _ => ((full: '', short: ''), ''),
   };
@@ -138,9 +177,8 @@ _Text _action(BlockType t, int level) {
         '威力$power${times.full}で$hits回ヒット$example',
         'Power $power${times.full}, $hits hit${hits > 1 ? 's' : ''}$example',
       ),
-      if (t.effect != BlockEffect.crescendo) ?trait?.full,
-      if (hits > 1) _hitRamp,
-      if (t.effect == BlockEffect.crescendo) ?trait?.full,
+      ?trait?.full,
+      if (hits > 1) comboRule,
       if (hits > 1)
         tr(
           '途中で敵を倒すと、残りのヒットは次の階層の敵に当たる（ボスを倒した時は消える）',
@@ -149,25 +187,26 @@ _Text _action(BlockType t, int level) {
     ]),
     short: [
       tr('威力$power${times.short}', 'Power $power${times.short}'),
-      if (hits > 1) tr('×$hits回', ' × $hits hits'),
+      if (hits > 1) tr('×$hits回', '×$hits hits'),
       if (trait != null) tr('（${trait.short}）', ' (${trait.short})'),
     ].join(),
   );
 }
 
-/// What later hits of one attack gain ([BlockLevel.hitFactor]).
-String get _hitRamp {
-  final step = _percent(hitRampStep);
-  final max = _percent(hitRampMax);
+/// What the combo does ([comboBonusFor]).
+String get comboRule {
+  final step = _percent(comboBonusStep);
+  final max = _percent(comboBonusMax);
   return tr(
-    '2ヒット目からは1ヒットごとに威力+$step。重ねた「補助」チップ1枚につき、その伸びも+$step（最大+$max）',
-    'Each hit after the first gains +$step power, and +$step more for every support chip stacked on it (up to +$max a hit)',
+    '1ヒットごとにコンボ+1。$comboStepコンボごとに全てのダメージ+$step（最大+$max）',
+    'Every hit adds 1 to the combo, and each $comboStep of it give all damage +$step (up to +$max)',
   );
 }
 
 /// When an attack is stronger than its plain power, or what else it does.
 _Text? _trait(BlockType t, int level) {
   final power = t.powerAt(level);
+  final needed = t.perUnit > 0 ? (t.cap / t.perUnit).ceil() : 0;
   final mul = trimNumber(t.mul);
   final hp = _percent(t.threshold);
   final step = trimNumber(t.perUnitAt(level));
@@ -235,22 +274,51 @@ _Text? _trait(BlockType t, int level) {
         short: tr('残り$left秒以下で$mul倍', 'x$mul at ${left}s left or less'),
       );
     case BlockEffect.combo:
-      final names = _names((b) => b.effect == BlockEffect.combo);
+      final max = trimNumber(_fullPower(t, level));
+      return (
+        full: tr(
+          'コンボ1ごとに威力+$step（$neededコンボで最大の$max）',
+          '+$step power for each hit of the combo ($max at $needed, the most)',
+        ),
+        short: tr('コンボ毎に+$step', '+$step per combo'),
+      );
+    case BlockEffect.comboSpend:
+      final max = trimNumber(_fullPower(t, level));
       return (
         full: _sentences([
           tr(
-            'これより前に実行した${BlockCategory.attackOrSpecialJa}チップ1回につき威力+$power（3回なら威力${power * 4}）',
-            '+$power power for each attack or special run before it (${power * 4} after 3)',
+            'コンボ1ごとに威力+$step（$neededコンボで最大の$max）',
+            '+$step power for each hit of the combo ($max at $needed, the most)',
           ),
-          tr(
-            '$namesのどれかを実行すると、回数は0に戻る',
-            'Running $names sets the count back to 0',
-          ),
+          tr('コンボを使い切り、0に戻す', 'Uses the combo up: it goes back to 0'),
         ]),
-        short: tr('攻撃・特殊ごとに+$power', '+$power per past attack'),
+        short: tr('コンボを消費、1毎に+$step', 'spends combo, +$step each'),
+      );
+    case BlockEffect.comboGate:
+      final at = trimNumber(t.threshold);
+      return (
+        full: tr('$atコンボ以上なら威力$mul倍', 'x$mul power at a combo of $at or more'),
+        short: tr('$atコンボ以上で$mul倍', 'x$mul at $at combo'),
+      );
+    case BlockEffect.comboHits:
+      final most = trimNumber(t.cap);
+      return (
+        full: tr(
+          '$stepコンボごとにヒット数+1（最大+$most）',
+          '1 more hit for every $step of the combo (up to +$most)',
+        ),
+        short: tr('$stepコンボ毎に+1回', '+1 per $step combo'),
+      );
+    case BlockEffect.comboSync:
+      return (
+        full: tr(
+          'コンボで上がるダメージの割合が、このチップだけ$mul倍',
+          "The combo's damage bonus counts x$mul for this chip",
+        ),
+        short: tr('コンボの効果$mul倍', 'combo bonus x$mul'),
       );
     case BlockEffect.overflow:
-      final full = (power + 30 * t.perUnitAt(level)).round();
+      final full = trimNumber((power + 30 * t.perUnitAt(level)).round());
       return (
         full: tr(
           '階層の残り時間1秒につき威力+$step（残り30秒なら威力$full）',
@@ -259,7 +327,7 @@ _Text? _trait(BlockType t, int level) {
         short: tr('残り1秒ごとに+$step', '+$step per second left'),
       );
     case BlockEffect.floorScale:
-      final deepest = power + (1000 / t.perUnit).floor();
+      final deepest = trimNumber(power + (maxFloor / t.perUnit).floor());
       return (
         full: tr(
           '$step階層深くなるごとに威力+1（B1000で威力$deepest）',
@@ -268,7 +336,7 @@ _Text? _trait(BlockType t, int level) {
         short: tr('$step階層ごとに+1', '+1 every $step floors'),
       );
     case BlockEffect.stack:
-      final max = power + t.capAt(level).round();
+      final max = trimNumber(_fullPower(t, level));
       return (
         full: _sentences([
           tr(
@@ -277,7 +345,7 @@ _Text? _trait(BlockType t, int level) {
           ),
           tr('階層が変わると元に戻る', 'Resets on the next floor'),
         ]),
-        short: tr('実行ごとに+$step、最大$max', '+$step per run, max $max'),
+        short: tr('実行毎に+$step、最大$max', '+$step/run, max $max'),
       );
     case BlockEffect.solo:
       return (
@@ -291,8 +359,8 @@ _Text? _trait(BlockType t, int level) {
       final ramp = _percent(t.perUnit);
       return (
         full: tr(
-          '1ヒットごとの威力の伸びがさらに+$ramp',
-          'Each hit after the first gains another +$ramp power',
+          '2ヒット目から、1ヒットごとに威力+$ramp（最大+${_percent(t.cap)}）',
+          'Each hit after the first gains +$ramp power (up to +${_percent(t.cap)})',
         ),
         short: tr('ヒットごとに+$ramp', '+$ramp/hit'),
       );
@@ -340,7 +408,8 @@ _Text? _trait(BlockType t, int level) {
 
 /// Damage over time.
 _Text _virus(BlockType t, int level) {
-  final power = t.powerAt(level);
+  final power = trimNumber(t.powerAt(level));
+  final total = trimNumber(t.powerAt(level) * t.ticks);
   final wait = trimNumber(t.interval);
   final stacks = tr('重ねがけ可', 'Stacks');
   if (t.ticks == 1) {
@@ -363,8 +432,8 @@ _Text _virus(BlockType t, int level) {
   return (
     full: _sentences([
       tr(
-        '$everyに威力$powerのダメージを${t.ticks}回与える（合計${power * t.ticks}）',
-        'Power $power damage $every, ${t.ticks} times (${power * t.ticks} in total)',
+        '$everyに威力$powerのダメージを${t.ticks}回与える（合計$total）',
+        'Power $power damage $every, ${t.ticks} times ($total in total)',
       ),
       tr('先に敵を倒すと残りは消える', 'Ends when the enemy falls'),
       stacks,
@@ -421,6 +490,78 @@ _Text _mod(BlockType t, int level) {
       ),
     ),
     BlockEffect.loop => _loop(t),
+    BlockEffect.comboAdd => (
+      tr(
+        'コンボ数をその場で+${step.round()}する',
+        'Adds ${step.round()} to the combo at once',
+      ),
+      tr('コンボ+${step.round()}', 'Combo +${step.round()}'),
+    ),
+    BlockEffect.comboGain => (
+      _sentences([
+        tr(
+          '実行するたびに、1ヒットで増えるコンボ数+${trimNumber(step)}（最大+${_wholeCap(t, level)}）',
+          'Each run makes every hit add ${trimNumber(step)} more to the combo (up to +${_wholeCap(t, level)})',
+        ),
+        tr('階層が変わると元に戻る', 'Resets on the next floor'),
+      ]),
+      tr(
+        '1ヒットのコンボ+${trimNumber(step)}（最大+${_wholeCap(t, level)}）',
+        'Combo per hit +${trimNumber(step)} (max +${_wholeCap(t, level)})',
+      ),
+    ),
+    BlockEffect.comboDrive => (
+      _sentences([
+        tr(
+          '実行するたびに、コンボで上がるダメージの割合+${_percent(step)}（最大+${_percent(cap)}）',
+          "Each run raises the combo's damage bonus by ${_percent(step)} (up to +${_percent(cap)})",
+        ),
+        tr('階層が変わると元に戻る', 'Resets on the next floor'),
+      ]),
+      tr(
+        'コンボの効果+${_percent(step)}（最大+${_percent(cap)}）',
+        'Combo bonus +${_percent(step)} (max +${_percent(cap)})',
+      ),
+    ),
+    BlockEffect.comboKeep => (
+      _sentences([
+        tr(
+          'この階層のコンボの${_percent(step)}を、次の階層へ持ち越す',
+          "${_percent(step)} of this floor's combo carries over to the next",
+        ),
+        tr(
+          '何度実行しても割合は増えない（一番高いものが使われる）',
+          'More runs do not add up: the highest share counts',
+        ),
+      ]),
+      tr('コンボの${_percent(step)}を次の階層へ', 'Keeps ${_percent(step)} of the combo'),
+    ),
+    BlockEffect.comboCharge => (
+      _sentences([
+        tr(
+          '次の${BlockCategory.attackOrSpecialJa}チップの威力を、コンボ1ごとに+${_percent(step)}（最大+${_percent(cap)}）',
+          'Next attack or special: Power +${_percent(step)} for each hit of the combo (up to +${_percent(cap)})',
+        ),
+        tr('重ねがけ可', 'Stacks'),
+      ]),
+      tr(
+        '威力 コンボ毎+${_percent(step)}（最大+${_percent(cap)}）',
+        'Power +${_percent(step)} per combo (max +${_percent(cap)})',
+      ),
+    ),
+    BlockEffect.comboFever => (
+      _sentences([
+        tr(
+          '実行した時のコンボ$comboStepごとに、プログラム全体の処理速度+${_percent(step)}（最大+${_percent(cap)}）',
+          'Gives the whole program Speed +${_percent(step)} for every $comboStep of the combo at that moment (up to +${_percent(cap)})',
+        ),
+        tr('階層が変わると元に戻る', 'Resets on the next floor'),
+      ]),
+      tr(
+        '$comboStepコンボ毎に速度+${_percent(step)}',
+        'Speed +${_percent(step)} per $comboStep combo',
+      ),
+    ),
     _ => _bonus(t, level),
   };
   return (
@@ -446,8 +587,10 @@ _Text _mod(BlockType t, int level) {
 
 /// Bonuses that wait for the next attack: gains first, then the price.
 (String, String) _bonus(BlockType t, int level) {
+  final times = 1 + t.extraHits;
   final gains = <String>[
-    if (t.extraHits > 0) tr('ヒット数+${t.extraHits}', 'Hits +${t.extraHits}'),
+    if (t.extraHits > 0)
+      tr('ヒット数+${t.extraHits * 100}%', 'Hits +${t.extraHits * 100}%'),
   ];
   final costs = <String>[];
   for (final (name, v) in [
@@ -457,16 +600,24 @@ _Text _mod(BlockType t, int level) {
     if (v != 0) (v > 0 ? gains : costs).add('$name${_signed(v)}');
   }
   final all = [...gains, ...costs].join(tr('、', ', '));
+  final short = [...gains, ...costs].length < 3
+      ? all
+      // Three of them only fit into a list row without the longer words.
+      : all.replaceAll('ヒット数', 'ヒット').replaceAll('処理速度', '速度');
   return (
     _sentences([
       tr(
         '次の${BlockCategory.attackOrSpecialJa}チップの$all',
         'Next attack or special: $all',
       ),
-      if (t.extraHits > 0) _hitRamp,
+      if (t.extraHits > 0)
+        tr(
+          '1回ヒットのチップなら$times回、3回なら${3 * times}回になる',
+          'A chip that hits once hits $times times, one that hits 3 times ${3 * times}',
+        ),
       tr('重ねがけ可', 'Stacks'),
     ]),
-    all,
+    short,
   );
 }
 
@@ -489,7 +640,12 @@ String blockRange(BlockType t) {
       t.ticks <= 1 ? 'Previous chip' : 'Chip ${t.ticks} back',
     ),
     BlockEffect.warmUp ||
+    BlockEffect.comboFever ||
     BlockEffect.firewall => tr('プログラム全体', 'Whole program'),
+    BlockEffect.comboAdd ||
+    BlockEffect.comboGain ||
+    BlockEffect.comboDrive ||
+    BlockEffect.comboKeep => tr('コンボ', 'Combo'),
     BlockEffect.timeExtend => tr('制限時間', 'Time limit'),
     _ => tr('次の攻撃・特殊', 'Next ATK or SP'),
   };

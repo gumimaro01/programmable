@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/game/game_state.dart';
-import 'package:programmable/ui/bulk_analyze.dart';
+import 'package:programmable/ui/code_list_screen.dart';
 import 'package:programmable/ui/widgets.dart';
 
 GameState stocked() => GameState(
@@ -58,53 +58,181 @@ void main() {
     expect(chips(1016), 9);
   });
 
-  testWidgets('pick kinds, set the counts and analyze', (tester) async {
+  /// The chip list on a phone.
+  Future<void> open(WidgetTester tester, GameState s) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final s = stocked();
     await tester.pumpWidget(
       GameScope(
         state: s,
-        child: const MaterialApp(home: BulkAnalyzeScreen()),
+        child: const MaterialApp(home: Scaffold(body: CodeListScreen())),
       ),
     );
-    FilledButton go() =>
-        tester.widget<FilledButton>(find.byKey(const Key('bulk-analyze')));
-    expect(go().onPressed, isNull);
+  }
 
-    // A tap takes every copy; − brings the count down.
-    await tester.tap(find.byKey(const Key('bulk-jab-0')));
-    await tester.pump();
-    expect(find.text('4 / 4'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('bulk-minus-jab-0')));
-    await tester.tap(find.byKey(const Key('bulk-plus-megaton-0')));
-    await tester.pump();
-    expect(find.text('3 / 4'), findsOneWidget);
-    expect(find.text('1 / 1'), findsOneWidget);
-    expect(find.text('2種類・4枚を解析'), findsOneWidget);
+  Finder byKey(String key) => find.byKey(Key(key));
 
-    // 余り: every kind down to one copy.
-    await tester.tap(find.byKey(const Key('bulk-clear')));
-    await tester.pump();
-    expect(go().onPressed, isNull);
-    await tester.tap(find.byKey(const Key('bulk-spares')));
-    await tester.pump();
-    expect(find.text('3 / 4'), findsOneWidget);
-    expect(find.text('2 / 3'), findsOneWidget);
-    expect(find.text('0 / 1'), findsOneWidget);
+  /// The count on a picked card, or null if it is not picked.
+  String? picked(WidgetTester tester, String chip) {
+    final count = byKey('bulk-count-$chip-0');
+    return count.evaluate().isEmpty ? null : tester.widget<Text>(count).data;
+  }
 
-    // The last copy of a chip is pointed out before it goes.
-    await tester.tap(find.byKey(const Key('bulk-megaton-0')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('bulk-analyze')));
+  testWidgets('chips are picked on the list itself, then analyzed', (
+    tester,
+  ) async {
+    final s = stocked();
+    await open(tester, s);
+    final cards = [
+      for (final c in [jab, booster, megaton]) byKey('chip-${c.type.name}-0'),
+    ];
+    final places = [for (final c in cards) tester.getTopLeft(c)];
+    final size = tester.getSize(cards.first);
+    await tester.tap(byKey('bulk-analyze'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bulk-last')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('bulk-ok')));
+
+    // Still the same cards of the same size, side by side.
+    expect(tester.getSize(cards.first), size);
+    for (final (i, c) in cards.indexed) {
+      expect(tester.getTopLeft(c).dx, places[i].dx);
+    }
+    expect(byKey('bulk-go'), findsNothing);
+    expect(byKey('bulk-minus-jab-0'), findsNothing);
+
+    // A tap picks a chip, but leaves one copy of it; + takes that too.
+    await tester.tap(cards.first);
     await tester.pumpAndSettle();
-    expect(s.inventory.length, 2);
+    expect(picked(tester, 'jab'), '3');
+    expect(find.text('解析（1種類・3枚）'), findsOneWidget);
+    // The name stays in view above − and +.
+    final name = find.descendant(
+      of: cards.first,
+      matching: find.text(BlockType.jab.label),
+    );
+    expect(
+      tester.getBottomLeft(name).dy,
+      lessThanOrEqualTo(tester.getTopLeft(byKey('bulk-minus-jab-0')).dy),
+    );
+    await tester.tap(byKey('bulk-plus-jab-0'));
+    await tester.pumpAndSettle();
+    expect(picked(tester, 'jab'), '4');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(byKey('bulk-minus-jab-0'));
+      await tester.pumpAndSettle();
+    }
+    expect(picked(tester, 'jab'), '2');
+
+    // What it all turns into is shown beside the button.
+    await tester.tap(cards[1]);
+    await tester.pumpAndSettle();
+    expect(find.text('解析（2種類・4枚）'), findsOneWidget);
+    Finder gain(String text) =>
+        find.descendant(of: byKey('bulk-gains'), matching: find.text(text));
+    expect(gain('${BlockType.jab.rarity.label} +2'), findsOneWidget);
+    expect(gain('${BlockType.booster.rarity.label} +2'), findsOneWidget);
+
+    // A tap on the card itself lets it go again.
+    await tester.tapAt(tester.getTopLeft(cards[1]) + const Offset(12, 8));
+    await tester.pumpAndSettle();
+    expect(byKey('bulk-minus-booster-0'), findsNothing);
+    expect(find.text('解析（1種類・2枚）'), findsOneWidget);
+
+    // Nothing is gone before 決定.
+    await tester.tap(byKey('bulk-go'));
+    await tester.pumpAndSettle();
+    expect(byKey('bulk-last'), findsNothing);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(s.inventory, hasLength(8));
+    await tester.tap(byKey('bulk-go'));
+    await tester.pumpAndSettle();
+    expect(find.text('決定'), findsOneWidget);
+    await tester.tap(byKey('bulk-ok'));
+    await tester.pumpAndSettle();
+    expect(s.ownedCount(BlockType.jab), 2);
+    expect(s.inventory, hasLength(6));
+    expect(s.fragments(BlockType.jab.rarity), 2);
+
+    // Back to the list as it was: a tap opens the detail.
+    expect(byKey('bulk-cancel'), findsNothing);
+    await tester.tap(cards.first);
+    await tester.pumpAndSettle();
+    expect(byKey('fuse-chip'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('spares at once, and a warning before the last copy goes', (
+    tester,
+  ) async {
+    final s = stocked();
+    await open(tester, s);
+    await tester.tap(byKey('bulk-analyze'));
+    await tester.pumpAndSettle();
+    await tester.tap(byKey('bulk-spares'));
+    await tester.pumpAndSettle();
+    expect(picked(tester, 'jab'), '3');
+    expect(picked(tester, 'booster'), '2');
+    expect(picked(tester, 'megaton'), isNull);
+    await tester.tap(byKey('bulk-clear'));
+    await tester.pumpAndSettle();
+    expect(byKey('bulk-go'), findsNothing);
+
+    // Holding + or − keeps going.
+    await tester.tap(byKey('chip-jab-0'));
+    await tester.pumpAndSettle();
+    final hold = await tester.startGesture(
+      tester.getCenter(byKey('bulk-minus-jab-0')),
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await hold.up();
+    await tester.pumpAndSettle();
+    expect(byKey('bulk-minus-jab-0'), findsNothing);
+    expect(byKey('bulk-go'), findsNothing);
+
+    // The only copy of a chip can go, but not without a word.
+    await tester.tap(byKey('chip-megaton-0'));
+    await tester.pumpAndSettle();
+    expect(picked(tester, 'megaton'), '1');
+    await tester.tap(byKey('bulk-go'));
+    await tester.pumpAndSettle();
+    expect(byKey('bulk-last'), findsOneWidget);
+    await tester.tap(byKey('bulk-ok'));
+    await tester.pumpAndSettle();
     expect(s.ownedCount(BlockType.megaton), 0);
     expect(s.fragments(BlockType.megaton.rarity), 1);
-    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chips in use and synthesis-only chips cannot be picked', (
+    tester,
+  ) async {
+    final s = GameState(
+      files: [],
+      inventory: [BlockType.jab, BlockType.booster, BlockType.eclipse],
+    );
+    s.addBlock(s.createFile(), BlockType.jab);
+    await open(tester, s);
+    await tester.tap(byKey('bulk-analyze'));
+    await tester.pumpAndSettle();
+    for (final (chip, why) in [('jab', 'プログラムで使用中'), ('eclipse', '合成限定チップ')]) {
+      await tester.tap(byKey('chip-$chip-0'));
+      await tester.pump();
+      expect(byKey('bulk-minus-$chip-0'), findsNothing);
+      expect(find.textContaining(why), findsOneWidget);
+    }
+    await tester.pumpAndSettle();
+
+    // やめる and the system's back button both leave the picking only.
+    await tester.tap(byKey('bulk-cancel'));
+    await tester.pumpAndSettle();
+    expect(byKey('bulk-cancel'), findsNothing);
+    await tester.tap(byKey('bulk-analyze'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(byKey('bulk-cancel'), findsNothing);
+    expect(byKey('bulk-analyze'), findsOneWidget);
   });
 }

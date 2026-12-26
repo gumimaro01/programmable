@@ -35,13 +35,13 @@ void main() {
     });
 
     test(
-      'the first 104 blocks are split across the tiers, fewer at the top',
+      'the first 120 blocks are split across the tiers, fewer at the top',
       () {
         int count(Rarity r) =>
             BlockType.values.where((b) => b.rarity == r && !b.expansion).length;
         expect(
           [for (final r in Rarity.values) count(r)],
-          [20, 19, 18, 16, 13, 9, 6, 3, 0],
+          [22, 21, 21, 19, 15, 11, 8, 3, 0],
         );
       },
     );
@@ -59,11 +59,15 @@ void main() {
   });
 
   group('fusion numbers', () {
-    test('+0 is x1.0, +5 is x2.25, +10 is x3.5, and it stops at +10', () {
+    test('+0 is x1.0, +5 is x2.25, +10 is x3.5, and so on without end', () {
       expect(levelFactor(0), 1.0);
       expect(levelFactor(5), 2.25);
       expect(levelFactor(10), 3.5);
-      expect(levelFactor(15), 3.5);
+      expect(levelFactor(15), 4.75);
+      expect(levelFactor(endlessBlockLevel), 1 + endlessBlockLevel * .25);
+      // Speed, time and the like stop at +10.
+      expect(limitedLevelFactor(10), 3.5);
+      expect(limitedLevelFactor(endlessBlockLevel), 3.5);
     });
 
     test('power and positive MOD bonuses grow; penalties stay', () {

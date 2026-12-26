@@ -11,6 +11,7 @@ import 'catalog.dart';
 import 'jst_clock.dart';
 import 'parts.dart';
 import '../l10n/l10n.dart';
+import '../l10n/numbers.dart';
 
 /// One owned copy of a code block (a card). Each copy can sit in at most
 /// one file.
@@ -19,10 +20,8 @@ class OwnedBlock {
   final int id;
   final BlockType type;
 
-  /// Fusion level (強化値), 0 to [maxBlockLevel].
+  /// Fusion level (強化値), 0 to [GameState.levelCapOf].
   int level;
-
-  bool get isMaxLevel => level >= maxBlockLevel;
 }
 
 /// A card kind: one block at one fusion level. Copies of the same block at
@@ -232,10 +231,13 @@ const Map<Rarity, int> battleDropRates = {
   Rarity.lr: 1,
 };
 
-/// Rewards on the reverse side: gold x[reverseGoldMultiplier], and much
-/// better odds of chips and metal. A full 裏 run drops about 35 chips and 5
-/// metal, against 9 and 1 on the front.
+/// Rewards on the reverse side: gold x[reverseGoldMultiplier] and
+/// [deepGoldStep] more every 100 floors (x23 at 裏B1000), because enemies get
+/// tougher that much faster than on the front, and much better odds of chips
+/// and metal. A full 裏 run drops about 35 chips and 5 metal, against 9 and 1
+/// on the front.
 const int reverseGoldMultiplier = 3;
+const int deepGoldStep = 2;
 const double reverseBossMetalDropChance = 0.05;
 const Map<EnemyRank, double> reverseChipDropChance = {
   EnemyRank.normal: 0.02,
@@ -253,13 +255,43 @@ const Map<Rarity, int> reverseDropRates = {
   Rarity.xr: 10,
 };
 
-double chipDropChanceFor(EnemyRank rank, [Tower tower = Tower.front]) =>
-    (tower == Tower.reverse
-    ? reverseChipDropChance
-    : battleChipDropChance)[rank]!;
+/// 無限 pays on from where 裏 ends: gold x[endlessGoldMultiplier] on its first
+/// floor and [deepGoldStep] more every 100 floors, without end, and the best
+/// odds of all. Every 100 floors drop about 7 chips, SR to ZR.
+const int endlessGoldMultiplier = 23;
+const double endlessBossMetalDropChance = 0.1;
+const Map<EnemyRank, double> endlessChipDropChance = {
+  EnemyRank.normal: 0.04,
+  EnemyRank.midBoss: 0.25,
+  EnemyRank.boss: 1,
+};
+const Map<Rarity, int> endlessDropRates = {
+  Rarity.sr: 400,
+  Rarity.ssr: 330,
+  Rarity.lr: 180,
+  Rarity.xr: 80,
+  Rarity.zr: 10,
+};
 
-double metalDropChanceFor([Tower tower = Tower.front]) =>
-    tower == Tower.reverse ? reverseBossMetalDropChance : bossMetalDropChance;
+double chipDropChanceFor(EnemyRank rank, [Tower tower = Tower.front]) =>
+    switch (tower) {
+      Tower.front => battleChipDropChance,
+      Tower.reverse => reverseChipDropChance,
+      Tower.endless => endlessChipDropChance,
+    }[rank]!;
+
+Map<Rarity, int> chipDropRatesFor([Tower tower = Tower.front]) =>
+    switch (tower) {
+      Tower.front => battleDropRates,
+      Tower.reverse => reverseDropRates,
+      Tower.endless => endlessDropRates,
+    };
+
+double metalDropChanceFor([Tower tower = Tower.front]) => switch (tower) {
+  Tower.front => bossMetalDropChance,
+  Tower.reverse => reverseBossMetalDropChance,
+  Tower.endless => endlessBossMetalDropChance,
+};
 
 /// Free normal gacha pulls from ads: 1-pulls per day, 10-pulls per week
 /// (spec on Notion, 5.3 / 5.5).
@@ -275,11 +307,19 @@ const int startingGold = 20000;
 /// Floors with a big boss.
 const int bigBossInterval = 100;
 
+/// How many times the gold of the front [floor] pays on [tower].
+int goldMultiplierFor(int floor, [Tower tower = Tower.front]) =>
+    switch (tower) {
+      Tower.front => 1,
+      Tower.reverse => reverseGoldMultiplier + deepGoldStep * (floor ~/ 100),
+      Tower.endless => endlessGoldMultiplier + deepGoldStep * (floor ~/ 100),
+    };
+
 /// Gold for clearing [floor] once: `15 + floor ~/ 8`, x5 for a mid-boss
-/// and x20 for a big boss (spec on Notion, 5.1, raised about 1.5x).
-/// PLACEHOLDER.
-int goldForFloor(int floor) {
-  final base = 15 + floor ~/ 8;
+/// and x20 for a big boss (spec on Notion, 5.1, raised about 1.5x), and
+/// x[goldMultiplierFor] past the front. PLACEHOLDER.
+int goldForFloor(int floor, [Tower tower = Tower.front]) {
+  final base = (15 + floor ~/ 8) * goldMultiplierFor(floor, tower);
   return switch (rankForFloor(floor)) {
     EnemyRank.normal => base,
     EnemyRank.midBoss => base * 5,
@@ -290,13 +330,12 @@ int goldForFloor(int floor) {
 /// Gold for a run that started on [startFloor] and fully cleared every
 /// floor up to [floorsCleared]: the sum of [goldForFloor] over the floors
 /// cleared in this run. The floor the run ended on pays nothing.
-/// The reverse side pays x[reverseGoldMultiplier].
 int goldForRun(int startFloor, int floorsCleared, [Tower tower = Tower.front]) {
   var total = 0;
   for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
-    total += goldForFloor(f);
+    total += goldForFloor(f, tower);
   }
-  return tower == Tower.reverse ? total * reverseGoldMultiplier : total;
+  return total;
 }
 
 /// What a finished run paid out.
@@ -374,21 +413,40 @@ class GameState extends ChangeNotifier {
   /// Highest floor ever fully cleared.
   int bestCleared;
 
-  /// The same records on the reverse side (裏).
+  /// The same records on the reverse side (裏) and in 無限.
   int reverseBestFloor = 0;
   int reverseBestCleared = 0;
+  int endlessBestFloor = 0;
+  int endlessBestCleared = 0;
 
-  int bestFloorOn(Tower t) => t == Tower.reverse ? reverseBestFloor : bestFloor;
-  int bestClearedOn(Tower t) =>
-      t == Tower.reverse ? reverseBestCleared : bestCleared;
+  int bestFloorOn(Tower t) => switch (t) {
+    Tower.front => bestFloor,
+    Tower.reverse => reverseBestFloor,
+    Tower.endless => endlessBestFloor,
+  };
+  int bestClearedOn(Tower t) => switch (t) {
+    Tower.front => bestCleared,
+    Tower.reverse => reverseBestCleared,
+    Tower.endless => endlessBestCleared,
+  };
 
-  /// 裏 opens once B1000 has been cleared.
+  /// 裏 opens once B1000 has been cleared, and 無限 once 裏B1000 has.
   bool get reverseUnlocked => bestCleared >= maxFloor;
+  bool get endlessUnlocked => reverseUnlocked && reverseBestCleared >= maxFloor;
+
+  bool isTowerOpen(Tower t) => switch (t) {
+    Tower.front => true,
+    Tower.reverse => reverseUnlocked,
+    Tower.endless => endlessUnlocked,
+  };
+
+  /// The sides a dive can go to by now.
+  List<Tower> get openTowers => [...Tower.values.where(isTowerOpen)];
 
   Tower _tower = Tower.front;
 
-  /// The side the next dive goes to (ホームの表/裏).
-  Tower get tower => reverseUnlocked ? _tower : Tower.front;
+  /// The side the next dive goes to (ホームの表/裏/無限).
+  Tower get tower => isTowerOpen(_tower) ? _tower : Tower.front;
 
   /// The new stock that comes in after the first dive into 裏: the last HARD
   /// level with its GPU slot, GPUs and bigger parts, the 究極 gacha with 50
@@ -406,9 +464,9 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Switches sides. Returns false while 裏 is locked.
+  /// Switches sides. Returns false while [t] is locked.
   bool setTower(Tower t) {
-    if (t == Tower.reverse && !reverseUnlocked) return false;
+    if (!isTowerOpen(t)) return false;
     if (t == _tower) return true;
     _tower = t;
     notifyListeners();
@@ -472,7 +530,9 @@ class GameState extends ChangeNotifier {
 
   int _startFloorOn(Tower t) {
     final picked = _startFloors[t] ?? 1;
-    return startFloorOptionsFor(bestFloorOn(t)).contains(picked) ? picked : 1;
+    return startFloorOptionsFor(bestFloorOn(t), t).contains(picked)
+        ? picked
+        : 1;
   }
 
   /// Floor the next dive starts from on the current [tower]. Always one of
@@ -481,7 +541,21 @@ class GameState extends ChangeNotifier {
 
   /// Floors the player can start a dive from, based on the best floor of
   /// the current [tower].
-  List<int> get startFloorOptions => startFloorOptionsFor(bestFloorOn(tower));
+  List<int> get startFloorOptions =>
+      startFloorOptionsFor(bestFloorOn(tower), tower);
+
+  /// [startFloorOptions] as they are listed to the player. 無限 can give
+  /// hundreds of them: then only every 100th floor, the last ten steps and
+  /// the one picked.
+  List<int> get startFloorChoices {
+    final all = startFloorOptions;
+    if (all.length <= maxFloor ~/ startFloorStep) return all;
+    final recent = all[all.length - 10];
+    return [
+      for (final f in all)
+        if (f == 1 || f % 100 == 0 || f >= recent || f == startFloor) f,
+    ];
+  }
 
   /// Picks the start floor. Returns false if [floor] is not unlocked.
   bool setStartFloor(int floor) {
@@ -744,14 +818,29 @@ class GameState extends ChangeNotifier {
 
   // ---- 強化合成 (fusion) -------------------------------------------------------
 
+  /// Highest fusion level of [t]: +[maxBlockLevel], and once 無限 is open
+  /// +[endlessBlockLevel] for every chip that still gains from it.
+  int levelCapOf(BlockType t) =>
+      endlessUnlocked && t.growsPastMax ? endlessBlockLevel : maxBlockLevel;
+
   /// The copy of [t] that fusion raises: the highest level one below
-  /// [maxBlockLevel], or null.
+  /// [levelCapOf], or null.
   OwnedBlock? fusionTarget(BlockType t) {
     for (final b in copiesOf(t)) {
-      if (!b.isMaxLevel) return b;
+      if (b.level < levelCapOf(t)) return b;
     }
     return null;
   }
+
+  String _levelCapText(BlockType t) => endlessUnlocked && !t.growsPastMax
+      ? tr(
+          'このチップの効果は+$maxBlockLevelで最大です',
+          'This chip can do no more past +$maxBlockLevel',
+        )
+      : tr(
+          '最大強化値（+${withCommas(levelCapOf(t))}）です',
+          'Already at max level (+${withCommas(levelCapOf(t))})',
+        );
 
   /// The copy of [t] that fusion uses up: a lowest-level copy that is not
   /// [target], not in a file and not above [target]'s level, or null.
@@ -759,19 +848,18 @@ class GameState extends ChangeNotifier {
       _fusionMaterials(t, target).firstOrNull;
 
   /// Every copy of [t] that fusion could use up for [target], lowest first.
-  Iterable<OwnedBlock> _fusionMaterials(BlockType t, OwnedBlock target) =>
-      copiesOf(t).reversed.where(
-        (b) =>
-            b != target && fileUsing(b.id) == null && b.level <= target.level,
-      );
+  List<OwnedBlock> _fusionMaterials(BlockType t, OwnedBlock target) {
+    final used = {for (final f in files) ...f.blockIds};
+    return [
+      for (final b in copiesOf(t).reversed)
+        if (b != target && !used.contains(b.id) && b.level <= target.level) b,
+    ];
+  }
 
   /// Why [target] cannot be fused with [material], or null if it can.
   String? fuseError(OwnedBlock target, OwnedBlock? material) {
-    if (target.isMaxLevel) {
-      return tr(
-        '最大強化値（+$maxBlockLevel）です',
-        'Already at max level (+$maxBlockLevel)',
-      );
+    if (target.level >= levelCapOf(target.type)) {
+      return _levelCapText(target.type);
     }
     if (material == null || material == target) {
       return tr(
@@ -820,9 +908,18 @@ class GameState extends ChangeNotifier {
   }
 
   /// How many copies could be used up to raise the card [t] +[level].
-  int cardFusionMaterials(BlockType t, int level) {
+  int cardFusionMaterials(BlockType t, int level) =>
+      cardFusionLevels(t, level).length;
+
+  /// The fusion levels of the copies that could be used up to raise the card
+  /// [t] +[level], in the order fusion takes them: lowest first.
+  List<int> cardFusionLevels(BlockType t, int level) {
     final target = cardFusionTarget(t, level);
-    return target == null ? 0 : _fusionMaterials(t, target).length;
+    if (target == null) return const [];
+    return [
+      for (final b in _fusionMaterials(t, target).take(levelCapOf(t) - level))
+        b.level,
+    ];
   }
 
   /// Why the card [t] +[level] cannot be fused, or null if it can.
@@ -837,13 +934,22 @@ class GameState extends ChangeNotifier {
     return fuseError(target, fusionMaterial(t, target));
   }
 
-  /// Fuses the card [t] +[level] once: one copy at that level gets +1 and
-  /// a spare duplicate (picked as [fusionMaterial] does) is used up.
-  String? fuseCard(BlockType t, int level) {
+  /// Fuses the card [t] +[level] [count] times at once: one copy at that
+  /// level gets +[count], and as many spare duplicates (picked as
+  /// [fusionMaterial] does) are used up.
+  String? fuseCard(BlockType t, int level, {int count = 1}) {
     final error = fuseCardError(t, level);
     if (error != null) return error;
     final target = cardFusionTarget(t, level)!;
-    return fuse(target, fusionMaterial(t, target));
+    final spent = _fusionMaterials(t, target).take(count).toSet();
+    if (count < 1 || spent.length < count) {
+      return tr('素材が足りません', 'Not enough duplicates');
+    }
+    if (level + count > levelCapOf(t)) return _levelCapText(t);
+    inventory.removeWhere(spent.contains);
+    target.level += count;
+    notifyListeners();
+    return null;
   }
 
   /// Fuses [t] once, picking the target and material as
@@ -852,10 +958,7 @@ class GameState extends ChangeNotifier {
     final target = fusionTarget(t);
     if (target == null) {
       return inventory.any((b) => b.type == t)
-          ? tr(
-              '最大強化値（+$maxBlockLevel）です',
-              'Already at max level (+$maxBlockLevel)',
-            )
+          ? _levelCapText(t)
           : tr('${t.label}を持っていません', 'You don\'t have ${t.label}');
     }
     return fuse(target, fusionMaterial(t, target));
@@ -1130,6 +1233,11 @@ class GameState extends ChangeNotifier {
       'endingSeen': reverseEndingSeen,
       'newStockSeen': newStockSeen,
     },
+    'endless': {
+      'bestFloor': endlessBestFloor,
+      'bestCleared': endlessBestCleared,
+      'startFloor': _startFloorOn(Tower.endless),
+    },
     'discovered': [for (final t in _discovered) t.name],
     'fragments': {for (final e in _fragments.entries) e.key.name: e.value},
     'nextBlockId': _nextId,
@@ -1169,7 +1277,7 @@ class GameState extends ChangeNotifier {
             e['id'] as int,
             t,
             // Older saves have no level.
-            level: ((e['level'] as int?) ?? 0).clamp(0, maxBlockLevel),
+            level: ((e['level'] as int?) ?? 0).clamp(0, endlessBlockLevel),
           ),
     ];
     final ids = {for (final b in blocks) b.id};
@@ -1249,6 +1357,11 @@ class GameState extends ChangeNotifier {
     reverseEndingSeen = reverse['endingSeen'] == true;
     newStockSeen = reverse['newStockSeen'] == true;
     _startFloors[Tower.reverse] = (reverse['startFloor'] as int?) ?? 1;
+    final endless =
+        (json['endless'] as Map?)?.cast<String, Object?>() ?? const {};
+    endlessBestFloor = (endless['bestFloor'] as int?) ?? 0;
+    endlessBestCleared = (endless['bestCleared'] as int?) ?? 0;
+    _startFloors[Tower.endless] = (endless['startFloor'] as int?) ?? 1;
     _tower = Tower.values.asNameMap()[json['tower']] ?? Tower.front;
     _discovered
       ..clear()
@@ -1308,6 +1421,9 @@ class GameState extends ChangeNotifier {
       case Tower.reverse:
         reverseBestFloor = math.max(reverseBestFloor, floorReached);
         reverseBestCleared = math.max(reverseBestCleared, cleared);
+      case Tower.endless:
+        endlessBestFloor = math.max(endlessBestFloor, floorReached);
+        endlessBestCleared = math.max(endlessBestCleared, cleared);
     }
     notifyListeners();
     return (gold: reward, chips: chips, drops: drops);
@@ -1315,7 +1431,7 @@ class GameState extends ChangeNotifier {
 
   /// Rolls a chip drop for every floor cleared in a run that started on
   /// [startFloor] and fully cleared every floor up to [floorsCleared]
-  /// ([battleChipDropChance], rarity by [battleDropRates]), and adds the
+  /// ([chipDropChanceFor], rarity by [chipDropRatesFor]), and adds the
   /// chips to the inventory. Returns them in the order they dropped.
   List<BlockType> rollChipDrops(
     int startFloor,
@@ -1323,13 +1439,13 @@ class GameState extends ChangeNotifier {
     Tower tower = Tower.front,
   ]) {
     final drops = <BlockType>[];
-    final rates = tower == Tower.reverse ? reverseDropRates : battleDropRates;
+    final rates = GachaKind._normalize(chipDropRatesFor(tower));
     for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
       final chance = chipDropChanceFor(rankForFloor(f), tower);
       if (_random.nextDouble() >= chance) continue;
       final t = _rollBlock(
-        GachaKind._normalize(rates),
-        expansion: tower == Tower.reverse && expansionUnlocked,
+        rates,
+        expansion: tower != Tower.front && expansionUnlocked,
       );
       _addOwned(t);
       drops.add(t);

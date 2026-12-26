@@ -19,6 +19,7 @@ void main() {
   test('a played game survives save and load', () {
     final s = GameState(gold: 100000, random: math.Random(1));
     s.mine(10);
+    s.grantBlocks([BlockType.boost]);
     s.recordRun(37);
     s.buyPart(shopParts.firstWhere((p) => p.id == 'ram_2'));
     s.upgradeBoard();

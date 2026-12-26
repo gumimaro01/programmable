@@ -20,7 +20,7 @@ class Moment {
     this.timeLeft = 20,
     this.ramSticks = 3,
     this.chips = 6,
-    this.earlierAttacks = 1,
+    this.combo = 5,
     this.earlierRuns = 1,
     this.extraHits = 0,
     this.enemyLasts = 60,
@@ -42,13 +42,13 @@ class Moment {
   /// Chips in the program.
   final int chips;
 
-  /// Attacks since the last コンボ-like chip.
-  final int earlierAttacks;
+  /// The combo held.
+  final int combo;
 
   /// Earlier runs of the same chip on this floor.
   final int earlierRuns;
 
-  /// Hits added by MODs.
+  /// Hits added by MODs, as a multiple of the chip's own.
   final int extraHits;
 
   /// Seconds until the enemy falls. Damage over time ends there.
@@ -61,8 +61,8 @@ class Moment {
 
 const moments = [
   Moment('plain'),
-  Moment('+1 hit from MODs', extraHits: 1),
-  Moment('+3 hits from MODs', extraHits: 3),
+  Moment('+100% hits from MODs', extraHits: 1),
+  Moment('+300% hits from MODs', extraHits: 3),
   Moment('fresh enemy', hp: 1, first: true, timeLeft: 30, earlierRuns: 0),
   Moment('enemy above 70% HP', hp: .8),
   Moment('enemy at 40% HP', hp: .4),
@@ -73,10 +73,12 @@ const moments = [
   Moment('last 5 seconds', timeLeft: 5),
   Moment('deep floor', floor: 999),
   Moment('6 RAM sticks', ramSticks: 6),
-  Moment('chip on its own', chips: 1, earlierAttacks: 0, earlierRuns: 5),
+  Moment('chip on its own', chips: 1, combo: 0, earlierRuns: 5),
   Moment('long program', chips: 16),
   Moment('program that fills the last HARD level', chips: 48),
-  Moment('many attacks before it', earlierAttacks: 5),
+  Moment('combo of 30', combo: 30),
+  Moment('combo of 100', combo: 100),
+  Moment('combo of 400', combo: 400),
   Moment('ran often on this floor', earlierRuns: 5),
   Moment('long boss fight', floor: 100, timeLeft: 12, earlierRuns: 8),
   Moment('enemy falls right away', enemyLasts: .5),
@@ -86,10 +88,13 @@ const moments = [
 
 /// Damage of one run of [b] at [m].
 int damageAt(BlockType b, Moment m) {
-  final hits = b.hits + m.extraHits;
+  final comboHits = b.effect == BlockEffect.comboHits
+      ? math.min(b.cap, m.combo / b.perUnit).floor()
+      : 0;
+  final hits = (b.hits + comboHits) * (1 + m.extraHits);
   if (b.effect == BlockEffect.virus) {
     final ticks = math.min(b.ticks, (m.enemyLasts / b.interval).floor());
-    return (b.power * ticks * m.gpuPower * hitSum(b, hits, m.extraHits))
+    return (b.power * ticks * hits * m.gpuPower * (1 + comboBonusFor(m.combo)))
         .round();
   }
   final e = BattleEngine(
@@ -111,9 +116,11 @@ int damageAt(BlockType b, Moment m) {
     viaLoop: false,
     powerFactor: 1,
     hits: hits,
-    mods: m.extraHits,
     basePower: switch (b.effect) {
-      BlockEffect.combo => b.power * (1 + m.earlierAttacks),
+      BlockEffect.combo || BlockEffect.comboSpend =>
+        b.power + math.min(b.cap, b.perUnit * m.combo).round(),
+      BlockEffect.comboGate when m.combo >= b.threshold =>
+        (b.power * b.mul).round(),
       BlockEffect.finale => b.power * m.chips,
       BlockEffect.stack =>
         b.power + math.min(b.cap, b.perUnit * m.earlierRuns).round(),
@@ -123,19 +130,17 @@ int damageAt(BlockType b, Moment m) {
       _ => b.power,
     },
   );
-  final first = e.damageOf(run);
-  final rest = [for (var i = 1; i < hits; i++) e.damageOf(run, i)]
-      .fold(0, (a, d) => a + d);
+  // What is spent no longer raises the damage.
+  final combo = b.effect == BlockEffect.comboSpend ? 0 : m.combo;
+  final [first, ...others] = [
+    for (var i = 0; i < hits; i++) (e..combo = combo + i).damageOf(run, i),
+  ];
+  final rest = others.fold(0, (a, d) => a + d);
   // Only the first of the hits lands on an enemy that nothing has hit yet.
   return b.effect == BlockEffect.firstStrike && m.first
       ? first + (rest / b.mul).round()
       : first + rest;
 }
-
-/// What [hits] hits of [b] add up to, in first hits.
-double hitSum(BlockType b, int hits, int mods) =>
-    [for (var i = 0; i < hits; i++) b.hitFactor(i, mods)]
-        .fold(0.0, (a, f) => a + f);
 
 /// What is left of an attack after a kill goes on to the next enemy. Smaller
 /// hits waste less of it.
@@ -227,7 +232,7 @@ void main() {
 }
 
 extension on BlockType {
-  /// MODs that do something else than change the next attack (loops, shields,
-  /// ...) can't be compared by numbers.
-  bool get effectIsUnique => !isAction && !stacks;
+  /// MODs that do something else than add a fixed bonus to the next attack
+  /// (loops, shields, the combo, ...) can't be compared by numbers.
+  bool get effectIsUnique => !isAction && effect != BlockEffect.none;
 }

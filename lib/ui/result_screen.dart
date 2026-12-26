@@ -28,6 +28,7 @@ class ResultScreen extends StatefulWidget {
     this.startFloor = 1,
     this.tower = Tower.front,
     this.reverseOpened = false,
+    this.endlessOpened = false,
     this.newStock = false,
     this.goldEarned,
     this.chipsEarned,
@@ -48,6 +49,9 @@ class ResultScreen extends StatefulWidget {
 
   /// Whether this run was the first to clear B1000, which opens 裏.
   final bool reverseOpened;
+
+  /// Whether this run was the first to clear 裏B1000, which opens 無限.
+  final bool endlessOpened;
 
   /// Whether this run was the first dive into 裏, which brings new stock.
   final bool newStock;
@@ -159,11 +163,14 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                 ),
               ),
               Center(
-                child: Text(
-                  floorLabel(floorReached, widget.tower),
-                  style: const TextStyle(
-                    fontSize: 72,
-                    fontWeight: FontWeight.w900,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    floorLabel(floorReached, widget.tower),
+                    style: const TextStyle(
+                      fontSize: 72,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
               ),
@@ -181,6 +188,23 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                     tr(
                       '裏の1000層への道が開きました。\nホームで表と裏を切り替えられます。',
                       'The way to the reverse 1000 floors is open.\nSwitch sides on the Home screen.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: p.accent,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+              if (widget.endlessOpened) ...[
+                const SizedBox(height: 16),
+                Panel(
+                  key: const Key('endless-opened'),
+                  child: Text(
+                    tr(
+                      '無限への道が開きました。\n終わりのないダイブに、ホームから挑戦できます。\nチップを+$maxBlockLevelより上まで強化できるようになりました。',
+                      'The way to Endless is open: a dive with no last floor, from the Home screen.\nChips can now be fused past +$maxBlockLevel.',
                     ),
                     textAlign: TextAlign.center,
                     style: TextStyle(

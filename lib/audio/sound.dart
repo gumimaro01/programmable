@@ -96,7 +96,19 @@ class Sound {
     Sfx.heavyHit: Duration(milliseconds: 110),
     Sfx.chipRun: Duration(milliseconds: 120),
     Sfx.timeWarn: Duration(milliseconds: 500),
+    Sfx.comboBig: Duration(milliseconds: 400),
+    Sfx.comboMax: Duration(milliseconds: 1500),
   };
+
+  /// The rising steps of the combo share one gap: a fast program takes
+  /// several of them a second.
+  static const Set<Sfx> _comboSteps = {
+    Sfx.comboUp1,
+    Sfx.comboUp2,
+    Sfx.comboUp3,
+    Sfx.comboUp4,
+  };
+  DateTime? _lastComboStep;
 
   /// Small interface blips. They are dropped when another effect has just
   /// played, so opening the gacha screen right after its button does not
@@ -114,6 +126,14 @@ class Sound {
             : const Duration(milliseconds: 85));
     final last = _last[s];
     if (last != null && now.difference(last) < gap) return;
+    if (_comboSteps.contains(s)) {
+      final step = _lastComboStep;
+      if (step != null &&
+          now.difference(step) < const Duration(milliseconds: 160)) {
+        return;
+      }
+      _lastComboStep = now;
+    }
     if (minor.contains(s) &&
         _lastAny != null &&
         now.difference(_lastAny!) < const Duration(milliseconds: 150)) {

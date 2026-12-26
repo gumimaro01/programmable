@@ -23,6 +23,14 @@ const fullRig = Hardware(
   ssdBlocks: 48,
 );
 
+/// The same with the parts that come in after the first dive into 裏.
+const newRig = Hardware(
+  cpuSpeed: 3.5,
+  ramGb: [64, 64, 64, 64, 64, 64],
+  ssdBlocks: 78,
+  gpuPower: 2,
+);
+
 BattleEngine engine(
   List<BlockType> blocks, {
   int level = 0,
@@ -47,11 +55,15 @@ GameState clearedState() => GameState(bestFloor: maxFloor, bestCleared: 1000);
 
 void main() {
   group('rules', () {
-    test('enemies have 10 to 50 times the HP of the front floor', () {
-      for (final (f, times) in [(1, 10), (500, 20), (1000, 50)]) {
-        expect(enemyHpForFloor(f, Tower.reverse), enemyHpForFloor(f) * times);
-      }
+    test('enemies have 10 times the HP of the front, then ever more', () {
       expect(engine([BlockType.jab]).enemyMaxHp, 600);
+      for (final (f, times) in [(1, 10), (101, 25), (501, 977)]) {
+        expect(
+          enemyHpForFloor(f, Tower.reverse) / enemyHpForFloor(f),
+          closeTo(times, .5),
+        );
+      }
+      expect(enemyHpForFloor(1000, Tower.reverse), 27166542281);
     });
 
     test('mid-bosses use two skills, big bosses add Rollback', () {
@@ -108,59 +120,91 @@ void main() {
   });
 
   group('balance', () {
-    List<BlockType> boosted(int boosters, int times) => [
-      if (times > 1) BlockType.firewall,
-      for (var i = 0; i < times; i++) ...[
-        for (var j = 0; j < boosters; j++) BlockType.booster,
-        BlockType.grandFinale,
-      ],
-    ];
-
-    test('the 30,000 DPS build that breezes B1000 stops half way', () {
-      final e = engine(boosted(32, 1), level: 5);
-      runAll(e);
-      expect(e.state, BattleState.timeOver);
-      expect(e.floor, inInclusiveRange(300, 600));
-    });
-
-    test('gear from before 裏 cannot clear it, even fully fused', () {
-      final e = engine(boosted(10, 4), level: 10, startFloor: 500);
-      runAll(e);
-      expect(e.state, BattleState.timeOver);
-      expect(e.floor, inInclusiveRange(600, 900));
-    });
-
-    test('the new stock clears it, multi-hit chips included', () {
-      const rig = Hardware(
-        cpuSpeed: 3.5,
-        ramGb: [64, 64, 64, 64, 64, 64],
-        ssdBlocks: 78,
-        gpuPower: 2,
+    /// Runs a program of (chip, fusion level, copies) to its end.
+    BattleEngine play(
+      List<(BlockType, int, int)> deck, {
+      Hardware hardware = newRig,
+      int startFloor = maxFloor,
+    }) {
+      final e = BattleEngine(
+        hardware: hardware,
+        files: [
+          ProgramFile(
+            't.prg',
+            [for (final (t, _, n) in deck) ...List.filled(n, t)],
+            levels: [for (final (_, l, n) in deck) ...List.filled(n, l)],
+          ),
+        ],
+        startFloor: startFloor,
+        tower: Tower.reverse,
       );
-      for (final (attack, time) in [
-        (BlockType.singularity, (20, 30)),
-        (BlockType.stormEmperor, (5, 30)),
-      ]) {
-        final e = engine(
-          [
-            BlockType.fortress,
-            for (var i = 0; i < 7; i++) ...[
-              for (var j = 0; j < 10; j++) BlockType.infinityCore,
-              attack,
-            ],
-          ],
-          level: 5,
-          startFloor: 1000,
-          hardware: rig,
+      runAll(e);
+      return e;
+    }
+
+    double hpLeft(BattleEngine e) => e.enemyHp / e.enemyMaxHp;
+
+    // The order that deals the most: time, combo and speed first, then the
+    // plain MODs, コンボチャージ on what they built up, and one attack for it all.
+    const start = [
+      (BlockType.timeLeap, 10, 1),
+      (BlockType.comboDrive, 10, 1),
+      (BlockType.comboInject, 10, 2),
+      (BlockType.fever, 10, 1),
+    ];
+    List<(BlockType, int, int)> strongest(BlockType attack, {int level = 10}) =>
+        [
+          (BlockType.firewall, 10, 1),
+          ...start,
+          (BlockType.parallelWorld, 0, 30),
+          (BlockType.spacetimePress, 0, 3),
+          (BlockType.comboCharge, 10, 38),
+          (attack, level, 1),
+        ];
+
+    test('piling up boosters, good for B1000, is not enough any more', () {
+      for (final (level, floor) in [(5, 200), (10, 300)]) {
+        final e = play(
+          [(BlockType.booster, level, 32), (BlockType.grandFinale, level, 1)],
+          hardware: fullRig,
+          startFloor: 1,
         );
-        runAll(e);
-        expect(e.state, BattleState.cleared, reason: attack.label);
-        expect(
-          e.totalTime,
-          inInclusiveRange(time.$1, time.$2),
-          reason: attack.label,
-        );
+        expect(e.state, BattleState.timeOver);
+        expect(e.floor, floor, reason: '+$level');
       }
+    });
+
+    test('with chips up to XR, 裏B1000 stays out of reach', () {
+      final e = play([
+        (BlockType.fortress, 10, 1),
+        ...start,
+        (BlockType.parallelWorld, 0, 33),
+        (BlockType.limitBreak, 10, 38),
+        (BlockType.grandFinale, 10, 1),
+      ]);
+      expect(e.state, BattleState.timeOver);
+      expect(hpLeft(e), inInclusiveRange(.15, .45));
+    });
+
+    test('the strongest ZR decks clear it just before the time is up', () {
+      for (final attack in [
+        BlockType.singularity,
+        BlockType.stormEmperor,
+        BlockType.hadesGate,
+      ]) {
+        final e = play(strongest(attack));
+        expect(e.state, BattleState.cleared, reason: attack.label);
+        expect(e.timeLeft, inInclusiveRange(3, 13), reason: attack.label);
+      }
+      // Not with the attack at +5.
+      final e = play(strongest(BlockType.singularity, level: 5));
+      expect(e.state, BattleState.timeOver);
+    });
+
+    test('a UR makes it easier, but no walk in the park', () {
+      final e = play(strongest(BlockType.genesisEngine));
+      expect(e.state, BattleState.cleared);
+      expect(e.totalTime, greaterThan(30));
     });
   });
 
@@ -216,7 +260,9 @@ void main() {
     });
 
     test('pays more gold, chips and metal, and only R or better', () {
-      expect(goldForRun(1, 100, Tower.reverse), goldForRun(1, 100) * 3);
+      expect(goldForRun(1, 99, Tower.reverse), goldForRun(1, 99) * 3);
+      expect(goldForFloor(550, Tower.reverse), goldForFloor(550) * 13);
+      expect(goldForFloor(1000, Tower.reverse), goldForFloor(1000) * 23);
       for (final rank in EnemyRank.values) {
         expect(
           chipDropChanceFor(rank, Tower.reverse),
@@ -279,6 +325,7 @@ void main() {
                 cpuSpeed: 1000000,
                 ramGb: [24],
                 ssdBlocks: 10,
+                gpuPower: 1000000,
               ),
               files: const [
                 ProgramFile('t.prg', [BlockType.gigaBreak]),
@@ -316,6 +363,8 @@ void main() {
       expect(find.byType(ResultScreen), findsOneWidget);
       expect(find.text('裏B1000'), findsOneWidget);
       expect(find.byKey(const Key('reverse-opened')), findsNothing);
+      expect(find.byKey(const Key('endless-opened')), findsOneWidget);
+      expect(s.endlessUnlocked, isTrue);
     });
 
     testWidgets('the first B1000 clear says that 裏 is open', (tester) async {
