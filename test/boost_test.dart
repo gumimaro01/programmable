@@ -12,6 +12,7 @@ import 'package:programmable/battle/program.dart';
 import 'package:programmable/game/game_state.dart';
 import 'package:programmable/l10n/numbers.dart';
 import 'package:programmable/services/services.dart';
+import 'package:programmable/ui/boost_totals.dart';
 import 'package:programmable/ui/home_shell.dart';
 import 'package:programmable/ui/program_edit_screen.dart';
 import 'package:programmable/ui/theme.dart';
@@ -218,6 +219,83 @@ void main() {
       await tester.tap(find.byKey(const Key('boost-totals')));
       await tester.pumpAndSettle();
       expect(texts(tester, 2), ['×2']);
+    });
+
+    GameState withBoosts() {
+      const blocks = [BlockType.boost, BlockType.chain, BlockType.meteor];
+      final state = GameState(inventory: blocks, files: []);
+      final file = state.createFile();
+      for (final b in blocks) {
+        state.addBlock(file, b);
+      }
+      return state;
+    }
+
+    /// The text to the right of [icon] in the legend.
+    void expectLine(WidgetTester tester, IconData icon, String text) {
+      final legend = find.byType(BoostLegend);
+      Finder inside(Finder f) => find.descendant(of: legend, matching: f);
+      expect(
+        tester.getCenter(inside(find.text(text))).dy,
+        closeTo(tester.getCenter(inside(find.byIcon(icon))).dy, 3),
+        reason: text,
+      );
+    }
+
+    testWidgets('a tap on the multipliers tells what the icons mean', (
+      tester,
+    ) async {
+      await open(tester, withBoosts());
+      await tester.tap(find.byKey(const Key('boost-2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('boost-legend')), findsOneWidget);
+      expect(find.byKey(const Key('block-detail')), findsNothing);
+      expect(find.text('この攻撃にかかる倍率'), findsOneWidget);
+      for (final (stat, times) in [
+        (BoostStat.power, timesNumber(1 + BlockType.boost.powerBonusAt(0))),
+        (BoostStat.hits, '×2'),
+        (BoostStat.speed, '×1'),
+      ]) {
+        expectLine(tester, stat.icon, stat.label);
+        final line = find
+            .ancestor(
+              of: find.descendant(
+                of: find.byType(BoostLegend),
+                matching: find.text(stat.label),
+              ),
+              matching: find.byType(Row),
+            )
+            .first;
+        expect(
+          find.descendant(of: line, matching: find.text(times)),
+          findsOneWidget,
+          reason: stat.label,
+        );
+      }
+      expectLine(tester, Icons.refresh, '前の周の残りを含む');
+      await tester.tap(find.text('閉じる'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('boost-legend')), findsNothing);
+
+      // The chip next to it still shows its own description.
+      await tester.tap(find.byKey(const Key('placed-2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('block-detail')), findsOneWidget);
+    });
+
+    testWidgets('the help shows the icons too', (tester) async {
+      await open(tester, withBoosts());
+      await tester.tap(find.byTooltip('ヘルプ'));
+      await tester.pumpAndSettle();
+      while (find.text('次へ').evaluate().isNotEmpty &&
+          find.byType(BoostLegend).evaluate().isEmpty) {
+        await tester.tap(find.text('次へ'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('次の攻撃の倍率'), findsOneWidget);
+      for (final stat in BoostStat.values) {
+        expectLine(tester, stat.icon, stat.label);
+      }
     });
   });
 }
