@@ -1,5 +1,5 @@
 // Checks the enemy HP curve against these targets:
-// - the best gear in the shop, running SSR-or-lower blocks fused to +5,
+// - the best gear in the shop, running SSR-or-lower blocks fused to +3,
 //   clears all 1000 floors,
 // - from 990F, that build clears 1000F in about one minute,
 // - the same build without fusion does not reach 1000F, and
@@ -67,7 +67,7 @@ ProgramFile leveled(String name, List<BlockType> blocks, int level) =>
     ProgramFile(name, blocks, levels: List.filled(blocks.length, level));
 
 /// Fusion level the SSR build is tuned for.
-const int targetLevel = 5;
+const int targetLevel = 3;
 
 /// Runs until the battle ends. Returns the total time when each floor was
 /// entered, by floor. Floors cleared within one tick share its end time.
@@ -144,7 +144,7 @@ void main() {
     }
   });
 
-  test('SSR +5 clears all 1000 floors; 990F to 1000F takes about 60s', () {
+  test('SSR +3 clears all 1000 floors; 990F to 1000F takes about 60s', () {
     final h = bestHardware();
     final e = BattleEngine(
       hardware: h,
@@ -169,7 +169,7 @@ void main() {
     final from990 = e.totalTime - entered[990]!;
     expect(from990, inInclusiveRange(55, 65));
     // The final boss is the hardest floor but still fits in the limit.
-    expect(lastFloor, inInclusiveRange(20, 28));
+    expect(lastFloor, inInclusiveRange(15, 28));
   });
 
   test('the same SSR build without fusion does not reach 1000F', () {

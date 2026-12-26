@@ -14,6 +14,9 @@ import 'widgets.dart';
 import 'shop_art.dart';
 import '../l10n/l10n.dart';
 
+/// Text on the gold banner of the new stock.
+const _onGold = Color(0xff101629);
+
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
 
@@ -60,6 +63,7 @@ class ShopScreen extends StatelessWidget {
     final game = GameScope.of(context);
     void open(GachaKind kind) {
       PracticeScope.done(context, 'shop-${kind.name}');
+      if (kind == GachaKind.ultimate) game.markNewStockSeen();
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => MiningScreen(kind: kind)));
     }
@@ -85,6 +89,49 @@ class ShopScreen extends StatelessWidget {
                 style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
               const SizedBox(height: 12),
+              if (game.hasNewStock) ...[
+                Container(
+                  key: const Key('new-stock'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: ShopArt.ultimate.tint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.local_shipping, color: _onGold),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          tr(
+                            '新商品が入荷しました\n究極ガチャと、GPUなどの新しいパーツが並んでいます。',
+                            'New stock is in\nThe Ultimate Gacha, plus GPUs and other new parts.',
+                          ),
+                          style: const TextStyle(
+                            color: _onGold,
+                            fontWeight: FontWeight.bold,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (game.expansionUnlocked) ...[
+                _ShopItem(
+                  key: const Key('shop-ultimate'),
+                  item: ShopArt.ultimate,
+                  title: tr('究極ガチャ', 'Ultimate Gacha'),
+                  subtitle: tr(
+                    'SR〜ZRが出る。新チップ50種類はここから',
+                    'SR to ZR, with 50 new chips',
+                  ),
+                  onTap: () => open(GachaKind.ultimate),
+                ),
+                const SizedBox(height: 8),
+              ],
               _ShopItem(
                 item: ShopArt.normal,
                 title: tr('ノーマルガチャ', 'Normal Gacha'),
@@ -108,13 +155,21 @@ class ShopScreen extends StatelessWidget {
               _ShopItem(
                 item: ShopArt.parts,
                 title: tr('パーツショップ', 'Parts Shop'),
-                subtitle: tr(
-                  'CPU・RAM・SSD・電源の購入と基板の強化',
-                  'Buy CPU, RAM, SSD and PSU, and upgrade the board',
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PartsShopScreen()),
-                ),
+                subtitle: game.expansionUnlocked
+                    ? tr(
+                        'CPU・RAM・SSD・電源・GPUの購入と基板の強化',
+                        'Buy CPU, RAM, SSD, PSU and GPU, and upgrade the board',
+                      )
+                    : tr(
+                        'CPU・RAM・SSD・電源の購入と基板の強化',
+                        'Buy CPU, RAM, SSD and PSU, and upgrade the board',
+                      ),
+                onTap: () {
+                  game.markNewStockSeen();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const PartsShopScreen()),
+                  );
+                },
               ),
               const SizedBox(height: 8),
               _ShopItem(

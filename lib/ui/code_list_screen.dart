@@ -63,7 +63,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
   Future<void> _analyze(GameState game, CardKind card) async {
     if (game.analyzable(card.type, card.level) == 0) {
       _notify(
-        card.type.secret
+        !game.fragmentTiers.contains(card.type.rarity)
             ? tr('合成限定チップは解析できません。', 'Synthesis-only chips cannot be analyzed.')
             : tr(
                 'プログラムで使用中のチップは解析できません。プログラムから外すと解析できます。',

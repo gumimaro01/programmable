@@ -6,7 +6,8 @@ enum PartKind {
   cpu('CPU'),
   ram('RAM'),
   ssd('SSD'),
-  psu('電源');
+  psu('電源'),
+  gpu('GPU');
 
   const PartKind(this._label);
   final String _label;
@@ -14,7 +15,8 @@ enum PartKind {
 }
 
 /// A part model sold in the shop. [value] is the CPU speed, RAM GB, the SSD
-/// block count or the power supply's available power (W) depending on [kind].
+/// block count, the power supply's available power (W) or the GPU's attack
+/// multiplier depending on [kind].
 ///
 /// [power] is the power (W) the part uses. Faster or bigger parts use more.
 /// A power supply uses none: it provides the budget the other parts share.
@@ -30,6 +32,7 @@ class PartSpec {
     required this.power,
     required this.price,
     this.role,
+    this.expansion = false,
   });
 
   final String id;
@@ -43,6 +46,9 @@ class PartSpec {
   /// Short role tag shown in the shop (省電力, 高効率, 最上位), or null for
   /// parts on the normal curve.
   final String? role;
+
+  /// Comes into the shop after the first dive into 裏.
+  final bool expansion;
 
   int get grade => switch (kind) {
     PartKind.cpu =>
@@ -77,6 +83,14 @@ class PartSpec {
           : value < 800
           ? 2
           : 3,
+    PartKind.gpu =>
+      value < 1.4
+          ? 0
+          : value < 1.6
+          ? 1
+          : value < 1.8
+          ? 2
+          : 3,
   };
 
   String get model {
@@ -85,21 +99,28 @@ class PartSpec {
       PartKind.ram => 'NEXUS',
       PartKind.ssd => 'PHANTOM',
       PartKind.psu => 'TITAN',
+      PartKind.gpu => 'AURORA',
     };
-    final generation =
-        1 + shopParts.where((p) => p.kind == kind && p.value < value).length;
     return '$series Mrk-$generation';
   }
 
-  /// CPUs and power supplies take one slot, so each model is sold once:
+  /// Place of this model in its family, from 1 (the weakest).
+  int get generation =>
+      1 + shopParts.where((p) => p.kind == kind && p.value < value).length;
+
+  /// CPUs, power supplies and GPUs take one slot, so each model is sold once:
   /// owning one means it is bought (購入済み).
-  bool get soldOnce => kind == PartKind.cpu || kind == PartKind.psu;
+  bool get soldOnce => switch (kind) {
+    PartKind.cpu || PartKind.psu || PartKind.gpu => true,
+    PartKind.ram || PartKind.ssd => false,
+  };
 
   String get label => switch (kind) {
     PartKind.cpu => 'CPU ${value.toStringAsFixed(1)}x',
     PartKind.ram => 'RAM ${_n(value)}GB',
     PartKind.ssd => tr('SSD ${_n(value)}チップ', 'SSD ${_n(value)} chips'),
     PartKind.psu => tr('電源 ${_n(value)}W', 'PSU ${_n(value)}W'),
+    PartKind.gpu => 'GPU ×${value.toStringAsFixed(1)}',
   };
 
   /// Shop title: the label plus the role tag, if any.
@@ -114,6 +135,10 @@ class PartSpec {
     PartKind.ram => tr('RAM容量 +${_n(value)}GB', 'RAM +${_n(value)}GB'),
     PartKind.ssd => tr('チップ容量 +${_n(value)}チップ', 'Chip slots +${_n(value)}'),
     PartKind.psu => tr('利用可能電力 ${_n(value)}W', 'Power ${_n(value)}W'),
+    PartKind.gpu => tr(
+      '攻撃力 ×${value.toStringAsFixed(1)}',
+      'Attack ×${value.toStringAsFixed(1)}',
+    ),
   };
 
   /// Power line shown in the shop and on the customize screen.
@@ -170,7 +195,8 @@ final Map<String, PartSpec> partCatalog = {for (final s in shopParts) s.id: s};
 
 /// Parts sold in the shop, in display order. PLACEHOLDER numbers.
 ///
-/// Each kind has 10 models (counting the starter parts). Most follow one
+/// Each kind has 10 models (counting the starter parts), and RAM, SSD, power
+/// supplies and GPUs get 5 more each with the new stock. Most follow one
 /// curve of value against power; the others have a role:
 /// - 省電力: weak but uses 10-20W, to leave power for other parts.
 /// - 高効率: more value for the same power, at a much higher price.
@@ -410,6 +436,168 @@ const shopParts = <PartSpec>[
     price: 120000,
     role: '最上位',
   ),
+  // The new stock that comes in after the first dive into 裏. There is no
+  // faster CPU: it would run more chips per frame than phones can show.
+  PartSpec(
+    id: 'ram_32',
+    kind: PartKind.ram,
+    value: 32,
+    power: 150,
+    price: 200000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ram_40',
+    kind: PartKind.ram,
+    value: 40,
+    power: 180,
+    price: 350000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ram_48',
+    kind: PartKind.ram,
+    value: 48,
+    power: 210,
+    price: 600000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ram_56',
+    kind: PartKind.ram,
+    value: 56,
+    power: 240,
+    price: 900000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ram_64',
+    kind: PartKind.ram,
+    value: 64,
+    power: 270,
+    price: 1400000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ssd_18',
+    kind: PartKind.ssd,
+    value: 18,
+    power: 90,
+    price: 150000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ssd_20',
+    kind: PartKind.ssd,
+    value: 20,
+    power: 100,
+    price: 250000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ssd_22',
+    kind: PartKind.ssd,
+    value: 22,
+    power: 115,
+    price: 400000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ssd_24',
+    kind: PartKind.ssd,
+    value: 24,
+    power: 130,
+    price: 650000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'ssd_26',
+    kind: PartKind.ssd,
+    value: 26,
+    power: 150,
+    price: 1000000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'psu_1300',
+    kind: PartKind.psu,
+    value: 1300,
+    power: 0,
+    price: 150000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'psu_1500',
+    kind: PartKind.psu,
+    value: 1500,
+    power: 0,
+    price: 250000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'psu_1800',
+    kind: PartKind.psu,
+    value: 1800,
+    power: 0,
+    price: 450000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'psu_2200',
+    kind: PartKind.psu,
+    value: 2200,
+    power: 0,
+    price: 800000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'psu_2700',
+    kind: PartKind.psu,
+    value: 2700,
+    power: 0,
+    price: 1400000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'gpu_1_2',
+    kind: PartKind.gpu,
+    value: 1.2,
+    power: 150,
+    price: 300000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'gpu_1_4',
+    kind: PartKind.gpu,
+    value: 1.4,
+    power: 200,
+    price: 600000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'gpu_1_6',
+    kind: PartKind.gpu,
+    value: 1.6,
+    power: 260,
+    price: 1200000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'gpu_1_8',
+    kind: PartKind.gpu,
+    value: 1.8,
+    power: 320,
+    price: 2500000,
+    expansion: true,
+  ),
+  PartSpec(
+    id: 'gpu_2_0',
+    kind: PartKind.gpu,
+    value: 2.0,
+    power: 400,
+    price: 5000000,
+    expansion: true,
+  ),
 ];
 
 /// Power supply given to an old save (made before power supplies existed)
@@ -425,9 +613,11 @@ class BoardLevel {
     required this.ramSlots,
     required this.ssdSlots,
     required this.price,
+    this.gpuSlots = 0,
   });
 
   final int level;
+  final int gpuSlots;
   final int ramSlots;
   final int ssdSlots;
 
@@ -439,6 +629,7 @@ class BoardLevel {
     PartKind.ram => ramSlots,
     PartKind.ssd => ssdSlots,
     PartKind.psu => 1,
+    PartKind.gpu => gpuSlots,
   };
 }
 
@@ -448,6 +639,7 @@ const boardLevels = <BoardLevel>[
   BoardLevel(level: 3, ramSlots: 4, ssdSlots: 2, price: 8000),
   BoardLevel(level: 4, ramSlots: 5, ssdSlots: 2, price: 20000),
   BoardLevel(level: 5, ramSlots: 6, ssdSlots: 3, price: 50000),
+  BoardLevel(level: 6, ramSlots: 6, ssdSlots: 3, gpuSlots: 1, price: 500000),
 ];
 
 /// One owned copy of a part.
@@ -495,9 +687,21 @@ class Rig {
         power: ssd4.power,
         price: 0,
       ),
+      if (h.gpuPower > 1)
+        PartSpec(
+          id: 'gpu_custom',
+          kind: PartKind.gpu,
+          value: h.gpuPower,
+          power: 0,
+          price: 0,
+        ),
       partCatalog[legacyPsuIds.last]!,
     ],
-    boardIndex: h.ramGb.length > boardLevels.first.ramSlots ? 1 : 0,
+    boardIndex: h.gpuPower > 1
+        ? boardLevels.length - 1
+        : h.ramGb.length > boardLevels.first.ramSlots
+        ? 1
+        : 0,
   );
 
   int boardIndex;
@@ -541,6 +745,7 @@ class Rig {
     ramGb: [for (final p in fitted(PartKind.ram)) p.spec.value],
     ssdBlocks: fitted(PartKind.ssd)
         .fold(0, (sum, p) => sum + p.spec.value.round()),
+    gpuPower: fitted(PartKind.gpu).firstOrNull?.spec.value ?? 1,
   );
 
   /// Why [p] cannot be fitted (replacing [replacing] if given), or null.
@@ -591,10 +796,11 @@ class Rig {
     return null;
   }
 
-  /// Why [p] cannot be removed, or null. Each kind needs at least one part.
+  /// Why [p] cannot be removed, or null. Each kind but the GPU needs at least
+  /// one part.
   String? removeError(OwnedPart p) {
     if (!isFitted(p)) return tr('装着されていません', 'Not fitted');
-    if (fitted(p.spec.kind).length <= 1) {
+    if (p.spec.kind != PartKind.gpu && fitted(p.spec.kind).length <= 1) {
       return tr(
         '${p.spec.kind.label}は最低1つ必要です（交換はできます）',
         'At least one ${p.spec.kind.label} is needed (you can swap it)',
@@ -651,7 +857,11 @@ class Rig {
     final maxId = owned.fold(0, (m, p) => p.id > m ? p.id : m);
     final savedNext = (json['nextId'] as int?) ?? 0;
     _nextId = savedNext > maxId ? savedNext : maxId + 1;
-    final legacyPsu = partCatalog[legacyPsuIds[boardIndex]]!;
+    final legacyPsu =
+        partCatalog[legacyPsuIds[boardIndex.clamp(
+          0,
+          legacyPsuIds.length - 1,
+        )]]!;
     for (final (kind, starter) in [
       (PartKind.cpu, cpu08),
       (PartKind.ram, ram4),

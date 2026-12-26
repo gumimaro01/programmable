@@ -177,6 +177,7 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
       game.toProgram(file),
       cpuSpeed: hw.cpuSpeed,
       ramSticks: hw.ramCount,
+      gpuPower: hw.gpuPower,
     );
     return Scaffold(
       // The rename dialog's keyboard should not squash the editor.

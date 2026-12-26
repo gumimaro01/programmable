@@ -138,7 +138,57 @@ enum Sfx {
   attackMultiThread(AttackCue.multiThread),
   attackZeroDay(AttackCue.zeroDay),
   attackEclipse(AttackCue.eclipse),
-  attackSingularity(AttackCue.singularity);
+  attackSingularity(AttackCue.singularity),
+  attackRailgun(AttackCue.railgun),
+  attackGatling(AttackCue.gatling),
+  attackChainsaw(AttackCue.chainsaw),
+  attackSonicEdge(AttackCue.sonicEdge),
+  attackCounterShell(AttackCue.counterShell),
+  attackBotnet(AttackCue.botnet),
+  attackPacketStorm(AttackCue.packetStorm),
+  attackThermalRunaway(AttackCue.thermalRunaway),
+  attackDarkWeb(AttackCue.darkWeb),
+  attackFollowUp(AttackCue.followUp),
+  attackShader(AttackCue.shader),
+  attackMacro(AttackCue.macro),
+  attackBarrierCode(AttackCue.barrierCode),
+  attackInterleave(AttackCue.interleave),
+  attackOrbitalLaser(AttackCue.orbitalLaser),
+  attackMissilePod(AttackCue.missilePod),
+  attackAssassinCode(AttackCue.assassinCode),
+  attackDragonFang(AttackCue.dragonFang),
+  attackTimeBomb(AttackCue.timeBomb),
+  attackRayTracing(AttackCue.rayTracing),
+  attackMirrorSite(AttackCue.mirrorSite),
+  attackCascade(AttackCue.cascade),
+  attackFlashMemory(AttackCue.flashMemory),
+  attackTrigger(AttackCue.trigger),
+  attackFortress(AttackCue.fortress),
+  attackQubit(AttackCue.qubit),
+  attackBlackout(AttackCue.blackout),
+  attackPlasmaLance(AttackCue.plasmaLance),
+  attackHundredFists(AttackCue.hundredFists),
+  attackTitanKiller(AttackCue.titanKiller),
+  attackBlueScreen(AttackCue.blueScreen),
+  attackRootkit(AttackCue.rootkit),
+  attackShieldBash(AttackCue.shieldBash),
+  attackTeraflop(AttackCue.teraflop),
+  attackNeuralNet(AttackCue.neuralNet),
+  attackParallelWorld(AttackCue.parallelWorld),
+  attackTimeLeap(AttackCue.timeLeap),
+  attackZeroLatency(AttackCue.zeroLatency),
+  attackSkyfall(AttackCue.skyfall),
+  attackThousandBlades(AttackCue.thousandBlades),
+  attackSeverance(AttackCue.severance),
+  attackHadesGate(AttackCue.hadesGate),
+  attackStormEmperor(AttackCue.stormEmperor),
+  attackFrostDomain(AttackCue.frostDomain),
+  attackSpacetimePress(AttackCue.spacetimePress),
+  attackGodspeed(AttackCue.godspeed),
+  attackOmegaCode(AttackCue.omegaCode),
+  attackBigBang(AttackCue.bigBang),
+  attackGenesisEngine(AttackCue.genesisEngine),
+  attackCoreOfAll(AttackCue.coreOfAll);
 
   const Sfx([this.cue]);
   final AttackCue? cue;
@@ -219,7 +269,7 @@ Sfx revealFor(Rarity r) => switch (r) {
   Rarity.sr => Sfx.revealSR,
   Rarity.ssr => Sfx.revealSSR,
   Rarity.lr => Sfx.revealLR,
-  Rarity.xr || Rarity.zr => Sfx.revealXR,
+  Rarity.xr || Rarity.zr || Rarity.ur => Sfx.revealXR,
 };
 
 /// Background music loops, all in a "cyber space" electronic style.
@@ -2148,6 +2198,37 @@ Float32List _attackSamples(AttackCue cue) {
           env: _pluck,
         );
         t.note(at, pitch / 2, toHz: pitch * 3, hold: .27, env: _pluck);
+      case Voice.siren:
+        // Two tones that wail up and down.
+        tone(Wave.saw, pitch, pitch * (i.isEven ? 1.9 : .55), amp: .24);
+        tone(Wave.triangle, pitch * 2, pitch * (i.isEven ? 3.1 : 1.2));
+      case Voice.glitch:
+        // A stutter that jumps between far-off pitches.
+        final jump = const [1.0, 2.7, .6, 1.9, 3.4, .8][i % 6];
+        tone(Wave.square, f * jump, f * jump * .97, amp: .18);
+        hiss(7000 / (1 + i % 3), 2600);
+      case Voice.organ:
+        // A stacked fifth that swells instead of striking.
+        for (final (j, ratio) in const [1.0, 1.5, 2.0, 3.0].indexed) {
+          t.note(
+            at,
+            pitch * ratio,
+            hold: length * 1.4,
+            amp: .17 / (1 + j * .5),
+            wave: Wave.triangle,
+            env: Env(attack: length * .4, decay: length, release: .05),
+          );
+        }
+      case Voice.drum:
+        t.kick(at, amp: .7, from: pitch, to: pitch * .3);
+        t.noise(at, amp: .4, cutoff: 2600, cutoffEnd: 420, env: env);
+      case Voice.metal:
+        t.bell(at, pitch, ratio: 1.41, index: 4.2, decay: .07, amp: .26);
+        hiss(6200, 1400);
+      case Voice.charge:
+        // Power running up into the own ship.
+        tone(Wave.sine, pitch * .5, pitch * 1.5, amp: .26);
+        t.bell(at + length * .6, pitch * 2, decay: .06, amp: .1);
     }
   }
   final impact = cue.seconds * .46;
@@ -2157,8 +2238,13 @@ Float32List _attackSamples(AttackCue cue) {
   if (cue.tier >= Rarity.lr.index)
     t.bell(impact, f * 1.5, amp: .09, decay: .12);
   if (cue.tier >= Rarity.xr.index) t.kick(impact + .09, from: 106, to: 32);
-  if (cue.tier == Rarity.zr.index)
+  if (cue.tier >= Rarity.zr.index)
     t.bell(impact + .11, f * 3, amp: .17, decay: .17);
+  if (cue.tier >= Rarity.ur.index) {
+    // UR: a low boom under a rising fifth.
+    t.kick(impact + .02, amp: .7, from: 82, to: 24);
+    t.bell(impact + .06, f * 4.5, amp: .12, decay: .2);
+  }
   t.master(peak: .29 + .018 * cue.tier, drive: 1.1);
   t.fadeTail();
   return t.data;

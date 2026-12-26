@@ -116,7 +116,11 @@ class _HomeShellState extends State<HomeShell>
           for (final t in MainTab.values)
             NavigationDestination(
               key: Key("tab-${t.name}"),
-              icon: Icon(t.icon, color: p.muted),
+              icon: Badge(
+                isLabelVisible:
+                    t == MainTab.shop && GameScope.of(context).hasNewStock,
+                child: Icon(t.icon, color: p.muted),
+              ),
               selectedIcon: Icon(
                 t.icon,
                 color: p.design == DesignTheme.mono ? p.ink : p.accent,

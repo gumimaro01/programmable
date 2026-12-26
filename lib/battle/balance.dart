@@ -106,10 +106,18 @@ const double midBossHpMultiplier = 3.0;
 const double bossHpMultiplier = 8.0;
 
 /// Enemy HP on the reverse side, as a multiple of the same front floor
-/// (spec 5.6). 裏B1000 has 2,874,840 HP, so it takes about 100,000 damage
-/// per second: only a stacked build on the fullest rig, fused close to +10,
-/// gets there (test/reverse_tower_test.dart).
+/// (spec 5.6), at the top floors.
 const double reverseHpMultiplier = 10;
+
+/// What the multiplier has grown by at B1000, with the square of the depth:
+/// x20 at B500, x50 at B1000. 裏B1000 has 14,374,200 HP: the gear from before
+/// 裏 stops at B600-B900 even at +10, and the new stock (a GPU, bigger parts,
+/// fused ZR or UR chips) is what gets there (test/reverse_tower_test.dart).
+const double reverseHpDeepening = 40;
+
+/// HP multiplier of [floor] on the reverse side.
+double reverseHpMultiplierAt(int floor) =>
+    reverseHpMultiplier + reverseHpDeepening * math.pow(floor / maxFloor, 2);
 
 /// Enemy HP for a floor, x3 for mid-bosses and x8 for big bosses, and
 /// x[reverseHpMultiplier] on the reverse side.
@@ -132,7 +140,9 @@ int enemyHpForFloor(int floor, [Tower tower = Tower.front]) {
     EnemyRank.boss => bossHpMultiplier,
   };
   final front = (base * mult).round();
-  return tower == Tower.reverse ? (front * reverseHpMultiplier).round() : front;
+  return tower == Tower.reverse
+      ? (front * reverseHpMultiplierAt(floor)).round()
+      : front;
 }
 
 // ---- 妨害スキル (boss disruption, spec 4.3) ----------------------------------

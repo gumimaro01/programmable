@@ -8,7 +8,7 @@ import 'package:programmable/ui/chip_archive.dart';
 void main() {
   test('each discovered secret stays with its own category', () {
     final g = GameState(inventory: BlockType.values, files: []);
-    expect(g.archiveEntries, hasLength(104));
+    expect(g.archiveEntries, hasLength(154));
     for (final c in BlockCategory.values) {
       final group = g.archiveEntries.where((t) => t.category == c);
       final start = g.archiveEntries.indexOf(group.first);
@@ -21,7 +21,7 @@ void main() {
   });
   test('archive numbers run in rarity order within each category', () {
     final entries = GameState(files: [], inventory: []).archiveEntries;
-    expect(entries.map((t) => t.archiveNo), [
+    expect(entries.map((t) => t.archiveNo()), [
       for (var i = 1; i <= entries.length; i++) i,
     ]);
     for (final c in BlockCategory.values) {
@@ -32,8 +32,8 @@ void main() {
       expect(tiers, orderedEquals([...tiers]..sort()));
     }
     // Secrets are numbered after all of them.
-    final secrets = BlockType.values.where((t) => t.secret);
-    expect(secrets.map((t) => t.archiveNo), everyElement(greaterThan(101)));
+    final secrets = BlockType.values.where((t) => t.secret && !t.expansion);
+    expect(secrets.map((t) => t.archiveNo()), [102, 103, 104]);
   });
   test('model numbers follow performance within each family', () {
     for (final k in PartKind.values) {

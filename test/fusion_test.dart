@@ -34,14 +34,17 @@ void main() {
       ]);
     });
 
-    test('the 104 blocks are split across the tiers, fewer at the top', () {
-      int count(Rarity r) =>
-          BlockType.values.where((b) => b.rarity == r).length;
-      expect(
-        [for (final r in Rarity.values) count(r)],
-        [20, 19, 18, 16, 13, 9, 6, 3],
-      );
-    });
+    test(
+      'the first 104 blocks are split across the tiers, fewer at the top',
+      () {
+        int count(Rarity r) =>
+            BlockType.values.where((b) => b.rarity == r && !b.expansion).length;
+        expect(
+          [for (final r in Rarity.values) count(r)],
+          [20, 19, 18, 16, 13, 9, 6, 3, 0],
+        );
+      },
+    );
 
     test('data mining rates add up to 100% and drop with rarity', () {
       for (final kind in GachaKind.values) {

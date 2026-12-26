@@ -26,6 +26,7 @@ class ActionRun {
     required this.hits,
     required this.basePower,
     this.level = 0,
+    this.mods = 0,
   });
 
   final BlockType block;
@@ -37,6 +38,9 @@ class ActionRun {
   /// 1 + the summed power bonuses of the MOD blocks before it.
   final double powerFactor;
   final int hits;
+
+  /// MOD blocks chained before it. Later hits gain from them ([hitRampStep]).
+  final int mods;
 
   /// Power per hit before enemy-dependent multipliers (コンボ and フィナーレ
   /// are worked out by the runner).
@@ -56,11 +60,14 @@ class TimeBonus {
   final double cap;
 }
 
-/// A ファイアウォール block that finished: the engine adds a shield, because
+/// A ファイアウォール block that finished: the engine adds its shields, because
 /// shields are shared by every file.
 class ShieldCharge {
   const ShieldCharge(this.block, this.cap, {required this.viaLoop});
   final BlockType block;
+
+  /// Shields one run adds.
+  int get count => math.max(1, block.ticks);
 
   /// Most shields this block can bring the pool to.
   final int cap;
@@ -105,10 +112,12 @@ class ProgramRunner {
   double _pendingPower = 0;
   double _pendingSpeed = 0;
   int _pendingHits = 0;
+  int _pendingMods = 0;
 
   // Bonuses locked in for the block being processed.
   double _currentPower = 0;
   int _currentHits = 0;
+  int _currentMods = 0;
 
   /// ウォームアップ speed bonus for this floor.
   double warmUp = 0;
@@ -116,7 +125,8 @@ class ProgramRunner {
   /// Attacks and specials run since the last combo-type block.
   int comboStreak = 0;
 
-  /// Runs of each slot on this floor, for stacking blocks (蓄積).
+  /// Runs of each slot on this floor, for stacking and cycling blocks (蓄積,
+  /// 熱暴走).
   final Map<int, int> _stackRuns = {};
 
   BlockType get current => file.blocks[index];
@@ -179,9 +189,8 @@ class ProgramRunner {
       speed = pendingSpeed;
       _currentPower = pendingPower;
       _currentHits = _pendingHits;
-      _pendingPower = 0;
-      _pendingSpeed = 0;
-      _pendingHits = 0;
+      _currentMods = _pendingMods;
+      _dropPending();
     }
     final warm = 1 + warmUp;
     duration = blockSeconds(cpuSpeed * warm, speedBonus: speed);
@@ -192,10 +201,15 @@ class ProgramRunner {
   /// whether there were any. The block being processed keeps its own.
   bool rollback() {
     final had = _pendingPower != 0 || _pendingSpeed != 0 || _pendingHits != 0;
+    _dropPending();
+    return had;
+  }
+
+  void _dropPending() {
     _pendingPower = 0;
     _pendingSpeed = 0;
     _pendingHits = 0;
-    return had;
+    _pendingMods = 0;
   }
 
   /// Called by the engine when a new floor starts.
@@ -268,11 +282,14 @@ class ProgramRunner {
                     eff.perUnitAt(lv) * (_stackRuns[index] ?? 0),
                   )
                   .round(),
+        BlockEffect.cycle
+            when ((_stackRuns[index] ?? 0) + 1) % eff.ticks == 0 =>
+          (power * eff.mul).round(),
         BlockEffect.solo when file.blocks.length <= eff.threshold =>
           (power * eff.mul).round(),
         _ => power,
       };
-      if (eff.effect == BlockEffect.stack) {
+      if (eff.effect == BlockEffect.stack || eff.effect == BlockEffect.cycle) {
         _stackRuns[index] = (_stackRuns[index] ?? 0) + 1;
       }
       comboStreak = eff.effect == BlockEffect.combo ? 0 : comboStreak + 1;
@@ -287,6 +304,7 @@ class ProgramRunner {
         hits: eff.hits + _currentHits,
         basePower: base,
         level: lv,
+        mods: _currentMods,
       );
     }
     if (eff.effect == BlockEffect.warmUp) {
@@ -319,6 +337,7 @@ class ProgramRunner {
     _pendingPower += powerBonus;
     _pendingSpeed += speedBonus;
     _pendingHits += eff.extraHits;
+    _pendingMods++;
     final parts = [
       if (powerBonus != 0)
         tr('威力${_signed(powerBonus)}', 'Power ${_signed(powerBonus)}'),
@@ -542,8 +561,10 @@ class BattleEngine {
     return events;
   }
 
-  /// Damage of one hit of [run] against the current enemy.
-  int damageOf(ActionRun run) {
+  /// Damage of hit number [hit] (from 0) of [run] against the current enemy.
+  /// The MOD bonuses count for every hit, and later hits of the same run are
+  /// stronger ([BlockLevel.hitFactor]).
+  int damageOf(ActionRun run, [int hit = 0]) {
     final b = run.block;
     var power = run.basePower.toDouble();
     final bool boosted = switch (b.effect) {
@@ -566,10 +587,18 @@ class BattleEngine {
         // One program runs at a time, so "parallel" scales with the RAM
         // sticks fitted instead (1 to 6).
         power *= math.max(1, hardware.ramCount);
+      case BlockEffect.shieldStrike:
+        power *= 1 + math.min(b.cap, b.perUnit * shields);
+      case BlockEffect.gpu:
+        power *= hardware.gpuPower;
       default:
         break;
     }
-    return (power * run.powerFactor).round();
+    return (power *
+            run.powerFactor *
+            hardware.gpuPower *
+            b.hitFactor(hit, run.mods))
+        .round();
   }
 
   void _act(ActionRun run, List<BattleEvent> events) {
@@ -577,10 +606,11 @@ class BattleEngine {
     final bonus = run.powerFactor != 1 ? ' x${_fmt(run.powerFactor)}' : '';
     final b = run.block;
     if (b.effect == BlockEffect.virus) {
-      final dmg = math.max(1, (run.basePower * run.powerFactor).round());
+      int tick(int hit) => math.max(1, damageOf(run, hit));
       for (var i = 0; i < run.hits; i++) {
-        _dots.add(_Dot(b, dmg, b.ticks, b.interval));
+        _dots.add(_Dot(b, tick(i), b.ticks, b.interval));
       }
+      final dmg = tick(0);
       final n = run.hits > 1 ? ' x${run.hits}' : '';
       final every = b.interval == 1
           ? tr('毎秒', 'every second')
@@ -596,7 +626,7 @@ class BattleEngine {
       return;
     }
     for (var i = 0; i < run.hits; i++) {
-      final dmg = damageOf(run);
+      final dmg = damageOf(run, i);
       final hitFloor = floor;
       final n = run.hits > 1 ? ' (${i + 1}/${run.hits})' : '';
       events.add(
@@ -619,7 +649,7 @@ class BattleEngine {
   void _chargeShield(ShieldCharge c, List<BattleEvent> events) {
     final prefix = c.viaLoop ? tr('ループ→', 'Loop→') : '';
     final before = shields;
-    shields = math.max(shields, math.min(c.cap, shields + 1));
+    shields = math.max(shields, math.min(c.cap, shields + c.count));
     events.add(
       BattleEvent(
         shields > before

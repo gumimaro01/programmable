@@ -29,6 +29,7 @@ class Duel extends StatelessWidget {
     required this.time,
     required this.hit,
     required this.damage,
+    this.hits = 1,
     required this.chip,
     required this.pulse,
     required this.counter,
@@ -66,7 +67,7 @@ class Duel extends StatelessWidget {
   final List<double> ripples;
   final int defeated;
   final double burst;
-  final int floor, damage, shields;
+  final int floor, damage, hits, shields;
   final List<AttackFx> attacks;
   final EnemyRank rank;
   final BlockType? chip;
@@ -186,15 +187,33 @@ class Duel extends StatelessWidget {
               alignment: Alignment(.68, still ? -.54 : -.4 - (1 - hit) * .39),
               child: Opacity(
                 opacity: math.min(1, hit * 3),
-                child: Text(
-                  '−$damage',
-                  key: const Key('hit-value'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    shadows: [Shadow(color: Colors.black, blurRadius: 5)],
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '−$damage',
+                      key: const Key('hit-value'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        shadows: [Shadow(color: Colors.black, blurRadius: 5)],
+                      ),
+                    ),
+                    if (hits > 1)
+                      Text(
+                        '$hits HIT',
+                        key: const Key('hit-count'),
+                        style: const TextStyle(
+                          color: Color(0xffffe08a),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                          shadows: [Shadow(color: Colors.black, blurRadius: 5)],
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

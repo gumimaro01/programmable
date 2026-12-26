@@ -28,6 +28,7 @@ class ResultScreen extends StatefulWidget {
     this.startFloor = 1,
     this.tower = Tower.front,
     this.reverseOpened = false,
+    this.newStock = false,
     this.goldEarned,
     this.chipsEarned,
     this.chipDrops = const [],
@@ -47,6 +48,9 @@ class ResultScreen extends StatefulWidget {
 
   /// Whether this run was the first to clear B1000, which opens 裏.
   final bool reverseOpened;
+
+  /// Whether this run was the first dive into 裏, which brings new stock.
+  final bool newStock;
   final int? goldEarned;
 
   /// Chips from first big boss clears; shown only when above zero.
@@ -177,6 +181,23 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                     tr(
                       '裏の1000層への道が開きました。\nホームで表と裏を切り替えられます。',
                       'The way to the reverse 1000 floors is open.\nSwitch sides on the Home screen.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: p.accent,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+              if (widget.newStock) ...[
+                const SizedBox(height: 16),
+                Panel(
+                  key: const Key('new-stock-arrived'),
+                  child: Text(
+                    tr(
+                      'ショップに新商品が入荷しました。\n究極ガチャ、GPU、新しいパーツが並んでいます。\nZRチップの解析もできるようになりました。',
+                      'New stock is in at the Shop:\nthe Ultimate Gacha, GPUs and new parts.\nZR chips can now be analyzed, too.',
                     ),
                     textAlign: TextAlign.center,
                     style: TextStyle(

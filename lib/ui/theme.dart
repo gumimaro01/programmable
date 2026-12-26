@@ -157,6 +157,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       Rarity.lr: Color(0xFFFB923C),
       Rarity.xr: Color(0xFFFF5FA2),
       Rarity.zr: Color(0xFFD0FFFB),
+      Rarity.ur: Color(0xFFFF3D3D),
     },
     categoryColors: {
       BlockCategory.attack: Color(0xFFFF8076),
@@ -192,6 +193,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       Rarity.lr: Color(0xFFEA580C),
       Rarity.xr: Color(0xFFDB2777),
       Rarity.zr: Color(0xFF006A72),
+      Rarity.ur: Color(0xFFB00020),
     },
     categoryColors: {
       BlockCategory.attack: Color(0xFF222222),
@@ -227,6 +229,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       Rarity.lr: Color(0xFFEA580C),
       Rarity.xr: Color(0xFFEC4899),
       Rarity.zr: Color(0xFF00787D),
+      Rarity.ur: Color(0xFFC2001F),
     },
     categoryColors: {
       BlockCategory.attack: Color(0xFFE5484D),

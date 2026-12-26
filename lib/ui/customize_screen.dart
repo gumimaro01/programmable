@@ -352,8 +352,8 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               'system-board',
               tr('パーツを装着', 'Fit parts'),
               tr(
-                'CPUは処理速度、RAMは合計容量、SSDはセット枠を決めます。枠をタップし、反対側の一覧からドラッグして交換します。',
-                'The CPU sets the speed, RAM the total capacity and the SSD the chip slots. Tap a slot, then drag from the list on the other side to swap.',
+                'CPUは処理速度、RAMは合計容量、SSDはセット枠を決めます。GPUの枠があれば、GPUは攻撃力を上げます。枠をタップし、反対側の一覧からドラッグして交換します。',
+                'The CPU sets the speed, RAM the total capacity and the SSD the chip slots. A GPU, once there is a slot, raises attack power. Tap a slot, then drag from the list on the other side to swap.',
               ),
             ),
             Tip(
@@ -368,8 +368,8 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               'power-bay',
               tr('電源', 'PSU'),
               tr(
-                '電源の容量が全パーツの消費電力の上限です。最上位の電源は1100Wです。',
-                'The PSU capacity caps the power of all parts. The top PSU gives 1100W.',
+                '電源の容量が全パーツの消費電力の上限です。足りない時はショップで大きい電源を購入します。',
+                'The PSU capacity caps the power of all parts. Buy a bigger one in the Shop when it runs short.',
               ),
             ),
           ],
@@ -402,7 +402,12 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                               tr('SSD容量', 'SSD'),
                               tr('${hw.ssdBlocks}チップ', '${hw.ssdBlocks} chips'),
                             ),
-                            _spec('GPU', '—'),
+                            _spec(
+                              'GPU',
+                              hw.gpuPower > 1
+                                  ? '×${hw.gpuPower.toStringAsFixed(1)}'
+                                  : '—',
+                            ),
                           ],
                         ),
                       ],
@@ -462,6 +467,10 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                                     child: Column(
                                       children: [
                                         _bank(context, game, PartKind.cpu),
+                                        if (rig.board.gpuSlots > 0) ...[
+                                          const SizedBox(height: 9),
+                                          _bank(context, game, PartKind.gpu),
+                                        ],
                                         const SizedBox(height: 9),
                                         _bank(context, game, PartKind.ssd),
                                       ],
@@ -746,6 +755,7 @@ class _SlotTile extends StatelessWidget {
       PartKind.ram => const Color(0xff6ee9bc),
       PartKind.ssd => const Color(0xffc6afff),
       PartKind.psu => _powerTint,
+      PartKind.gpu => const Color(0xffff7ab8),
     };
     final frame = switch (hover) {
       true => const Color(0xff68ffb1),

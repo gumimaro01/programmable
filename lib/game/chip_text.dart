@@ -138,7 +138,9 @@ _Text _action(BlockType t, int level) {
         '威力$power${times.full}で$hits回ヒット$example',
         'Power $power${times.full}, $hits hit${hits > 1 ? 's' : ''}$example',
       ),
-      ?trait?.full,
+      if (t.effect != BlockEffect.crescendo) ?trait?.full,
+      if (hits > 1) _hitRamp,
+      if (t.effect == BlockEffect.crescendo) ?trait?.full,
       if (hits > 1)
         tr(
           '途中で敵を倒すと、残りのヒットは次の階層の敵に当たる（ボスを倒した時は消える）',
@@ -150,6 +152,16 @@ _Text _action(BlockType t, int level) {
       if (hits > 1) tr('×$hits回', ' × $hits hits'),
       if (trait != null) tr('（${trait.short}）', ' (${trait.short})'),
     ].join(),
+  );
+}
+
+/// What later hits of one attack gain ([BlockLevel.hitFactor]).
+String get _hitRamp {
+  final step = _percent(hitRampStep);
+  final max = _percent(hitRampMax);
+  return tr(
+    '2ヒット目からは1ヒットごとに威力+$step。重ねた「補助」チップ1枚につき、その伸びも+$step（最大+$max）',
+    'Each hit after the first gains +$step power, and +$step more for every support chip stacked on it (up to +$max a hit)',
   );
 }
 
@@ -275,6 +287,44 @@ _Text? _trait(BlockType t, int level) {
         ),
         short: tr('1枚だけなら$mul倍', 'x$mul when alone'),
       );
+    case BlockEffect.crescendo:
+      final ramp = _percent(t.perUnit);
+      return (
+        full: tr(
+          '1ヒットごとの威力の伸びがさらに+$ramp',
+          'Each hit after the first gains another +$ramp power',
+        ),
+        short: tr('ヒットごとに+$ramp', '+$ramp/hit'),
+      );
+    case BlockEffect.shieldStrike:
+      final each = _percent(t.perUnit);
+      final most = _percent(t.cap);
+      return (
+        full: tr(
+          '張っているシールド1枚につき威力+$each（最大+$most）',
+          '+$each power for each shield held (up to +$most)',
+        ),
+        short: tr('シールド毎に+$each', '+$each per shield'),
+      );
+    case BlockEffect.cycle:
+      return (
+        full: _sentences([
+          tr(
+            '同じ階層で${t.ticks}回実行するごとに、その回だけ威力$mul倍',
+            'x$mul power on every ${t.ticks}rd run on the same floor',
+          ),
+          tr('階層が変わると数え直す', 'Counts again on the next floor'),
+        ]),
+        short: tr('${t.ticks}回ごとに$mul倍', 'x$mul every ${t.ticks} runs'),
+      );
+    case BlockEffect.gpu:
+      return (
+        full: tr(
+          'GPUの倍率が2重にかかる（GPUなしでは変わらない）',
+          "The GPU's attack multiplier counts twice (nothing without a GPU)",
+        ),
+        short: tr('GPU倍率が2重', 'GPU counts twice'),
+      );
     case BlockEffect.pierce:
       return (
         full: tr(
@@ -331,6 +381,7 @@ _Text _virus(BlockType t, int level) {
 _Text _mod(BlockType t, int level) {
   final step = t.perUnitAt(level);
   final cap = t.capAt(level);
+  final shields = t.ticks > 1 ? t.ticks : 1;
   final (full, short) = switch (t.effect) {
     BlockEffect.warmUp => (
       _sentences([
@@ -348,15 +399,15 @@ _Text _mod(BlockType t, int level) {
     BlockEffect.firewall => (
       _sentences([
         tr(
-          'シールドを1枚張る（最大${t.shieldCapAt(level)}枚）',
-          'Adds 1 shield (up to ${t.shieldCapAt(level)})',
+          'シールドを$shields枚張る（最大${t.shieldCapAt(level)}枚）',
+          'Adds $shields shield${shields > 1 ? 's' : ''} (up to ${t.shieldCapAt(level)})',
         ),
         tr('シールド1枚につき、ボスの妨害スキルを1回防ぐ', 'Each shield blocks one boss disruption'),
         tr('階層が変わると消える', 'Lost on the next floor'),
       ]),
       tr(
-        'シールド+1（最大${t.shieldCapAt(level)}）',
-        'Shield +1 (max ${t.shieldCapAt(level)})',
+        'シールド+$shields（最大${t.shieldCapAt(level)}）',
+        'Shield +$shields (max ${t.shieldCapAt(level)})',
       ),
     ),
     BlockEffect.timeExtend => (
@@ -412,6 +463,7 @@ _Text _mod(BlockType t, int level) {
         '次の${BlockCategory.attackOrSpecialJa}チップの$all',
         'Next attack or special: $all',
       ),
+      if (t.extraHits > 0) _hitRamp,
       tr('重ねがけ可', 'Stacks'),
     ]),
     all,

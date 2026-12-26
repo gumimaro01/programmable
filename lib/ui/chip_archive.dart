@@ -163,7 +163,8 @@ Future<bool> analyzeDialog(
 
 class ChipArchive extends StatelessWidget {
   const ChipArchive({super.key});
-  String number(BlockType t) => '${t.archiveNo}'.padLeft(3, '0');
+  static String _number(GameState game, BlockType t) =>
+      '${game.archiveNo(t)}'.padLeft(3, '0');
   Future<void> _detail(
     BuildContext context,
     GameState game,
@@ -181,7 +182,7 @@ class ChipArchive extends StatelessWidget {
           type: type,
           owned: game.ownedCount(type),
           onClose: () => Navigator.pop(ctx),
-          footer: type.secret
+          footer: !game.fragmentTiers.contains(type.rarity)
               ? Text(
                   tr('合成限定', 'Synthesis only'),
                   style: TextStyle(color: Colors.white),
@@ -289,7 +290,7 @@ class ChipArchive extends StatelessWidget {
               key: const Key('fragments'),
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                for (final r in Rarity.publicTiers)
+                for (final r in game.fragmentTiers)
                   Column(
                     children: [
                       Text(
@@ -339,7 +340,7 @@ class ChipArchive extends StatelessWidget {
                           itemCount: groups[category]!.length,
                           itemBuilder: (ctx, i) {
                             final type = groups[category]![i];
-                            final id = number(type);
+                            final id = _number(game, type);
                             if (!game.discovered(type)) {
                               return Container(
                                 key: Key('unknown-$id'),

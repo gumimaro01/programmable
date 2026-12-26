@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../battle/balance.dart';
-
 import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
@@ -53,7 +51,11 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
   Bgm get music => Bgm.deepScan;
 
   final _log = <String>[];
-  ShopArt get art => _kind == GachaKind.normal ? ShopArt.normal : ShopArt.rare;
+  ShopArt get art => switch (_kind) {
+    GachaKind.normal => ShopArt.normal,
+    GachaKind.rare => ShopArt.rare,
+    GachaKind.ultimate => ShopArt.ultimate,
+  };
   bool _busy = false;
 
   GachaKind get _kind => widget.kind;
@@ -203,12 +205,7 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
                   if (locked) ...[
                     const SizedBox(height: 12),
                     Text(
-                      tr(
-                        '${_kind.label}ガチャは${floorLabel(_kind.unlockFloor)}到達で解放されます'
-                            '（最高到達 ${floorLabel(game.bestFloor)}）',
-                        'The ${_kind.label} Gacha unlocks when you reach ${floorLabel(_kind.unlockFloor)}'
-                            ' (deepest: ${floorLabel(game.bestFloor)})',
-                      ),
+                      game.gachaLockedText(_kind),
                       style: TextStyle(fontSize: Fs.body, color: p.danger),
                     ),
                   ],
@@ -274,6 +271,13 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
                                 '10連が週$adTenPullsPerWeek回まで（日本時間0時、週は月曜0時に回復）',
                             'With ads: up to $adSinglePullsPerDay single pulls a day and '
                                 '$adTenPullsPerWeek 10-pulls a week (resets at 0:00 JST, weekly on Monday)',
+                          )
+                        : _kind == GachaKind.ultimate
+                        ? tr(
+                            '裏の後に加わった50種類のチップが出るのは、このガチャと合成、裏でのドロップだけです。'
+                                'URは出ません（ZRの欠片5個で合成）',
+                            'The 50 chips added after Reverse only come from this gacha, synthesis and Reverse drops. '
+                                'UR is not in it (synthesize it from 5 ZR fragments)',
                           )
                         : tr(
                             'メタルはボスを倒すとまれ（約${(bossMetalDropChance * 100).round()}%）に落とします',
@@ -370,9 +374,7 @@ class _Showcase extends StatelessWidget {
           Positioned(
             top: 12,
             child: Text(
-              kind == GachaKind.normal
-                  ? 'NORMAL  /  CHIP DRAW'
-                  : 'RARE  /  CHIP DRAW',
+              '${kind.name.toUpperCase()}  /  CHIP DRAW',
               style: TextStyle(
                 color: tint,
                 fontSize: 12,

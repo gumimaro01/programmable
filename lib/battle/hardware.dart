@@ -4,6 +4,7 @@ class Hardware {
     this.cpuSpeed = 1.0,
     this.ramGb = const [4.0],
     this.ssdBlocks = 4,
+    this.gpuPower = 1.0,
   });
 
   /// CPU processing speed multiplier. The starter CPU is 0.8x.
@@ -14,6 +15,9 @@ class Hardware {
 
   /// Max number of blocks in one program file. Initial: 4 (spec).
   final int ssdBlocks;
+
+  /// GPU: every hit deals x[gpuPower]. 1 without a GPU.
+  final double gpuPower;
 
   int get ramCount => ramGb.length;
 

@@ -24,6 +24,8 @@ class Moment {
     this.earlierRuns = 1,
     this.extraHits = 0,
     this.enemyLasts = 60,
+    this.shields = 0,
+    this.gpuPower = 1,
   });
 
   final String name;
@@ -51,6 +53,10 @@ class Moment {
 
   /// Seconds until the enemy falls. Damage over time ends there.
   final double enemyLasts;
+
+  /// ファイアウォール shields held.
+  final int shields;
+  final double gpuPower;
 }
 
 const moments = [
@@ -69,10 +75,13 @@ const moments = [
   Moment('6 RAM sticks', ramSticks: 6),
   Moment('chip on its own', chips: 1, earlierAttacks: 0, earlierRuns: 5),
   Moment('long program', chips: 16),
+  Moment('program that fills the last HARD level', chips: 48),
   Moment('many attacks before it', earlierAttacks: 5),
   Moment('ran often on this floor', earlierRuns: 5),
   Moment('long boss fight', floor: 100, timeLeft: 12, earlierRuns: 8),
   Moment('enemy falls right away', enemyLasts: .5),
+  Moment('3 shields up', shields: 3),
+  Moment('with a GPU', gpuPower: 2),
 ];
 
 /// Damage of one run of [b] at [m].
@@ -80,12 +89,14 @@ int damageAt(BlockType b, Moment m) {
   final hits = b.hits + m.extraHits;
   if (b.effect == BlockEffect.virus) {
     final ticks = math.min(b.ticks, (m.enemyLasts / b.interval).floor());
-    return b.power * ticks * hits;
+    return (b.power * ticks * m.gpuPower * hitSum(b, hits, m.extraHits))
+        .round();
   }
   final e = BattleEngine(
     hardware: Hardware(
       ramGb: List.filled(m.ramSticks, 200),
       ssdBlocks: m.chips,
+      gpuPower: m.gpuPower,
     ),
     files: [ProgramFile('f', List.filled(m.chips, BlockType.jab))],
     startFloor: m.floor,
@@ -94,28 +105,37 @@ int damageAt(BlockType b, Moment m) {
   e.enemyMaxHp = 1000000;
   e.enemyHp = (1000000 * m.hp).round();
   e.timeLeft = m.timeLeft;
-  final hit = e.damageOf(
-    ActionRun(
-      block: b,
-      viaLoop: false,
-      powerFactor: 1,
-      hits: hits,
-      basePower: switch (b.effect) {
-        BlockEffect.combo => b.power * (1 + m.earlierAttacks),
-        BlockEffect.finale => b.power * m.chips,
-        BlockEffect.stack =>
-          b.power + math.min(b.cap, b.perUnit * m.earlierRuns).round(),
-        BlockEffect.solo when m.chips <= b.threshold =>
-          (b.power * b.mul).round(),
-        _ => b.power,
-      },
-    ),
+  e.shields = m.shields;
+  final run = ActionRun(
+    block: b,
+    viaLoop: false,
+    powerFactor: 1,
+    hits: hits,
+    mods: m.extraHits,
+    basePower: switch (b.effect) {
+      BlockEffect.combo => b.power * (1 + m.earlierAttacks),
+      BlockEffect.finale => b.power * m.chips,
+      BlockEffect.stack =>
+        b.power + math.min(b.cap, b.perUnit * m.earlierRuns).round(),
+      BlockEffect.solo when m.chips <= b.threshold => (b.power * b.mul).round(),
+      // The strong run comes round every few runs: its share of them.
+      BlockEffect.cycle => (b.power * (b.ticks - 1 + b.mul) / b.ticks).round(),
+      _ => b.power,
+    },
   );
+  final first = e.damageOf(run);
+  final rest = [for (var i = 1; i < hits; i++) e.damageOf(run, i)]
+      .fold(0, (a, d) => a + d);
   // Only the first of the hits lands on an enemy that nothing has hit yet.
   return b.effect == BlockEffect.firstStrike && m.first
-      ? hit + b.power * (hits - 1)
-      : hit * hits;
+      ? first + (rest / b.mul).round()
+      : first + rest;
 }
+
+/// What [hits] hits of [b] add up to, in first hits.
+double hitSum(BlockType b, int hits, int mods) =>
+    [for (var i = 0; i < hits; i++) b.hitFactor(i, mods)]
+        .fold(0.0, (a, f) => a + f);
 
 /// What is left of an attack after a kill goes on to the next enemy. Smaller
 /// hits waste less of it.

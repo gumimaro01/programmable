@@ -21,6 +21,7 @@ const Map<Rarity, int> hackLinesByRarity = {
   Rarity.lr: 36,
   Rarity.xr: 48,
   Rarity.zr: 54,
+  Rarity.ur: 60,
 };
 
 /// Time for one line of code to type out.
@@ -78,6 +79,7 @@ const Map<Rarity, double> hackColorShareByRarity = {
   Rarity.lr: 0.7,
   Rarity.xr: 0.75,
   Rarity.zr: 0.9,
+  Rarity.ur: 1,
 };
 
 /// Index of the first line typed in the rarity colour for a pull whose best

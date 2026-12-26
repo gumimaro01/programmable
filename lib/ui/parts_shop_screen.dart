@@ -19,12 +19,13 @@ class PartsShopScreen extends StatefulWidget {
 }
 
 /// Kind filter for the shop list; null shows every kind.
-Map<PartKind?, String> get _kindOptions => {
+Map<PartKind?, String> _kindOptions({required bool gpu}) => {
   null: tr('すべて', 'All'),
   PartKind.cpu: 'CPU',
   PartKind.ram: 'RAM',
   PartKind.ssd: 'SSD',
   PartKind.psu: tr('電源', 'PSU'),
+  if (gpu) PartKind.gpu: 'GPU',
 };
 
 class _PartsShopScreenState extends State<PartsShopScreen> {
@@ -46,7 +47,7 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
   @override
   Widget build(BuildContext context) {
     final game = GameScope.of(context);
-    final next = game.rig.nextBoard;
+    final next = game.nextBoard;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -72,7 +73,8 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                         tr('スペック', 'Spec'),
                         next == null
                             ? 'MAX'
-                            : 'RAM ×${next.ramSlots}  SSD ×${next.ssdSlots}',
+                            : 'RAM ×${next.ramSlots}  SSD ×${next.ssdSlots}'
+                                  '${next.gpuSlots > 0 ? '  GPU ×${next.gpuSlots}' : ''}',
                       ),
                       ('', ''),
                       (tr('所持', 'Owned'), 'Lv${game.rig.board.level}'),
@@ -87,13 +89,14 @@ class _PartsShopScreenState extends State<PartsShopScreen> {
                   ),
                   const SizedBox(height: 8),
                   FilterChips<PartKind?>(
-                    options: _kindOptions,
+                    options: _kindOptions(gpu: game.expansionUnlocked),
                     selected: _kind,
                     onSelected: (k) => setState(() => _kind = k),
                   ),
                   const SizedBox(height: 8),
                   for (final spec in _catalog)
-                    if (_kind == null || spec.kind == _kind) ...[
+                    if ((_kind == null || spec.kind == _kind) &&
+                        (!spec.expansion || game.expansionUnlocked)) ...[
                       _ShopRow(
                         spec: spec,
                         title: spec.model,
@@ -155,6 +158,7 @@ class _ShopRow extends StatelessWidget {
       PartKind.cpu => const Color(0xff66dcff),
       PartKind.ram => const Color(0xff6bec9f),
       PartKind.ssd => const Color(0xffcc91ff),
+      PartKind.gpu => const Color(0xffff7ab8),
       _ => ShopArt.parts.tint,
     };
     final accent = Color.lerp(p.ink, tint, p.dark ? 0.85 : .37)!;

@@ -99,6 +99,9 @@ class _BattleScreenState extends State<BattleScreen>
   DisruptSkill? _counterSkill;
   bool _counterBlocked = false;
   int _damage = 0;
+
+  /// Hits that made up [_damage].
+  int _hits = 0;
   BlockType? _chip;
   bool _finished = false;
   // The inspector belongs to the battle route. It cannot intercept the
@@ -309,6 +312,14 @@ class _BattleScreenState extends State<BattleScreen>
     }
   }
 
+  /// Plays [cue]: its sound and its drawing.
+  void _show(AttackCue cue, double seconds) {
+    Sound.fx(Sfx.attacks[cue]!);
+    // Bound overdraw even at 4x with a fast CPU.
+    if (_attacks.length >= 4) _attacks.removeAt(0);
+    _attacks.add(AttackFx(cue, seconds));
+  }
+
   void _onTick(Duration now) {
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
@@ -392,15 +403,17 @@ class _BattleScreenState extends State<BattleScreen>
       onActivation: (chip) {
         _pulse = 1;
         _chip = chip;
-        if (!chip.isAction) Sound.fx(Sfx.chipRun);
+        if (chip.isAction) return;
+        // The 補助 chips of the expansion have an effect of their own.
+        if (AttackCue.byChip[chip] case final cue?) {
+          _show(cue, seconds);
+        } else {
+          Sound.fx(Sfx.chipRun);
+        }
       },
       onAction: (chip) {
-        final cue = AttackCue.byChip[chip]!;
         _chip = chip;
-        Sound.fx(Sfx.attacks[cue]!);
-        // Bound overdraw even at 4x with a fast CPU.
-        if (_attacks.length >= 4) _attacks.removeAt(0);
-        _attacks.add(AttackFx(cue, seconds));
+        _show(AttackCue.byChip[chip]!, seconds);
       },
     );
     if (events.any(
@@ -435,6 +448,7 @@ class _BattleScreenState extends State<BattleScreen>
       final damage = events.fold<int>(0, (sum, event) => sum + event.damage);
       if (damage > 0 && !_holding && _finale == null) {
         _damage = damage;
+        _hits = events.where((e) => e.damage > 0).length;
         _hitFlash = 1;
       }
     });
@@ -451,6 +465,7 @@ class _BattleScreenState extends State<BattleScreen>
     _ticker.stop();
     final game = GameScope.maybeOf(context);
     final reverseWasOpen = game?.reverseUnlocked ?? true;
+    final stockWasIn = game?.expansionUnlocked ?? true;
     final reward = widget.onRunEnd?.call(
       _engine.floor,
       startFloor: widget.startFloor,
@@ -466,6 +481,7 @@ class _BattleScreenState extends State<BattleScreen>
         startFloor: widget.startFloor,
         tower: widget.tower,
         reverseOpened: !reverseWasOpen && game!.reverseUnlocked,
+        newStock: !stockWasIn && game!.expansionUnlocked,
         goldEarned: reward?.gold,
         chipsEarned: reward?.chips,
         chipDrops: reward?.drops ?? const [],
@@ -675,6 +691,7 @@ class _BattleScreenState extends State<BattleScreen>
                                   time: _last.inMicroseconds / 1e6,
                                   hit: _hitFlash,
                                   damage: _damage,
+                                  hits: _hits,
                                   chip: _chip,
                                   pulse: _pulse,
                                   counter: _counter,
