@@ -27,7 +27,7 @@ Future<void> open(WidgetTester tester, GameState state, Widget screen) async {
 void main() {
   const copies = GameState.testCopies;
 
-  test('fills every chip up, and is saved', () {
+  test('fills every chip up at the highest level, and is saved', () {
     final s = GameState(
       inventory: [...List.filled(copies + 3, BlockType.jab), BlockType.boost],
       files: [],
@@ -36,18 +36,24 @@ void main() {
     s.unlockAllChips();
     expect(s.inventory.take(kept.length), kept);
     for (final t in BlockType.values) {
-      expect(s.ownedCount(t), t == BlockType.jab ? copies + 3 : copies);
+      expect(s.ownedCountAt(t, maxBlockLevel), copies);
       expect(s.discovered(t), isTrue);
     }
+    // Chips from before stay as they were.
+    expect(s.ownedCountAt(BlockType.jab, 0), copies + 3);
+    expect(s.ownedCountAt(BlockType.boost, 0), 1);
     expect(s.archiveEntries.toSet(), BlockType.values.toSet());
 
     final l = GameState(files: [])..restore(s.toJson());
     expect(l.inventory.length, s.inventory.length);
     expect(l.discoveredCount, BlockType.values.length);
+    for (final t in BlockType.values) {
+      expect(l.ownedCountAt(t, maxBlockLevel), copies);
+    }
 
     // Nothing is missing the second time.
     s.unlockAllChips();
-    expect(l.inventory.length, s.inventory.length);
+    expect(s.inventory.length, l.inventory.length);
   });
 
   testWidgets('the settings ask before they unlock', (tester) async {
@@ -64,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('unlock-all-ok')));
     await tester.pumpAndSettle();
-    expect(s.inventory, hasLength(BlockType.values.length * copies));
+    expect(s.inventory, hasLength(1 + BlockType.values.length * copies));
     expect(find.text('全チップを解放しました'), findsOneWidget);
   });
 
