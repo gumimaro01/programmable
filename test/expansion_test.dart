@@ -1,5 +1,5 @@
 // The new stock after the first dive into 裏: when it comes in, the GPU slot
-// and parts, the 究極 gacha, the 50 new chips, ZR analysis and UR.
+// and parts, the 究極 gacha, the 50 new chips and UR.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

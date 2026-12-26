@@ -32,7 +32,7 @@ void main() {
       }
     },
   );
-  test('before the new stock, ZR is synthesis only and counts once per discovered type', () {
+  test('before the new stock, ZR only comes from XR fragments', () {
     final secret = BlockType.values
         .where((b) => b.secret && !b.expansion)
         .toList();
@@ -43,88 +43,132 @@ void main() {
     final game = GameState(inventory: [...secret, ...secret], files: []);
     expect(game.discoveredCount, 3);
     expect(game.archiveEntries, containsAll(secret));
-    expect(game.synthesize(Rarity.zr), isNull);
     for (final t in secret) {
       expect(BlockType.archive, isNot(contains(t)));
-      expect(game.analyzeChips(t, 1), isFalse);
-      expect(game.duplicateChip(t), isFalse);
     }
     for (final g in [GachaKind.normal, GachaKind.rare]) {
       expect(g.effectiveRates.containsKey(Rarity.zr), isFalse);
       expect(g.guaranteeRates.containsKey(Rarity.zr), isFalse);
     }
   });
-  test('XR consumption validates each ID, level and file before spending', () {
-    final game = GameState(
-      files: [],
-      inventory: [...List.filled(6, xr), BlockType.timeExtend, BlockType.jab],
+  test('ZR goes by fragments from the first one found, UR from 裏 on', () {
+    const zr = BlockType.eclipse;
+    expect(
+      GameState(files: [], inventory: [xr]).fragmentTiers,
+      Rarity.publicTiers,
+      reason: 'ZR is a secret until found',
     );
-    final file = game.createFile();
-    game.addBlock(file, BlockType.timeExtend);
-    game.inventory.first.level = 1;
-    final ids = game.availableXR.map((b) => b.id).toList();
-    expect(ids, hasLength(5));
-    for (final bad in [
-      ids.first,
-      game.inventory.first.id,
-      game.inventory.last.id,
-      file.blockIds.first,
-      -1,
-    ]) {
-      expect(
-        game.synthesize(Rarity.xr, chipIds: [...ids.take(4), bad]),
-        isNull,
-      );
-      expect(game.inventory, hasLength(8));
-    }
-    expect(game.synthesize(Rarity.xr, chipIds: ids)!.secret, isTrue);
-    expect(game.inventory, hasLength(4));
-    expect(game.toProgram(file).blocks, [BlockType.timeExtend]);
+    final game = GameState(files: [], inventory: List.filled(11, zr));
+    expect(game.fragmentTiers.last, Rarity.zr);
+    expect(game.analyzeChips(zr, 10), isTrue);
+    expect(game.fragments(Rarity.zr), 10);
+    expect(game.duplicateChip(zr), isTrue);
+    expect(game.ownedCount(zr), 2);
+    expect(game.fragments(Rarity.zr), 5);
+
+    expect(game.canSynthesize(Rarity.zr), isFalse);
+    expect(game.synthesize(Rarity.zr), isNull);
+    expect(game.fragments(Rarity.zr), 5, reason: 'nothing is spent');
+    game.reverseBestFloor = 1;
+    expect(game.canSynthesize(Rarity.zr), isTrue);
+    expect(game.synthesize(Rarity.zr)!.rarity, Rarity.ur);
+    expect(game.fragments(Rarity.zr), 0);
   });
-  testWidgets(
-    'XR selection, cancel, animation and black icon on narrow screen',
-    (t) async {
-      t.view.physicalSize = const Size(320, 650);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final game = GameState(files: [], inventory: List.filled(5, xr));
-      await t.pumpWidget(
-        GameScope(
-          state: game,
-          child: const MaterialApp(home: SynthesisScreen()),
-        ),
-      );
-      final add = find.byKey(const Key('add-gigaBreak'));
-      await t.scrollUntilVisible(add, 150);
-      for (var i = 0; i < 5; i++) {
-        await t.tap(add);
-        await t.pump();
-      }
-      final start = find.textContaining('XRを合成');
-      await t.ensureVisible(start);
-      await t.tap(start);
-      await t.pumpAndSettle();
-      await t.tap(find.text('キャンセル'));
-      await t.pumpAndSettle();
-      expect(game.inventory, hasLength(5));
-      await t.tap(start);
-      await t.pumpAndSettle();
-      await t.tap(find.text('合成する'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
-      expect(find.byType(ChipCard), findsNWidgets(5));
-      await t.pump(const Duration(seconds: 2));
-      final result = game.inventory.single.type;
-      expect(result.secret, isTrue);
-      expect(
-        t.widget<Icon>(find.byIcon(chipGlyph(result))).color,
-        Colors.black,
-      );
-      await t.tap(find.text('閉じる'));
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull);
-    },
-  );
+  test('XR chips in hand are never spent, only their fragments', () {
+    final game = GameState(files: [], inventory: List.filled(10, xr));
+    expect(game.synthesize(Rarity.xr), isNull);
+    expect(game.ownedCount(xr), 10);
+    expect(game.analyzeChips(xr, 5), isTrue);
+    expect(game.synthesize(Rarity.xr)!.rarity, Rarity.zr);
+    expect(game.ownedCount(xr), 5);
+    expect(game.synthesize(Rarity.xr), isNull);
+    expect(game.ownedCount(xr), 5);
+  });
+  testWidgets('XR fragments: cancel, animation and black icon on a narrow '
+      'screen, with no chips to pick', (t) async {
+    t.view.physicalSize = const Size(320, 650);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final game = GameState(files: [], inventory: List.filled(10, xr))
+      ..analyzeChips(xr, 5);
+    await t.pumpWidget(
+      GameScope(
+        state: game,
+        child: const MaterialApp(home: SynthesisScreen()),
+      ),
+    );
+    expect(find.text(xr.label), findsNothing);
+    expect(find.textContaining('枚選択'), findsNothing);
+    // ZR is a secret here, and has no row of its own yet.
+    expect(find.text('???'), findsOneWidget);
+    expect(find.text('ZR'), findsNothing);
+    final start = find.byKey(const Key('combine-xr'));
+    await t.ensureVisible(start);
+    await t.tap(start);
+    await t.pumpAndSettle();
+    expect(find.textContaining('XRの欠片を5個消費します'), findsOneWidget);
+    expect(find.textContaining('？？？のチップ'), findsOneWidget);
+    await t.tap(find.text('キャンセル'));
+    await t.pumpAndSettle();
+    expect(game.fragments(Rarity.xr), 5);
+    await t.tap(start);
+    await t.pumpAndSettle();
+    await t.tap(find.text('合成する'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ChipCard), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Icon && w.icon == Icons.diamond && w.size == 48,
+      ),
+      findsNWidgets(5),
+    );
+    await t.pump(const Duration(seconds: 2));
+    final result = game.inventory.last.type;
+    expect(result.secret, isTrue);
+    expect(t.widget<Icon>(find.byIcon(chipGlyph(result))).color, Colors.black);
+    await t.tap(find.text('閉じる'));
+    await t.pumpAndSettle();
+    expect(game.fragments(Rarity.xr), 0);
+    expect(game.ownedCount(xr), 5);
+
+    // The first ZR brings in its row; UR has to wait for 裏.
+    expect(find.text('ZR'), findsNWidgets(2));
+    expect(find.text('???'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('zr-fragments-note')), 80);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('ZR fragments make a UR once the new stock is in', (t) async {
+    t.view.physicalSize = const Size(320, 650);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const zr = BlockType.eclipse;
+    final game = GameState(files: [], inventory: List.filled(10, zr))
+      ..reverseBestFloor = 1
+      ..analyzeChips(zr, 5);
+    await t.pumpWidget(
+      GameScope(
+        state: game,
+        child: const MaterialApp(home: SynthesisScreen()),
+      ),
+    );
+    expect(find.byKey(const Key('zr-fragments-note')), findsNothing);
+    final start = find.byKey(const Key('combine-zr'));
+    await t.ensureVisible(start);
+    await t.tap(start);
+    await t.pumpAndSettle();
+    expect(find.textContaining('ZRの欠片を5個消費します'), findsOneWidget);
+    expect(find.textContaining('URのチップ'), findsOneWidget);
+    await t.tap(find.text('合成する'));
+    await t.pumpAndSettle();
+    expect(find.text('SECRET  /  UR'), findsOneWidget);
+    await t.tap(find.text('閉じる'));
+    await t.pumpAndSettle();
+    expect(game.inventory.last.type.rarity, Rarity.ur);
+    expect(game.fragments(Rarity.zr), 0);
+    expect(game.ownedCount(zr), 5);
+    expect(t.takeException(), isNull);
+  });
   testWidgets('list opens fragment selection and can synthesize from C', (
     t,
   ) async {

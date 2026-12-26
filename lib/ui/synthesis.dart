@@ -20,34 +20,25 @@ class SynthesisScreen extends StatefulWidget {
 }
 
 class _SynthesisState extends State<SynthesisScreen> {
-  final selected = <OwnedBlock>[];
   bool busy = false;
   static const cost = GameState.synthesisCost;
 
-  /// The rarity that [source] turns into. ZR stays a secret until the new
-  /// stock is in.
-  static String _resultLabel(GameState game, Rarity source, String secret) =>
-      source == Rarity.xr && !game.expansionUnlocked
-      ? secret
-      : source.next!.label;
+  /// The rarity that [source] turns into, or null while it is a secret: ZR
+  /// until the first one is found, UR until the new stock brings it in.
+  static Rarity? _resultOf(GameState game, Rarity source) {
+    final next = source.next!;
+    final known = switch (next) {
+      Rarity.zr => game.fragmentTiers.contains(next),
+      Rarity.ur => game.expansionUnlocked,
+      _ => true,
+    };
+    return known ? next : null;
+  }
 
-  Future<void> combine(
-    GameState game,
-    Rarity source, {
-    bool cards = false,
-  }) async {
+  Future<void> combine(GameState game, Rarity source) async {
     if (busy) return;
     busy = true;
-    final inputs = cards ? selected.toList() : <OwnedBlock>[];
-    final message = cards
-        ? tr(
-            '選んだXRチップを消費します。最後の1枚もなくなります。\n\n${inputs.map((b) => b.type.label).join("・")}',
-            'Uses the selected XR chips, even your last copy.\n\n${inputs.map((b) => b.type.label).join(", ")}',
-          )
-        : tr(
-            '${source.label}の欠片を$cost個消費します。',
-            'Uses $cost ${source.label} fragments.',
-          );
+    final result = _resultOf(game, source)?.label;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -55,8 +46,8 @@ class _SynthesisState extends State<SynthesisScreen> {
         content: SingleChildScrollView(
           child: Text(
             tr(
-              '$message\n\n${_resultLabel(game, source, "？？？")}のチップをランダムに1枚獲得します。',
-              '$message\n\nYou get one random ${_resultLabel(game, source, "???")} chip.',
+              '${source.label}の欠片を$cost個消費します。\n\n${result ?? "？？？"}のチップをランダムに1枚獲得します。',
+              'Uses $cost ${source.label} fragments.\n\nYou get one random ${result ?? "???"} chip.',
             ),
           ),
         ),
@@ -74,11 +65,7 @@ class _SynthesisState extends State<SynthesisScreen> {
     );
     if (!mounted) return;
     if (ok == true) {
-      final reward = game.synthesize(
-        source,
-        chipIds: inputs.map((b) => b.id).toList(),
-      );
-      setState(selected.clear);
+      final reward = game.synthesize(source);
       Sound.fx(reward == null ? Sfx.error : Sfx.fuse);
       if (reward != null) {
         final rarity = reward.rarity;
@@ -90,7 +77,7 @@ class _SynthesisState extends State<SynthesisScreen> {
           context: context,
           barrierDismissible: false,
           barrierColor: const Color(0xf0060b16),
-          builder: (_) => _Reveal(source, inputs, reward),
+          builder: (_) => _Reveal(source, reward),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -105,7 +92,6 @@ class _SynthesisState extends State<SynthesisScreen> {
   Widget build(BuildContext context) {
     final game = GameScope.of(context);
     final p = context.pal;
-    final available = game.availableXR.toList();
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -120,14 +106,6 @@ class _SynthesisState extends State<SynthesisScreen> {
                   tr(
                     '同じランクの欠片が5個そろったら、その行の合成をタップ。次のランクからランダムに1枚入手します。',
                     'With 5 fragments of one rank, tap Synthesize on that row to get a random chip of the next rank.',
-                  ),
-                ),
-                Tip(
-                  'xr-guide',
-                  tr('XRの合成', 'XR synthesis'),
-                  tr(
-                    '未使用・未強化のXRを5枚選べます。最後の1枚も消費するので確定前に確認しましょう。',
-                    'Pick 5 unused, unleveled XR chips. Even your last copy is used, so check before you confirm.',
                   ),
                 ),
               ],
@@ -153,6 +131,7 @@ class _SynthesisState extends State<SynthesisScreen> {
                       builder: (_) {
                         final count = game.fragments(r);
                         final color = p.rarity(r);
+                        final result = _resultOf(game, r);
                         return Container(
                           margin: const EdgeInsets.only(bottom: 6),
                           padding: const EdgeInsets.symmetric(
@@ -190,20 +169,19 @@ class _SynthesisState extends State<SynthesisScreen> {
                               SizedBox(
                                 width: 44,
                                 child: Text(
-                                  _resultLabel(game, r, '???'),
+                                  result?.label ?? '???',
                                   style: TextStyle(
-                                    color:
-                                        r == Rarity.xr &&
-                                            !game.expansionUnlocked
+                                    color: result == null
                                         ? p.ink
-                                        : p.rarity(r.next!),
+                                        : p.rarity(result),
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ),
                               FilledButton(
                                 key: Key('combine-${r.name}'),
-                                onPressed: count < cost
+                                onPressed:
+                                    count < cost || !game.canSynthesize(r)
                                     ? null
                                     : () => combine(game, r),
                                 child: Text(tr('合成', 'Fuse')),
@@ -213,68 +191,16 @@ class _SynthesisState extends State<SynthesisScreen> {
                         );
                       },
                     ),
-                  const SizedBox(height: 14),
-                  Text(
-                    tr('XRチップ合成', 'XR Chip Synthesis'),
-                    key: Key('xr-guide'),
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    tr(
-                      '未使用・未強化のXRを5枚選択。種類は混在できます。',
-                      'Select 5 unused, unleveled XR chips. Types can be mixed.',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (available.isEmpty)
-                    Text(tr('選択できるXRチップはありません', 'No XR chips to select')),
-                  for (final t in available.map((b) => b.type).toSet())
-                    Builder(
-                      builder: (_) {
-                        final free = available.where(
-                          (b) => b.type == t && !selected.contains(b),
-                        );
-                        final picks = selected.where((b) => b.type == t);
-                        return Row(
-                          children: [
-                            Icon(chipGlyph(t), color: p.rarity(Rarity.xr)),
-                            const SizedBox(width: 6),
-                            Expanded(child: Text(t.label)),
-                            IconButton(
-                              icon: const Icon(Icons.remove_circle_outline),
-                              onPressed: picks.isEmpty
-                                  ? null
-                                  : () => setState(
-                                      () => selected.remove(picks.last),
-                                    ),
-                            ),
-                            Text(
-                              '${picks.length}/${picks.length + free.length}',
-                            ),
-                            IconButton(
-                              key: Key('add-${t.name}'),
-                              icon: const Icon(Icons.add_circle_outline),
-                              onPressed: free.isEmpty || selected.length >= cost
-                                  ? null
-                                  : () => setState(
-                                      () => selected.add(free.first),
-                                    ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  FilledButton(
-                    onPressed: selected.length == cost
-                        ? () => combine(game, Rarity.xr, cards: true)
-                        : null,
-                    child: Text(
+                  if (game.fragmentTiers.contains(Rarity.zr) &&
+                      !game.canSynthesize(Rarity.zr))
+                    Text(
                       tr(
-                        'XRを合成　${selected.length} / $cost',
-                        'Synthesize XR  ${selected.length} / $cost',
+                        'ZRの欠片は、今は図鑑でZRチップを複製するのに使えます。',
+                        'For now, ZR fragments can copy ZR chips in the Archive.',
                       ),
+                      key: const Key('zr-fragments-note'),
+                      style: TextStyle(fontSize: 12, color: p.ink),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -286,9 +212,8 @@ class _SynthesisState extends State<SynthesisScreen> {
 }
 
 class _Reveal extends StatelessWidget {
-  const _Reveal(this.source, this.inputs, this.reward);
+  const _Reveal(this.source, this.reward);
   final Rarity source;
-  final List<OwnedBlock> inputs;
   final BlockType reward;
   @override
   Widget build(BuildContext context) {
@@ -358,31 +283,22 @@ class _Reveal extends StatelessWidget {
                                   ),
                                   child: Transform.scale(
                                     scale: 1 - collapse * .65,
-                                    child: inputs.isEmpty
-                                        ? Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.diamond,
-                                                size: 48,
-                                                color: color,
-                                              ),
-                                              Text(
-                                                source.label,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : SizedBox(
-                                            width: 66,
-                                            height: 98,
-                                            child: ChipCard(
-                                              type: inputs[i].type,
-                                              raised: true,
-                                            ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.diamond,
+                                          size: 48,
+                                          color: color,
+                                        ),
+                                        Text(
+                                          source.label,
+                                          style: const TextStyle(
+                                            color: Colors.white,
                                           ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                             if (reveal > 0)

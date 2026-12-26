@@ -48,9 +48,15 @@ void main() {
     expect(loaded.discovered(BlockType.jab), true);
     expect(loaded.discoveredCount, game.discoveredCount);
   });
-  test('secret chips cannot be analyzed', () {
-    final game = GameState(files: [], inventory: [BlockType.eclipse]);
-    expect(game.analyzable(BlockType.eclipse), 0);
+  test('ZR can be analyzed from the first one on, UR never', () {
+    final game = GameState(
+      files: [],
+      inventory: [BlockType.eclipse, BlockType.omegaCode],
+    );
+    expect(game.analyzable(BlockType.eclipse), 1);
+    expect(game.analyzable(BlockType.omegaCode), 0);
+    expect(game.analyzeChips(BlockType.omegaCode, 1), isFalse);
+    expect(game.ownedCount(BlockType.omegaCode), 1);
   });
   testWidgets('the detail closes after analysis and on leaving the tab', (
     t,

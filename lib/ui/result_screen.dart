@@ -220,8 +220,8 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                   key: const Key('new-stock-arrived'),
                   child: Text(
                     tr(
-                      'ショップに新商品が入荷しました。\n究極ガチャ、GPU、新しいパーツが並んでいます。\nZRチップの解析もできるようになりました。',
-                      'New stock is in at the Shop:\nthe Ultimate Gacha, GPUs and new parts.\nZR chips can now be analyzed, too.',
+                      'ショップに新商品が入荷しました。\n究極ガチャ、GPU、新しいパーツが並んでいます。\nZRの欠片5個で、URを合成できるようになりました。',
+                      'New stock is in at the Shop:\nthe Ultimate Gacha, GPUs and new parts.\n5 ZR fragments can now make a UR chip.',
                     ),
                     textAlign: TextAlign.center,
                     style: TextStyle(

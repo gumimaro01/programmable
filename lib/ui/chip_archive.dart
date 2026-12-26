@@ -263,8 +263,8 @@ class ChipArchive extends StatelessWidget {
                   'fragments',
                   tr('所持欠片', 'Fragments'),
                   tr(
-                    '通常チップは同じランクの欠片5個で複製できます。合成限定チップは複製できません。',
-                    'Normal chips can be copied with 5 fragments of the same rank. Synthesis-only chips cannot be copied.',
+                    '登録したチップは、同じランクの欠片5個で複製できます。詳細に「合成限定」と出るチップは複製できません。',
+                    'Registered chips can be copied with 5 fragments of the same rank. Chips marked "Synthesis only" cannot be copied.',
                   ),
                 ),
               ],
@@ -280,8 +280,8 @@ class ChipArchive extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: Text(
                 tr(
-                  '一覧でチップを解析すると、同レアの欠片${GameState.copyCost}個で登録済みの通常チップを複製できます。',
-                  'Analyze chips on the chip list, then use ${GameState.copyCost} fragments of the same rarity to copy a registered normal chip.',
+                  '一覧でチップを解析すると、同レアの欠片${GameState.copyCost}個で登録済みのチップを複製できます。',
+                  'Analyze chips on the chip list, then use ${GameState.copyCost} fragments of the same rarity to copy a registered chip.',
                 ),
                 style: TextStyle(fontSize: 12, color: p.ink),
               ),
