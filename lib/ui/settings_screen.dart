@@ -269,8 +269,8 @@ class SettingsScreen extends StatelessWidget {
                       title: Text(tr('全チップ解放', 'Unlock all chips')),
                       subtitle: Text(
                         tr(
-                          '全${BlockType.values.length}種類を${GameState.testCopies}枚ずつ持てます。アプリの配信版には出ません',
-                          '${GameState.testCopies} copies of all ${BlockType.values.length} chips. Not in the released app',
+                          '全${BlockType.values.length}種類の+$maxBlockLevelを${GameState.testCopies}枚ずつ持てます。アプリの配信版には出ません',
+                          '${GameState.testCopies} copies of all ${BlockType.values.length} chips at +$maxBlockLevel. Not in the released app',
                         ),
                       ),
                       onTap: () => _unlockAllChips(context, game),
@@ -313,8 +313,8 @@ Future<void> _unlockAllChips(BuildContext context, GameState game) async {
       title: Text(tr('全チップ解放', 'Unlock all chips')),
       content: Text(
         tr(
-          '今のデータに全種類のチップを入れます。元には戻せません。',
-          'Puts every chip into your current data. This cannot be undone.',
+          '今のデータに全種類の+$maxBlockLevelのチップを${GameState.testCopies}枚ずつ入れます。元には戻せません。',
+          'Puts ${GameState.testCopies} copies of every chip at +$maxBlockLevel into your current data. This cannot be undone.',
         ),
       ),
       actions: [
