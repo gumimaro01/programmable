@@ -24,6 +24,13 @@ class _SynthesisState extends State<SynthesisScreen> {
   bool busy = false;
   static const cost = GameState.synthesisCost;
 
+  /// The rarity that [source] turns into. ZR stays a secret until the new
+  /// stock is in.
+  static String _resultLabel(GameState game, Rarity source, String secret) =>
+      source == Rarity.xr && !game.expansionUnlocked
+      ? secret
+      : source.next!.label;
+
   Future<void> combine(
     GameState game,
     Rarity source, {
@@ -48,8 +55,8 @@ class _SynthesisState extends State<SynthesisScreen> {
         content: SingleChildScrollView(
           child: Text(
             tr(
-              '$message\n\n${source == Rarity.xr ? "？？？" : source.next!.label}のチップをランダムに1枚獲得します。',
-              '$message\n\nYou get one random ${source == Rarity.xr ? "???" : source.next!.label} chip.',
+              '$message\n\n${_resultLabel(game, source, "？？？")}のチップをランダムに1枚獲得します。',
+              '$message\n\nYou get one random ${_resultLabel(game, source, "???")} chip.',
             ),
           ),
         ),
@@ -141,7 +148,7 @@ class _SynthesisState extends State<SynthesisScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  for (final r in Rarity.publicTiers)
+                  for (final r in game.fragmentTiers)
                     Builder(
                       builder: (_) {
                         final count = game.fragments(r);
@@ -183,9 +190,11 @@ class _SynthesisState extends State<SynthesisScreen> {
                               SizedBox(
                                 width: 44,
                                 child: Text(
-                                  r == Rarity.xr ? '???' : r.next!.label,
+                                  _resultLabel(game, r, '???'),
                                   style: TextStyle(
-                                    color: r == Rarity.xr
+                                    color:
+                                        r == Rarity.xr &&
+                                            !game.expansionUnlocked
                                         ? p.ink
                                         : p.rarity(r.next!),
                                     fontWeight: FontWeight.bold,
@@ -309,7 +318,7 @@ class _Reveal extends StatelessWidget {
                         reveal == 0
                             ? 'SYNTHESIS'
                             : reward.secret
-                            ? 'SECRET  /  ZR'
+                            ? 'SECRET  /  ${reward.rarity.label}'
                             : tr('合成完了', 'Synthesis complete'),
                         style: const TextStyle(
                           color: Colors.white,

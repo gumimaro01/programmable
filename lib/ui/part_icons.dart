@@ -1,11 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../game/parts.dart';
 
 /// A picture of a hardware part, so CPU, RAM, SSD and 電源 can be told
 /// apart at a glance: a CPU with pins on every side, a RAM stick with
-/// memory chips and gold contacts, an M.2-style SSD and a power supply box
-/// with a fan and a lightning bolt.
+/// memory chips and gold contacts, an M.2-style SSD, a power supply box with
+/// a fan and a lightning bolt, and a GPU card with up to three fans.
 class PartIcon extends StatelessWidget {
   const PartIcon(this.kind, {super.key, this.size = 40, this.spec});
   final PartKind kind;
@@ -17,8 +19,8 @@ class PartIcon extends StatelessWidget {
     key: Key('part-icon-${kind.name}'),
     width: size,
     height: size,
-    child: spec == null
-        ? CustomPaint(painter: PartPainter(kind))
+    child: spec == null || kind == PartKind.gpu
+        ? CustomPaint(painter: PartPainter(kind, spec?.generation ?? 1))
         : Center(child: _PartSprite(spec!, size)),
   );
 }
@@ -36,9 +38,10 @@ class _PartSprite extends StatelessWidget {
       PartKind.ram => (124, 84),
       PartKind.ssd => (222, 88),
       PartKind.psu => (322, 110),
+      PartKind.gpu => throw StateError('GPUs are drawn by PartPainter'),
     };
     final scale = size / 110;
-    return SizedBox(
+    final picture = SizedBox(
       width: size,
       height: height * scale,
       child: Stack(
@@ -57,12 +60,41 @@ class _PartSprite extends StatelessWidget {
         ],
       ),
     );
+    if (!spec.expansion) return picture;
+    // The models of the new stock are the top-tier art in other colours.
+    return ColorFiltered(
+      colorFilter: ColorFilter.matrix(_hueTurn((spec.generation - 10) * 1.05)),
+      child: picture,
+    );
+  }
+
+  /// A colour matrix that turns every hue by [angle] radians.
+  static List<double> _hueTurn(double angle) {
+    final c = math.cos(angle), s = math.sin(angle);
+    const r = .213, g = .715, b = .072;
+    return [
+      r + c * (1 - r) - s * r,
+      g - c * g - s * g,
+      b - c * b + s * (1 - b),
+      0,
+      0, //
+      r - c * r + s * .143,
+      g + c * (1 - g) + s * .14,
+      b - c * b - s * .283,
+      0,
+      0,
+      r - c * r - s * (1 - r), g - c * g + s * g, b + c * (1 - b) + s * b, 0, 0,
+      0, 0, 0, 1, 0,
+    ];
   }
 }
 
 class PartPainter extends CustomPainter {
-  const PartPainter(this.kind);
+  const PartPainter(this.kind, [this.generation = 1]);
   final PartKind kind;
+
+  /// Model number of a GPU: later ones have more fans and another colour.
+  final int generation;
 
   static const Color _gold = Color(0xFFD9B45A);
   static const Color _pcb = Color(0xFF1F7A4D);
@@ -85,6 +117,8 @@ class PartPainter extends CustomPainter {
         _ssd(canvas, s);
       case PartKind.psu:
         _psu(canvas, s);
+      case PartKind.gpu:
+        _gpu(canvas, s);
     }
     canvas.restore();
   }
@@ -241,6 +275,68 @@ class PartPainter extends CustomPainter {
     c.drawPath(bolt, Paint()..color = const Color(0xFFFFC928));
   }
 
+  void _gpu(Canvas c, double s) {
+    final glow = const [
+      Color(0xFF4AECC6),
+      Color(0xFF5CB8FF),
+      Color(0xFFC491FF),
+      Color(0xFFFF6FA8),
+      Color(0xFFFFC94A),
+    ][(generation - 1).clamp(0, 4)];
+    final fans = generation < 3 ? generation : 3;
+    // Bracket, slot contacts and the shroud with a lit edge.
+    c.drawRRect(
+      _rr(s * .02, s * .2, s * .08, s * .84, s * .015),
+      Paint()..color = _metal,
+    );
+    for (var i = 0; i < 9; i++) {
+      c.drawRect(
+        Rect.fromLTWH(s * (.2 + i * .055), s * .72, s * .035, s * .09),
+        Paint()..color = _gold,
+      );
+    }
+    final body = _rr(s * .08, s * .26, s * .98, s * .74, s * .06);
+    c.drawRRect(
+      body.inflate(s * .02),
+      Paint()
+        ..color = glow.withValues(alpha: .55)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .04),
+    );
+    c.drawRRect(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF55606E), Color(0xFF1D232B)],
+        ).createShader(Rect.fromLTWH(0, 0, s, s)),
+    );
+    final edge = Paint()
+      ..color = glow
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * .025;
+    c.drawRRect(body, edge);
+    final r = s * (fans == 3 ? .135 : .17);
+    for (var i = 0; i < fans; i++) {
+      final center = Offset(s * (.08 + .9 * (i + .5) / fans), s * .5);
+      c.drawCircle(center, r, Paint()..color = const Color(0xFF0D1117));
+      c.drawCircle(center, r, edge);
+      for (var blade = 0; blade < 7; blade++) {
+        final a = blade * math.pi * 2 / 7;
+        c.drawLine(
+          center + Offset.fromDirection(a, r * .28),
+          center + Offset.fromDirection(a + .5, r * .82),
+          Paint()
+            ..color = _metalDark
+            ..strokeWidth = s * .03
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      c.drawCircle(center, r * .28, Paint()..color = glow);
+    }
+  }
+
   @override
-  bool shouldRepaint(PartPainter oldDelegate) => oldDelegate.kind != kind;
+  bool shouldRepaint(PartPainter oldDelegate) =>
+      oldDelegate.kind != kind || oldDelegate.generation != generation;
 }

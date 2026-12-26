@@ -55,7 +55,10 @@ void main() {
   });
 
   testWidgets('parts are drawn as pictures', (tester) async {
-    await openCustomize(tester, GameState());
+    // The last HARD level has a slot for every kind.
+    final state = GameState(gold: 1 << 30)..reverseBestFloor = 1;
+    while (state.upgradeBoard() == null) {}
+    await openCustomize(tester, state);
     for (final k in PartKind.values) {
       expect(find.byKey(Key('part-icon-${k.name}')), findsWidgets);
     }

@@ -532,7 +532,8 @@ void main() {
 
     test('every 10-pull holds its guaranteed rarity', () {
       final s = emptyState(gold: 1 << 40, random: math.Random(4))
-        ..bestFloor = 100;
+        ..bestFloor = 100
+        ..reverseBestFloor = 1;
       for (final kind in GachaKind.values) {
         for (var i = 0; i < 200; i++) {
           final got = s.mine(10, kind: kind)!;
@@ -676,7 +677,7 @@ void main() {
     });
 
     test('board upgrades stop at the max level', () {
-      final s = GameState(gold: 1000000);
+      final s = GameState(gold: 1000000)..reverseBestFloor = 1;
       for (var i = 1; i < boardLevels.length; i++) {
         expect(s.upgradeBoard(), isNull);
       }

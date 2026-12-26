@@ -31,6 +31,8 @@
 /// copy of another one of its rarity and kind.
 library;
 
+import 'dart:math' as math;
+
 import '../l10n/l10n.dart';
 
 /// The kinds of chips. The Japanese texts write these names in 「」 where they
@@ -51,7 +53,8 @@ enum BlockCategory {
 }
 
 /// Rarity (レア度) used by the code list and data mining screens.
-/// Seven public tiers followed by a synthesis-only tier.
+/// Seven public tiers, then ZR (secret until the first dive into 裏) and UR,
+/// which only comes from synthesizing ZR fragments.
 enum Rarity {
   c('C'),
   uc('UC'),
@@ -60,12 +63,13 @@ enum Rarity {
   ssr('SSR'),
   lr('LR'),
   xr('XR'),
-  zr('ZR');
+  zr('ZR'),
+  ur('UR');
 
   static final publicTiers = values
-      .where((r) => r != zr)
+      .where((r) => r.index < zr.index)
       .toList(growable: false);
-  Rarity? get next => this == zr ? null : values[index + 1];
+  Rarity? get next => this == ur ? null : values[index + 1];
 
   const Rarity(this.label);
   final String label;
@@ -127,6 +131,20 @@ enum BlockEffect {
   /// floor, up to +[BlockType.cap].
   stack,
 
+  /// Every hit after the first gets another +[BlockType.perUnit] power on top
+  /// of what every multi-hit attack gains ([hitRampStep]).
+  crescendo,
+
+  /// +[BlockType.perUnit] power (as a share) for each ファイアウォール shield
+  /// held, up to +[BlockType.cap].
+  shieldStrike,
+
+  /// x[BlockType.mul] on every [BlockType.ticks]th run on the same floor.
+  cycle,
+
+  /// The GPU's attack multiplier counts twice.
+  gpu,
+
   /// x[BlockType.mul] when the file has [BlockType.threshold] blocks or
   /// fewer.
   solo,
@@ -145,8 +163,8 @@ enum BlockEffect {
   /// [BlockType.cap] seconds per floor.
   timeExtend,
 
-  /// MOD: adds one shield, up to [BlockType.cap] shields held. A shield
-  /// blocks one boss disruption skill (妨害スキル). Shields are shared by
+  /// MOD: adds [BlockType.ticks] shields (at least one), up to
+  /// [BlockType.cap] shields held. A shield blocks one boss disruption skill (妨害スキル). Shields are shared by
   /// every running file and are lost when the floor changes.
   firewall,
 }
@@ -572,7 +590,7 @@ enum BlockType {
     rarity: Rarity.sr,
     costGb: 4,
     power: 4,
-    hits: 20,
+    hits: 18,
   ),
   stackOverflow(
     label: 'スタックオーバーフロー',
@@ -582,7 +600,7 @@ enum BlockType {
     power: 20,
     effect: BlockEffect.stack,
     perUnit: 20,
-    cap: 80,
+    cap: 90,
   ),
   deepDive(
     label: 'ディープダイブ',
@@ -1047,25 +1065,489 @@ enum BlockType {
     costGb: 4,
     powerBonus: 2.5,
     speedBonus: 1,
+  ),
+
+  // ==== 追加チップ (the expansion) =============================================
+  //
+  // The 50 chips that arrive after the first dive into 裏: only the 究極 gacha,
+  // synthesis and 裏 drops give them ([BlockType.expansion]). Keep them after
+  // [infinityCore].
+
+  railgun(
+    label: 'レールガン',
+    category: BlockCategory.attack,
+    rarity: Rarity.ssr,
+    costGb: 5,
+    power: 95,
+    effect: BlockEffect.pierce,
+  ),
+  gatling(
+    label: 'ガトリング',
+    category: BlockCategory.attack,
+    rarity: Rarity.ssr,
+    costGb: 4,
+    power: 8,
+    hits: 11,
+  ),
+  chainsaw(
+    label: 'チェーンソー',
+    category: BlockCategory.attack,
+    rarity: Rarity.ssr,
+    costGb: 4.5,
+    power: 12,
+    hits: 5,
+    effect: BlockEffect.crescendo,
+    perUnit: 0.3,
+  ),
+  sonicEdge(
+    label: 'ソニックエッジ',
+    category: BlockCategory.attack,
+    rarity: Rarity.ssr,
+    costGb: 4,
+    power: 36,
+    effect: BlockEffect.firstStrike,
+    mul: 5,
+  ),
+  counterShell(
+    label: 'カウンターシェル',
+    category: BlockCategory.attack,
+    rarity: Rarity.ssr,
+    costGb: 4,
+    power: 60,
+    effect: BlockEffect.shieldStrike,
+    perUnit: 0.6,
+    cap: 3,
+  ),
+  botnet(
+    label: 'ボットネット',
+    category: BlockCategory.special,
+    rarity: Rarity.ssr,
+    costGb: 4,
+    power: 14,
+    effect: BlockEffect.virus,
+    ticks: 8,
+    interval: 1,
+  ),
+  packetStorm(
+    label: 'パケットストーム',
+    category: BlockCategory.special,
+    rarity: Rarity.ssr,
+    costGb: 5,
+    power: 5,
+    hits: 18,
+  ),
+  thermalRunaway(
+    label: '熱暴走',
+    category: BlockCategory.special,
+    rarity: Rarity.ssr,
+    costGb: 4,
+    power: 45,
+    effect: BlockEffect.cycle,
+    ticks: 3,
+    mul: 4,
+  ),
+  darkWeb(
+    label: 'ダークウェブ',
+    category: BlockCategory.special,
+    rarity: Rarity.ssr,
+    costGb: 5,
+    power: 45,
+    effect: BlockEffect.lastSpurt,
+    threshold: 10,
+    mul: 4,
+  ),
+  followUp(
+    label: '追撃',
+    category: BlockCategory.mod,
+    rarity: Rarity.ssr,
+    costGb: 3,
+    powerBonus: 0.2,
+    extraHits: 1,
+  ),
+  shader(
+    label: 'シェーダー',
+    category: BlockCategory.mod,
+    rarity: Rarity.ssr,
+    costGb: 2.5,
+    powerBonus: 1.4,
+  ),
+  macro(
+    label: 'マクロ',
+    category: BlockCategory.mod,
+    rarity: Rarity.ssr,
+    costGb: 2,
+    powerBonus: 0.8,
+    speedBonus: 0.4,
+  ),
+  barrierCode(
+    label: 'バリアコード',
+    category: BlockCategory.mod,
+    rarity: Rarity.ssr,
+    costGb: 2.5,
+    effect: BlockEffect.firewall,
+    ticks: 2,
+    cap: 3,
+  ),
+  interleave(
+    label: 'インターリーブ',
+    category: BlockCategory.mod,
+    rarity: Rarity.ssr,
+    costGb: 3.5,
+    powerBonus: -0.7,
+    extraHits: 2,
+  ),
+  orbitalLaser(
+    label: '軌道レーザー',
+    category: BlockCategory.attack,
+    rarity: Rarity.lr,
+    costGb: 6,
+    power: 125,
+  ),
+  missilePod(
+    label: 'ミサイルポッド',
+    category: BlockCategory.attack,
+    rarity: Rarity.lr,
+    costGb: 5,
+    power: 14,
+    hits: 8,
+  ),
+  assassinCode(
+    label: 'アサシンコード',
+    category: BlockCategory.attack,
+    rarity: Rarity.lr,
+    costGb: 5,
+    power: 45,
+    effect: BlockEffect.execute,
+    threshold: 0.4,
+    mul: 4,
+  ),
+  dragonFang(
+    label: '竜牙',
+    category: BlockCategory.attack,
+    rarity: Rarity.lr,
+    costGb: 5.5,
+    power: 30,
+    hits: 4,
+    effect: BlockEffect.crescendo,
+    perUnit: 0.35,
+  ),
+  timeBomb(
+    label: '時限爆弾',
+    category: BlockCategory.special,
+    rarity: Rarity.lr,
+    costGb: 6,
+    power: 200,
+    effect: BlockEffect.virus,
+    ticks: 1,
+    interval: 3,
+  ),
+  rayTracing(
+    label: 'レイトレーシング',
+    category: BlockCategory.special,
+    rarity: Rarity.lr,
+    costGb: 5,
+    power: 100,
+    effect: BlockEffect.gpu,
+  ),
+  mirrorSite(
+    label: 'ミラーサイト',
+    category: BlockCategory.special,
+    rarity: Rarity.lr,
+    costGb: 6,
+    power: 30,
+    effect: BlockEffect.parallel,
+  ),
+  cascade(
+    label: 'カスケード',
+    category: BlockCategory.special,
+    rarity: Rarity.lr,
+    costGb: 5,
+    power: 30,
+    effect: BlockEffect.stack,
+    perUnit: 30,
+    cap: 150,
+  ),
+  flashMemory(
+    label: 'フラッシュメモリ',
+    category: BlockCategory.mod,
+    rarity: Rarity.lr,
+    costGb: 2.5,
+    powerBonus: 0.8,
+    speedBonus: 0.6,
+  ),
+  trigger(
+    label: 'トリガー',
+    category: BlockCategory.mod,
+    rarity: Rarity.lr,
+    costGb: 3.5,
+    powerBonus: -0.55,
+    extraHits: 2,
+  ),
+  fortress(
+    label: 'フォートレス',
+    category: BlockCategory.mod,
+    rarity: Rarity.lr,
+    costGb: 3.5,
+    effect: BlockEffect.firewall,
+    ticks: 3,
+    cap: 4,
+  ),
+  qubit(
+    label: '量子ビット',
+    category: BlockCategory.mod,
+    rarity: Rarity.lr,
+    costGb: 3.5,
+    powerBonus: 2.0,
+  ),
+  blackout(
+    label: 'ブラックアウト',
+    category: BlockCategory.attack,
+    rarity: Rarity.xr,
+    costGb: 5,
+    power: 70,
+    effect: BlockEffect.opener,
+    threshold: 0.5,
+    mul: 3,
+  ),
+  plasmaLance(
+    label: 'プラズマランス',
+    category: BlockCategory.attack,
+    rarity: Rarity.xr,
+    costGb: 6,
+    power: 125,
+    effect: BlockEffect.pierce,
+  ),
+  hundredFists(
+    label: '百烈コード',
+    category: BlockCategory.attack,
+    rarity: Rarity.xr,
+    costGb: 6,
+    power: 4,
+    hits: 32,
+  ),
+  titanKiller(
+    label: 'タイタンキラー',
+    category: BlockCategory.attack,
+    rarity: Rarity.xr,
+    costGb: 5,
+    power: 60,
+    effect: BlockEffect.bossHunter,
+    mul: 5,
+  ),
+  blueScreen(
+    label: 'ブルースクリーン',
+    category: BlockCategory.special,
+    rarity: Rarity.xr,
+    costGb: 5.5,
+    power: 70,
+    effect: BlockEffect.cycle,
+    ticks: 3,
+    mul: 5,
+  ),
+  rootkit(
+    label: 'ルートキット',
+    category: BlockCategory.special,
+    rarity: Rarity.xr,
+    costGb: 5,
+    power: 30,
+    effect: BlockEffect.virus,
+    ticks: 8,
+    interval: 1,
+  ),
+  shieldBash(
+    label: 'シールドバッシュ',
+    category: BlockCategory.special,
+    rarity: Rarity.xr,
+    costGb: 5,
+    power: 90,
+    effect: BlockEffect.shieldStrike,
+    perUnit: 1,
+    cap: 5,
+  ),
+  teraflop(
+    label: 'テラフロップ',
+    category: BlockCategory.special,
+    rarity: Rarity.xr,
+    costGb: 6,
+    power: 130,
+    effect: BlockEffect.gpu,
+  ),
+  neuralNet(
+    label: 'ニューラルネット',
+    category: BlockCategory.mod,
+    rarity: Rarity.xr,
+    costGb: 3.5,
+    powerBonus: 1.8,
+    speedBonus: 0.5,
+  ),
+  parallelWorld(
+    label: '並行世界',
+    category: BlockCategory.mod,
+    rarity: Rarity.xr,
+    costGb: 5,
+    powerBonus: -0.6,
+    extraHits: 3,
+  ),
+  timeLeap(
+    label: 'タイムリープ',
+    category: BlockCategory.mod,
+    rarity: Rarity.xr,
+    costGb: 4,
+    effect: BlockEffect.timeExtend,
+    perUnit: 4,
+    cap: 12,
+  ),
+  zeroLatency(
+    label: 'ゼロレイテンシ',
+    category: BlockCategory.mod,
+    rarity: Rarity.xr,
+    costGb: 3,
+    speedBonus: 1.8,
+  ),
+  skyfall(
+    label: '天墜',
+    category: BlockCategory.attack,
+    rarity: Rarity.zr,
+    costGb: 6,
+    power: 640,
+  ),
+  thousandBlades(
+    label: '千刃乱舞',
+    category: BlockCategory.attack,
+    rarity: Rarity.zr,
+    costGb: 6,
+    power: 30,
+    hits: 12,
+    effect: BlockEffect.crescendo,
+    perUnit: 0.2,
+  ),
+  severance(
+    label: '因果断絶',
+    category: BlockCategory.attack,
+    rarity: Rarity.zr,
+    costGb: 5,
+    power: 260,
+    effect: BlockEffect.execute,
+    threshold: 0.6,
+    mul: 3,
+  ),
+  hadesGate(
+    label: '冥府門',
+    category: BlockCategory.special,
+    rarity: Rarity.zr,
+    costGb: 5,
+    power: 110,
+    effect: BlockEffect.virus,
+    ticks: 8,
+    interval: 1,
+  ),
+  stormEmperor(
+    label: '雷帝',
+    category: BlockCategory.special,
+    rarity: Rarity.zr,
+    costGb: 6,
+    power: 30,
+    hits: 18,
+  ),
+  frostDomain(
+    label: '氷結界',
+    category: BlockCategory.special,
+    rarity: Rarity.zr,
+    costGb: 5,
+    power: 200,
+    effect: BlockEffect.stack,
+    perUnit: 100,
+    cap: 600,
+  ),
+  spacetimePress(
+    label: '時空圧縮',
+    category: BlockCategory.mod,
+    rarity: Rarity.zr,
+    costGb: 5,
+    powerBonus: 0.5,
+    extraHits: 3,
+  ),
+  godspeed(
+    label: '神速演算',
+    category: BlockCategory.mod,
+    rarity: Rarity.zr,
+    costGb: 4,
+    powerBonus: 1.0,
+    speedBonus: 2.5,
+  ),
+  omegaCode(
+    label: '終焉コード',
+    category: BlockCategory.attack,
+    rarity: Rarity.ur,
+    costGb: 6,
+    power: 1400,
+  ),
+  bigBang(
+    label: '天地開闢',
+    category: BlockCategory.attack,
+    rarity: Rarity.ur,
+    costGb: 5.5,
+    power: 160,
+    hits: 8,
+    effect: BlockEffect.crescendo,
+    perUnit: 0.25,
+  ),
+  genesisEngine(
+    label: '創世神機',
+    category: BlockCategory.special,
+    rarity: Rarity.ur,
+    costGb: 6,
+    power: 60,
+    effect: BlockEffect.finale,
+  ),
+  coreOfAll(
+    label: '万象の核',
+    category: BlockCategory.mod,
+    rarity: Rarity.ur,
+    costGb: 5,
+    powerBonus: 4.0,
+    speedBonus: 1.5,
   );
 
-  bool get secret => rarity == Rarity.zr;
-  static final archive = values.where((t) => !t.secret).toList(growable: false);
+  /// ZR and UR: black-and-white emblem, and hidden from the 図鑑 at first.
+  bool get secret => rarity.index >= Rarity.zr.index;
 
-  /// Every block in the order of its 図鑑 number: by category, then from C to
-  /// XR. The secret ZR blocks come last, so finding one moves no number.
-  static final _numbered = [...values]
-    ..sort((a, b) {
-      if (a.secret != b.secret) return a.secret ? 1 : -1;
-      final category = a.category.index - b.category.index;
-      if (category != 0) return category;
-      final rarity = a.rarity.index - b.rarity.index;
-      return rarity != 0 ? rarity : a.index - b.index;
-    });
-  static final _archiveNo = {for (final (i, t) in _numbered.indexed) t: i + 1};
+  /// One of the 50 chips that arrive after the first dive into 裏.
+  bool get expansion => index > infinityCore.index;
 
-  /// Number in the 図鑑, from 1.
-  int get archiveNo => _archiveNo[this]!;
+  /// The chips the 図鑑 lists from the start.
+  static final archive = values
+      .where((t) => !t.secret && !t.expansion)
+      .toList(growable: false);
+
+  /// 図鑑 numbers: by category, then from the lowest rarity up. Blocks that
+  /// stay [hidden] until found come last, so finding one moves no number.
+  static Map<BlockType, int> _numbers(
+    Iterable<BlockType> types,
+    bool Function(BlockType) hidden,
+  ) {
+    final sorted = [...types]
+      ..sort((a, b) {
+        if (hidden(a) != hidden(b)) return hidden(a) ? 1 : -1;
+        final category = a.category.index - b.category.index;
+        if (category != 0) return category;
+        final rarity = a.rarity.index - b.rarity.index;
+        return rarity != 0 ? rarity : a.index - b.index;
+      });
+    return {for (final (i, t) in sorted.indexed) t: i + 1};
+  }
+
+  static final _baseNo = _numbers(
+    values.where((t) => !t.expansion),
+    (t) => t.secret,
+  );
+  static final _expandedNo = _numbers(values, (t) => t.rarity == Rarity.ur);
+
+  /// Number in the 図鑑, from 1. The [expanded] 図鑑 (after the first dive
+  /// into 裏) also lists ZR and the 50 new chips in rarity order; only UR
+  /// stays hidden until found.
+  int archiveNo({bool expanded = false}) =>
+      (expanded ? null : _baseNo[this]) ?? _expandedNo[this]!;
 
   const BlockType({
     required this._label,
@@ -1123,7 +1605,8 @@ enum BlockType {
   /// speed per run, seconds per run...).
   final double perUnit;
 
-  /// Virus: number of ticks. Loop: how many blocks back it reaches.
+  /// Virus: number of ticks. Loop: how many blocks back it reaches. Cycle:
+  /// how many runs until the strong one. Firewall: shields per run.
   final int ticks;
 
   /// Virus: seconds between ticks.
@@ -1144,6 +1627,13 @@ enum BlockType {
   /// True for loop-like MOD blocks (ループ, バックトラック).
   bool get isLoop => effect == BlockEffect.loop;
 }
+
+/// Every hit after the first of one attack deals more than the one before:
+/// +[hitRampStep], and as much again for each MOD chained before the attack,
+/// up to +[hitRampMax] a hit. So stacked MODs do more for an attack with many
+/// hits than for a single blow, and an extra hit is worth more than itself.
+const double hitRampStep = 0.05;
+const double hitRampMax = 0.50;
 
 /// 増幅's power bonus (spec: x2).
 const double boostMultiplier = 2.0;
@@ -1202,6 +1692,13 @@ extension BlockLevel on BlockType {
     BlockEffect.timeExtend => true,
     _ => false,
   };
+
+  /// Factor of the hit number [i] (from 0) of one attack with [mods] MODs
+  /// chained before it.
+  double hitFactor(int i, [int mods = 0]) {
+    final own = effect == BlockEffect.crescendo ? perUnit : 0.0;
+    return 1 + i * (own + math.min(hitRampMax, hitRampStep * (1 + mods)));
+  }
 
   int powerAt(int level) => (power * levelFactor(level)).round();
 

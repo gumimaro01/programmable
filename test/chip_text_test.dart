@@ -86,9 +86,19 @@ void main() {
           BlockEffect.mobHunter => (b.powerAt(level) * b.mul).round(),
           BlockEffect.execute when b.threshold > .59 =>
             (b.powerAt(level) * b.mul).round(),
+          BlockEffect.opener when b.threshold < .6 =>
+            (b.powerAt(level) * b.mul).round(),
           _ => b.powerAt(level),
         };
-        expect(hits, List.filled(b.hits, one), reason: '${b.label} +$level');
+        // The base is rounded once per hit, so allow for that.
+        expect(hits, hasLength(b.hits));
+        for (final (i, hit) in hits.indexed) {
+          expect(
+            hit,
+            (one * b.hitFactor(i)).round(),
+            reason: '${b.label} +$level, hit ${i + 1}',
+          );
+        }
         expect(
           blockDescription(b, level),
           allOf(contains('威力${b.powerAt(level)}'), contains('${b.hits}回ヒット')),

@@ -21,7 +21,7 @@ void main() {
   test('foil grows one tier per rarity starting at SR', () {
     expect(
       Rarity.values.map(sparkleTier),
-      orderedEquals([0, 0, 0, 1, 2, 3, 4, 5]),
+      orderedEquals([0, 0, 0, 1, 2, 3, 4, 5, 6]),
     );
   });
   testWidgets('ten-pull uses the collection art and reveals each chip', (
@@ -82,6 +82,7 @@ void main() {
         const Color(0xffffc772),
       );
       for (final kind in PartKind.values) {
+        if (kind == PartKind.gpu) continue; // no slot on this HARD level
         final part = state.rig.fitted(kind).first;
         expect(
           find.descendant(

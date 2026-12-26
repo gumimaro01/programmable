@@ -8,11 +8,12 @@ import 'program.dart';
 /// floor, divided by that time. Runs the real [BattleEngine] against an
 /// enemy that cannot die and sits at half HP, so HP-dependent effects
 /// (先制 / 処刑-type blocks) do not kick in. [ramSticks] is the number of
-/// fitted RAM sticks. 0 for an empty file.
+/// fitted RAM sticks, [gpuPower] the GPU's multiplier. 0 for an empty file.
 double estimateDps(
   ProgramFile file, {
   double cpuSpeed = 1.0,
   int ramSticks = 1,
+  double gpuPower = 1.0,
 }) {
   if (file.blocks.isEmpty) return 0;
   final engine = BattleEngine(
@@ -24,6 +25,7 @@ double estimateDps(
         (file.totalCostGb + 1) / (ramSticks < 1 ? 1 : ramSticks),
       ),
       ssdBlocks: file.blocks.length,
+      gpuPower: gpuPower,
     ),
     files: [file],
   );

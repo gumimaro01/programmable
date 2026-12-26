@@ -64,7 +64,7 @@ const maxFileName = 24;
 /// Rare gacha: gold or chips (spec on Notion, 5.3).
 enum GachaCurrency { gold, chip, ad }
 
-/// The two gachas (データマイニング). Prices, rates and guarantees are
+/// The gachas (データマイニング). Prices, rates and guarantees are
 /// PLACEHOLDERS from the spec (Notion, 5.3).
 enum GachaKind {
   normal(
@@ -101,6 +101,26 @@ enum GachaKind {
       Rarity.xr: 10,
     },
     tenGuarantee: Rarity.ssr,
+    unlockFloor: 0,
+  ),
+
+  /// Opens with the expansion ([GameState.expansionUnlocked]), and the only
+  /// gacha with ZR and the 50 new chips.
+  ultimate(
+    label: '究極',
+    singleGold: 100000,
+    tenGold: 900000,
+    singleChip: null,
+    tenChip: null,
+    allowsAd: false,
+    rates: {
+      Rarity.sr: 300,
+      Rarity.ssr: 280,
+      Rarity.lr: 220,
+      Rarity.xr: 150,
+      Rarity.zr: 50,
+    },
+    tenGuarantee: Rarity.xr,
     unlockFloor: 0,
   );
 
@@ -370,6 +390,22 @@ class GameState extends ChangeNotifier {
   /// The side the next dive goes to (ホームの表/裏).
   Tower get tower => reverseUnlocked ? _tower : Tower.front;
 
+  /// The new stock that comes in after the first dive into 裏: the last HARD
+  /// level with its GPU slot, GPUs and bigger parts, the 究極 gacha with 50
+  /// new chips, ZR analysis and UR.
+  bool get expansionUnlocked => reverseBestFloor > 0;
+
+  /// Whether the player has looked at the new stock in the shop.
+  bool newStockSeen = false;
+
+  /// The shop has new stock nobody has looked at yet.
+  bool get hasNewStock => expansionUnlocked && !newStockSeen;
+  void markNewStockSeen() {
+    if (!hasNewStock) return;
+    newStockSeen = true;
+    notifyListeners();
+  }
+
   /// Switches sides. Returns false while 裏 is locked.
   bool setTower(Tower t) {
     if (t == Tower.reverse && !reverseUnlocked) return false;
@@ -480,9 +516,25 @@ class GameState extends ChangeNotifier {
   List<BlockType> get archiveEntries => [
     for (final category in BlockCategory.values)
       ...BlockType.values
-          .where((t) => t.category == category && (!t.secret || discovered(t)))
+          .where((t) => t.category == category && _listed(t))
           .toList()
-        ..sort((a, b) => a.archiveNo - b.archiveNo),
+        ..sort((a, b) => archiveNo(a) - archiveNo(b)),
+  ];
+
+  /// Whether the 図鑑 has a place for [t]: the chips that can be found by
+  /// now, and every one that was found. UR shows up only once found.
+  bool _listed(BlockType t) =>
+      discovered(t) ||
+      (expansionUnlocked ? t.rarity != Rarity.ur : !t.secret && !t.expansion);
+
+  /// Number of [t] in the 図鑑.
+  int archiveNo(BlockType t) => t.archiveNo(expanded: expansionUnlocked);
+
+  /// Rarities whose fragments can be made and used by now: C to XR, and ZR
+  /// once the new stock is in.
+  List<Rarity> get fragmentTiers => [
+    ...Rarity.publicTiers,
+    if (expansionUnlocked) Rarity.zr,
   ];
 
   bool needsTutorial = false;
@@ -526,7 +578,7 @@ class GameState extends ChangeNotifier {
   /// Validate against live inventory before changing any saved state.
   BlockType? synthesize(Rarity source, {List<int> chipIds = const []}) {
     final next = source.next;
-    if (next == null) return null;
+    if (next == null || !fragmentTiers.contains(source)) return null;
     if (chipIds.isEmpty) {
       if (fragments(source) < synthesisCost) return null;
       _fragments[source] = fragments(source) - synthesisCost;
@@ -540,7 +592,7 @@ class GameState extends ChangeNotifier {
       }
       inventory.removeWhere((b) => ids.contains(b.id));
     }
-    final result = _rollBlock({next: 1});
+    final result = _rollBlock({next: 1}, expansion: expansionUnlocked);
     _addOwned(result);
     notifyListeners();
     return result;
@@ -550,10 +602,10 @@ class GameState extends ChangeNotifier {
   int fragments(Rarity rarity) => _fragments[rarity] ?? 0;
 
   /// Copies of [t] at [level] that can be analyzed: every one not in a
-  /// file, the last copy included (the archive keeps its entry). Secret
-  /// chips have no fragments, so they cannot be analyzed.
+  /// file, the last copy included (the archive keeps its entry). Only
+  /// rarities with fragments ([fragmentTiers]) can be analyzed.
   int analyzable(BlockType t, [int level = 0]) =>
-      t.secret ? 0 : freeCountAt(t, level);
+      fragmentTiers.contains(t.rarity) ? freeCountAt(t, level) : 0;
 
   /// Fragments for one chip at [level]: reaching +N uses up at least N
   /// extra copies, and those count too.
@@ -590,7 +642,9 @@ class GameState extends ChangeNotifier {
   }
 
   bool duplicateChip(BlockType t) {
-    if (t.secret || !discovered(t) || fragments(t.rarity) < copyCost) {
+    if (!fragmentTiers.contains(t.rarity) ||
+        !discovered(t) ||
+        fragments(t.rarity) < copyCost) {
       return false;
     }
     _fragments[t.rarity] = fragments(t.rarity) - copyCost;
@@ -1074,6 +1128,7 @@ class GameState extends ChangeNotifier {
       'bestCleared': reverseBestCleared,
       'startFloor': _startFloorOn(Tower.reverse),
       'endingSeen': reverseEndingSeen,
+      'newStockSeen': newStockSeen,
     },
     'discovered': [for (final t in _discovered) t.name],
     'fragments': {for (final e in _fragments.entries) e.key.name: e.value},
@@ -1192,6 +1247,7 @@ class GameState extends ChangeNotifier {
     reverseBestFloor = (reverse['bestFloor'] as int?) ?? 0;
     reverseBestCleared = (reverse['bestCleared'] as int?) ?? 0;
     reverseEndingSeen = reverse['endingSeen'] == true;
+    newStockSeen = reverse['newStockSeen'] == true;
     _startFloors[Tower.reverse] = (reverse['startFloor'] as int?) ?? 1;
     _tower = Tower.values.asNameMap()[json['tower']] ?? Tower.front;
     _discovered
@@ -1271,7 +1327,10 @@ class GameState extends ChangeNotifier {
     for (var f = math.max(1, startFloor); f <= floorsCleared; f++) {
       final chance = chipDropChanceFor(rankForFloor(f), tower);
       if (_random.nextDouble() >= chance) continue;
-      final t = _rollBlock(GachaKind._normalize(rates));
+      final t = _rollBlock(
+        GachaKind._normalize(rates),
+        expansion: tower == Tower.reverse && expansionUnlocked,
+      );
       _addOwned(t);
       drops.add(t);
     }
@@ -1477,7 +1536,20 @@ class GameState extends ChangeNotifier {
   // ---- data mining (gacha) ------------------------------------------------
 
   /// Whether [kind] is open yet.
-  bool isGachaUnlocked(GachaKind kind) => bestFloor >= kind.unlockFloor;
+  bool isGachaUnlocked(GachaKind kind) => kind == GachaKind.ultimate
+      ? expansionUnlocked
+      : bestFloor >= kind.unlockFloor;
+
+  /// How [kind] opens, for a gacha that is still locked.
+  String gachaLockedText(GachaKind kind) => kind == GachaKind.ultimate
+      ? tr(
+          '${kind.label}ガチャは裏に初めて潜ると解放されます',
+          'The ${kind.label} Gacha unlocks after your first dive into Reverse',
+        )
+      : tr(
+          '${kind.label}ガチャは${floorLabel(kind.unlockFloor)}到達で解放されます',
+          'The ${kind.label} Gacha unlocks when you reach ${floorLabel(kind.unlockFloor)}',
+        );
 
   /// Why [count] pulls of [kind] cannot be paid with [currency], or null.
   String? mineError(
@@ -1485,12 +1557,7 @@ class GameState extends ChangeNotifier {
     GachaKind kind = GachaKind.normal,
     GachaCurrency currency = GachaCurrency.gold,
   }) {
-    if (!isGachaUnlocked(kind)) {
-      return tr(
-        '${kind.label}ガチャは${floorLabel(kind.unlockFloor)}到達で解放されます',
-        'The ${kind.label} Gacha unlocks when you reach ${floorLabel(kind.unlockFloor)}',
-      );
-    }
+    if (!isGachaUnlocked(kind)) return gachaLockedText(kind);
     if (!kind.currencies.contains(currency)) {
       return switch (currency) {
         GachaCurrency.ad => tr(
@@ -1543,12 +1610,17 @@ class GameState extends ChangeNotifier {
       case GachaCurrency.ad:
         _useAdPull(count);
     }
+    final expansion = kind == GachaKind.ultimate;
     final got = [
-      for (var i = 0; i < count; i++) _rollBlock(kind.effectiveRates),
+      for (var i = 0; i < count; i++)
+        _rollBlock(kind.effectiveRates, expansion: expansion),
     ];
     if (count >= 10 &&
         !got.any((t) => rarityOf(t).index >= kind.tenGuarantee.index)) {
-      got[got.length - 1] = _rollBlock(kind.guaranteeRates);
+      got[got.length - 1] = _rollBlock(
+        kind.guaranteeRates,
+        expansion: expansion,
+      );
     }
     for (final t in got) {
       _addOwned(t);
@@ -1561,7 +1633,9 @@ class GameState extends ChangeNotifier {
   static Map<Rarity, double> get effectiveRates =>
       GachaKind.normal.effectiveRates;
 
-  BlockType _rollBlock(Map<Rarity, double> rates) {
+  /// A random block by [rates]. The 50 new chips are only in the draw with
+  /// [expansion].
+  BlockType _rollBlock(Map<Rarity, double> rates, {bool expansion = false}) {
     var roll = _random.nextDouble();
     var rarity = rates.keys.last;
     for (final e in rates.entries) {
@@ -1571,7 +1645,9 @@ class GameState extends ChangeNotifier {
       }
       roll -= e.value;
     }
-    final pool = BlockType.values.where((t) => rarityOf(t) == rarity).toList();
+    final pool = BlockType.values
+        .where((t) => rarityOf(t) == rarity && (expansion || !t.expansion))
+        .toList();
     return pool[_random.nextInt(pool.length)];
   }
 
@@ -1579,6 +1655,7 @@ class GameState extends ChangeNotifier {
 
   /// Why [spec] cannot be bought, or null.
   String? buyPartError(PartSpec spec) {
+    if (spec.expansion && !expansionUnlocked) return _notInStock;
     if (isPartSoldOut(spec)) return tr('購入済みです', 'Already bought');
     return gold < spec.price ? tr('ゴールドが足りません', 'Not enough gold') : null;
   }
@@ -1598,9 +1675,20 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
+  static String get _notInStock => tr('まだ入荷していません', 'Not in stock yet');
+
+  /// The HARD level on sale, or null. The one with the GPU slot comes in
+  /// with the new stock.
+  BoardLevel? get nextBoard {
+    final next = rig.nextBoard;
+    return next != null && next.gpuSlots > 0 && !expansionUnlocked
+        ? null
+        : next;
+  }
+
   /// Why the HARD cannot be upgraded, or null.
   String? upgradeBoardError() {
-    final next = rig.nextBoard;
+    final next = nextBoard;
     if (next == null) return tr('最大レベルです', 'Already at max level');
     if (gold < next.price) return tr('ゴールドが足りません', 'Not enough gold');
     return null;
@@ -1609,7 +1697,7 @@ class GameState extends ChangeNotifier {
   String? upgradeBoard() {
     final error = upgradeBoardError();
     if (error != null) return error;
-    gold -= rig.nextBoard!.price;
+    gold -= nextBoard!.price;
     rig.boardIndex++;
     notifyListeners();
     return null;

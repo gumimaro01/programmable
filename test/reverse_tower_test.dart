@@ -47,9 +47,9 @@ GameState clearedState() => GameState(bestFloor: maxFloor, bestCleared: 1000);
 
 void main() {
   group('rules', () {
-    test('enemies have ten times the HP of the same front floor', () {
-      for (final f in [1, 10, 500, 1000]) {
-        expect(enemyHpForFloor(f, Tower.reverse), enemyHpForFloor(f) * 10);
+    test('enemies have 10 to 50 times the HP of the front floor', () {
+      for (final (f, times) in [(1, 10), (500, 20), (1000, 50)]) {
+        expect(enemyHpForFloor(f, Tower.reverse), enemyHpForFloor(f) * times);
       }
       expect(engine([BlockType.jab]).enemyMaxHp, 600);
     });
@@ -120,16 +120,47 @@ void main() {
       final e = engine(boosted(32, 1), level: 5);
       runAll(e);
       expect(e.state, BattleState.timeOver);
-      expect(e.floor, inInclusiveRange(300, 700));
+      expect(e.floor, inInclusiveRange(300, 600));
     });
 
-    test('a tuned, fully fused stack just clears 裏B1000', () {
-      final e = engine(boosted(10, 4), level: 10, startFloor: 990);
+    test('gear from before 裏 cannot clear it, even fully fused', () {
+      final e = engine(boosted(10, 4), level: 10, startFloor: 500);
       runAll(e);
-      expect(e.state, BattleState.cleared);
-      final last = engine(boosted(10, 4), level: 10, startFloor: 1000);
-      runAll(last);
-      expect(last.totalTime, inInclusiveRange(20, 30));
+      expect(e.state, BattleState.timeOver);
+      expect(e.floor, inInclusiveRange(600, 900));
+    });
+
+    test('the new stock clears it, multi-hit chips included', () {
+      const rig = Hardware(
+        cpuSpeed: 3.5,
+        ramGb: [64, 64, 64, 64, 64, 64],
+        ssdBlocks: 78,
+        gpuPower: 2,
+      );
+      for (final (attack, time) in [
+        (BlockType.singularity, (20, 30)),
+        (BlockType.stormEmperor, (5, 30)),
+      ]) {
+        final e = engine(
+          [
+            BlockType.fortress,
+            for (var i = 0; i < 7; i++) ...[
+              for (var j = 0; j < 10; j++) BlockType.infinityCore,
+              attack,
+            ],
+          ],
+          level: 5,
+          startFloor: 1000,
+          hardware: rig,
+        );
+        runAll(e);
+        expect(e.state, BattleState.cleared, reason: attack.label);
+        expect(
+          e.totalTime,
+          inInclusiveRange(time.$1, time.$2),
+          reason: attack.label,
+        );
+      }
     });
   });
 

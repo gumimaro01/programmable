@@ -113,14 +113,15 @@ void main() {
         BlockType.chain,
         BlockType.normalAttack,
       ]);
-      expect(damages(hits.tick(1.5)), [15, 15, 15]);
+      // Two MODs: each later hit gains +15%.
+      expect(damages(hits.tick(1.5)), [15, 17, 20]);
       final split = engine([
         BlockType.split,
         BlockType.split,
         BlockType.heavyAttack,
       ]);
       // -50% twice stops at the lowest factor, x0.1.
-      expect(damages(split.tick(1.5)), [4, 4, 4]);
+      expect(damages(split.tick(1.5)), [4, 5, 5]);
     });
 
     test('different MOD chips add up', () {
@@ -243,12 +244,24 @@ void main() {
   group('attack effects', () {
     test('rapid shot hits 3 times', () {
       final e = engine([BlockType.rapidShot]);
-      expect(damages(e.tick(0.5)), [8, 8, 8]);
+      expect(damages(e.tick(0.5)), [8, 8, 9]);
     });
 
     test('chain adds a hit', () {
       final e = engine([BlockType.chain, BlockType.heavyAttack]);
-      expect(damages(e.tick(1.0)), [40, 40]);
+      expect(damages(e.tick(1.0)), [40, 44]);
+    });
+
+    test('stacked MODs do more for an attack with many hits', () {
+      List<int> run(BlockType attack) => damages(
+        engine([for (var i = 0; i < 4; i++) BlockType.focus, attack]).tick(2.5),
+      );
+      // +160% on every hit, and five steps of +5% more from hit to hit.
+      expect(run(BlockType.triple), [42, 52, 62]);
+      // The growth per hit stops at +50%.
+      expect(BlockType.triple.hitFactor(1, 9), 1.5);
+      expect(BlockType.triple.hitFactor(1, 40), 1.5);
+      expect(BlockType.triple.hitFactor(2, 40), 2);
     });
 
     test('double strike hits twice and both hits are boosted', () {
@@ -258,7 +271,7 @@ void main() {
           ProgramFile('d', [BlockType.boost, BlockType.doubleStrike]),
         ],
       );
-      expect(damages(e.tick(1.0)), [80, 80]);
+      expect(damages(e.tick(1.0)), [80, 88]);
     });
 
     test('first strike is x4 only on the first hit of a floor', () {

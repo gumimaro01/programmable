@@ -45,9 +45,12 @@ void main() {
     }
   });
 
-  test('the shop sells 10 models of CPU, RAM and SSD', () {
-    for (final k in [PartKind.cpu, PartKind.ram, PartKind.ssd]) {
-      expect(shopParts.where((p) => p.kind == k).length, 10, reason: k.label);
+  test('10 models of each kind, and 5 more with the new stock', () {
+    int count(PartKind k, bool expansion) =>
+        shopParts.where((p) => p.kind == k && p.expansion == expansion).length;
+    for (final k in PartKind.values) {
+      expect(count(k, false), k == PartKind.gpu ? 0 : 10, reason: k.label);
+      expect(count(k, true), k == PartKind.cpu ? 0 : 5, reason: k.label);
     }
   });
 

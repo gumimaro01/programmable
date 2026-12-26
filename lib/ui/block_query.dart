@@ -184,7 +184,9 @@ class BlockQueryBar extends StatelessWidget {
 
   Future<void> _openFilter(BuildContext context) {
     var q = query;
-    final hasSecret = GameScope.of(context).inventory.any((b) => b.type.secret);
+    final owned = {
+      for (final b in GameScope.of(context).inventory) b.type.rarity,
+    };
     return showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -240,15 +242,17 @@ class BlockQueryBar extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final r
-                          in hasSecret ? Rarity.values : Rarity.publicTiers)
-                        _Toggle(
-                          key: Key('filter-rarity-${r.name}'),
-                          label: r.label,
-                          on: q.rarities.contains(r),
-                          onTap: () =>
-                              set(q.copyWith(rarities: toggle(q.rarities, r))),
-                        ),
+                      for (final r in Rarity.values)
+                        // A secret rarity shows up with its first chip.
+                        if (Rarity.publicTiers.contains(r) || owned.contains(r))
+                          _Toggle(
+                            key: Key('filter-rarity-${r.name}'),
+                            label: r.label,
+                            on: q.rarities.contains(r),
+                            onTap: () => set(
+                              q.copyWith(rarities: toggle(q.rarities, r)),
+                            ),
+                          ),
                     ],
                   ),
                   const SizedBox(height: 8),

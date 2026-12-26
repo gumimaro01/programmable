@@ -32,8 +32,10 @@ void main() {
       }
     },
   );
-  test('ZR is synthesis only and counts once per discovered type', () {
-    final secret = BlockType.values.where((b) => b.secret).toList();
+  test('before the new stock, ZR is synthesis only and counts once per discovered type', () {
+    final secret = BlockType.values
+        .where((b) => b.secret && !b.expansion)
+        .toList();
     expect(
       secret.map((b) => b.category),
       unorderedEquals(BlockCategory.values),
@@ -47,7 +49,7 @@ void main() {
       expect(game.analyzeChips(t, 1), isFalse);
       expect(game.duplicateChip(t), isFalse);
     }
-    for (final g in GachaKind.values) {
+    for (final g in [GachaKind.normal, GachaKind.rare]) {
       expect(g.effectiveRates.containsKey(Rarity.zr), isFalse);
       expect(g.guaranteeRates.containsKey(Rarity.zr), isFalse);
     }

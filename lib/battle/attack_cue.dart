@@ -13,10 +13,17 @@ enum Voice {
   rise,
   spark,
   gravity,
+  siren,
+  glitch,
+  organ,
+  drum,
+  metal,
+  charge,
 }
 
 /// One score for the animation and the synthesized sound. Beats are
 /// audiovisual accents, independent of the engine's damage calculation.
+/// The 補助 chips of the expansion have one too, played on the own ship.
 enum AttackCue {
   normalAttack(BlockType.normalAttack, 0xff44eaff, Voice.laser, 880, 1),
   jab(BlockType.jab, 0xffffe785, Voice.punch, 310, 1),
@@ -79,13 +86,66 @@ enum AttackCue {
   multiThread(BlockType.multiThread, 0xff66ffed, Voice.spark, 980, 4),
   zeroDay(BlockType.zeroDay, 0xffbb9aff, Voice.bits, 1960, 2),
   eclipse(BlockType.eclipse, 0xffa876ff, Voice.gravity, 370, 4),
-  singularity(BlockType.singularity, 0xff46eeff, Voice.gravity, 130, 1);
+  singularity(BlockType.singularity, 0xff46eeff, Voice.gravity, 130, 1),
+  railgun(BlockType.railgun, 0xff7fd4ff, Voice.metal, 1180, 2),
+  gatling(BlockType.gatling, 0xffffb14a, Voice.fire, 540, 11),
+  chainsaw(BlockType.chainsaw, 0xffff7a3d, Voice.metal, 210, 5),
+  sonicEdge(BlockType.sonicEdge, 0xff9dfff0, Voice.blade, 1320, 1),
+  counterShell(BlockType.counterShell, 0xff6fe0b4, Voice.drum, 240, 2),
+  botnet(BlockType.botnet, 0xff8dff5a, Voice.glitch, 620, 6),
+  packetStorm(BlockType.packetStorm, 0xff5cc8ff, Voice.glitch, 1480, 12),
+  thermalRunaway(BlockType.thermalRunaway, 0xffff5a2e, Voice.siren, 340, 3),
+  darkWeb(BlockType.darkWeb, 0xff9a6bff, Voice.organ, 196, 3),
+  followUp(BlockType.followUp, 0xffffe08a, Voice.charge, 520, 2),
+  shader(BlockType.shader, 0xff7be0ff, Voice.charge, 660, 1),
+  macro(BlockType.macro, 0xffb6ff7b, Voice.charge, 780, 3),
+  barrierCode(BlockType.barrierCode, 0xff73ffd0, Voice.organ, 330, 2),
+  interleave(BlockType.interleave, 0xffff9ed2, Voice.charge, 880, 4),
+  orbitalLaser(BlockType.orbitalLaser, 0xffff6b6b, Voice.siren, 920, 1),
+  missilePod(BlockType.missilePod, 0xffffc04d, Voice.crash, 330, 8),
+  assassinCode(BlockType.assassinCode, 0xffc05cff, Voice.blade, 610, 2),
+  dragonFang(BlockType.dragonFang, 0xff5cffa8, Voice.drum, 160, 4),
+  timeBomb(BlockType.timeBomb, 0xffff8a5c, Voice.chime, 980, 4),
+  rayTracing(BlockType.rayTracing, 0xfffff07a, Voice.organ, 523, 3),
+  mirrorSite(BlockType.mirrorSite, 0xffa8e8ff, Voice.chime, 1240, 2),
+  cascade(BlockType.cascade, 0xff4ab8ff, Voice.rise, 290, 6),
+  flashMemory(BlockType.flashMemory, 0xffa0fff2, Voice.charge, 990, 2),
+  trigger(BlockType.trigger, 0xffffa07a, Voice.metal, 700, 2),
+  fortress(BlockType.fortress, 0xff8affb0, Voice.organ, 247, 3),
+  qubit(BlockType.qubit, 0xffd58aff, Voice.charge, 1180, 5),
+  blackout(BlockType.blackout, 0xff7a86ff, Voice.gravity, 210, 2),
+  plasmaLance(BlockType.plasmaLance, 0xffff5cf0, Voice.laser, 1640, 2),
+  hundredFists(BlockType.hundredFists, 0xffffdf5c, Voice.punch, 360, 12),
+  titanKiller(BlockType.titanKiller, 0xffff4a4a, Voice.drum, 110, 3),
+  blueScreen(BlockType.blueScreen, 0xff3f7dff, Voice.glitch, 260, 4),
+  rootkit(BlockType.rootkit, 0xff57ff8a, Voice.glitch, 415, 8),
+  shieldBash(BlockType.shieldBash, 0xff66fff0, Voice.metal, 150, 2),
+  teraflop(BlockType.teraflop, 0xff9dff3c, Voice.rise, 610, 8),
+  neuralNet(BlockType.neuralNet, 0xffff8ae6, Voice.charge, 1320, 6),
+  parallelWorld(BlockType.parallelWorld, 0xff8ab4ff, Voice.organ, 392, 4),
+  timeLeap(BlockType.timeLeap, 0xffffe45c, Voice.chime, 740, 5),
+  zeroLatency(BlockType.zeroLatency, 0xffffffff, Voice.charge, 1760, 1),
+  skyfall(BlockType.skyfall, 0xffffb0ff, Voice.gravity, 92, 1),
+  thousandBlades(BlockType.thousandBlades, 0xffb8fff4, Voice.blade, 880, 12),
+  severance(BlockType.severance, 0xffff3c8a, Voice.siren, 150, 2),
+  hadesGate(BlockType.hadesGate, 0xffa04aff, Voice.organ, 98, 5),
+  stormEmperor(BlockType.stormEmperor, 0xfffff25c, Voice.spark, 760, 10),
+  frostDomain(BlockType.frostDomain, 0xffbdf4ff, Voice.chime, 1568, 6),
+  spacetimePress(BlockType.spacetimePress, 0xff9a9dff, Voice.gravity, 310, 3),
+  godspeed(BlockType.godspeed, 0xfffffbc2, Voice.charge, 2090, 7),
+  omegaCode(BlockType.omegaCode, 0xffff5a3c, Voice.gravity, 58, 3),
+  bigBang(BlockType.bigBang, 0xfffff6c8, Voice.siren, 72, 8),
+  genesisEngine(BlockType.genesisEngine, 0xff7affd8, Voice.organ, 130.8, 7),
+  coreOfAll(BlockType.coreOfAll, 0xffffd9ff, Voice.charge, 440, 9);
 
   const AttackCue(this.chip, this.argb, this.voice, this.hz, this.beats);
   final BlockType chip;
   final int argb, beats;
   final Voice voice;
   final double hz;
+
+  /// A 補助 chip: it charges the own ship instead of flying at the enemy.
+  bool get onShip => !chip.isAction;
 
   int get tier => chip.rarity.index;
   double get seconds => .24 + tier * .048;
