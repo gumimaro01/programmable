@@ -530,6 +530,7 @@ class _Detail extends StatelessWidget {
   Widget build(BuildContext context) {
     final materials = game.cardFusionLevels(type, level);
     final cap = game.levelCapOf(type);
+    String plus(int by) => '+${withCommas(level + by)}';
     return BlockDetailBody(
       onClose: onClose,
       type: type,
@@ -551,18 +552,15 @@ class _Detail extends StatelessWidget {
                           'Level up (max +${withCommas(cap)})',
                         )
                       : switch (materials.length) {
-                          0 => tr(
-                            '強化合成　+${level + 1}へ',
-                            'Level up to +${level + 1}',
-                          ),
+                          0 => tr('強化合成　${plus(1)}へ', 'Level up to ${plus(1)}'),
                           1 => tr(
-                            '強化合成　+${level + 1}へ（+${materials.single}を1枚消費）',
-                            'Level up to +${level + 1} (uses one +${materials.single})',
+                            '強化合成　${plus(1)}へ（+${materials.single}を1枚消費）',
+                            'Level up to ${plus(1)} (uses one +${materials.single})',
                           ),
                           // How many to use is picked in the preview.
                           final n => tr(
-                            '強化合成　最大+${level + n}へ（素材$n枚）',
-                            'Level up to +${level + n} at most ($n spare)',
+                            '強化合成　最大${plus(n)}へ（素材$n枚）',
+                            'Level up to ${plus(n)} at most ($n spare)',
                           ),
                         },
                 ),

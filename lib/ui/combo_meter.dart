@@ -117,6 +117,9 @@ class ComboMeter extends StatelessWidget {
   const ComboMeter(this.show, {super.key});
   final ComboShow show;
 
+  /// Font size of the count.
+  static const double _size = 27;
+
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
@@ -126,6 +129,8 @@ class ComboMeter extends StatelessWidget {
     final surge = still ? 0.0 : show.surge;
     // Dim while no combo is held.
     final strength = .4 + .6 * show.life;
+    final count = withCommas(show.count);
+    final grow = (pop + surge) * .22;
     const shade = [
       Shadow(color: Colors.black, blurRadius: 3),
       Shadow(color: Colors.black, blurRadius: 6),
@@ -144,7 +149,7 @@ class ComboMeter extends StatelessWidget {
               painter: surge > 0 ? _Surge(color, surge) : null,
               child: SizedBox(
                 key: const Key('combo'),
-                width: 118,
+                width: 190,
                 child: Opacity(
                   opacity: strength,
                   child: Column(
@@ -152,7 +157,7 @@ class ComboMeter extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       SizedBox(
-                        height: 27,
+                        height: _size,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.bottomLeft,
@@ -161,13 +166,13 @@ class ComboMeter extends StatelessWidget {
                             textBaseline: TextBaseline.alphabetic,
                             children: [
                               Transform.scale(
-                                scale: 1 + pop * .22 + surge * .22,
+                                scale: 1 + grow,
                                 alignment: Alignment.bottomLeft,
                                 child: Text(
-                                  withCommas(show.count),
+                                  count,
                                   key: const Key('combo-count'),
                                   style: TextStyle(
-                                    fontSize: 27,
+                                    fontSize: _size,
                                     height: 1,
                                     fontStyle: FontStyle.italic,
                                     fontWeight: FontWeight.w900,
@@ -187,7 +192,11 @@ class ComboMeter extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              SizedBox(width: 5 + (pop + surge) * 7),
+                              // Makes room for the count as it pops out. A
+                              // digit is about half as wide as it is tall.
+                              SizedBox(
+                                width: 5 + grow * count.length * _size * .55,
+                              ),
                               Text(
                                 'COMBO',
                                 style: TextStyle(
@@ -333,8 +342,8 @@ class _Banner extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         CustomPaint(painter: _Rush(color, k)),
-        Align(
-          alignment: const Alignment(0, -.32),
+        CustomSingleChildLayout(
+          delegate: const _BannerPlace(),
           child: FractionalTranslation(
             translation: Offset(x, 0),
             child: Opacity(
@@ -369,6 +378,25 @@ class _Banner extends StatelessWidget {
   }
 }
 
+/// Puts the banner on [middle], centered.
+class _BannerPlace extends SingleChildLayoutDelegate {
+  const _BannerPlace();
+
+  /// A third down the scene, but on a low one still under the count.
+  static double middle(Size scene) =>
+      math.min(math.max(scene.height * .34, 106), scene.height - 22);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints box) => box.loosen();
+
+  @override
+  Offset getPositionForChild(Size scene, Size child) =>
+      Offset((scene.width - child.width) / 2, middle(scene) - child.height / 2);
+
+  @override
+  bool shouldRelayout(_BannerPlace old) => false;
+}
+
 /// The band and the speed lines behind [_Banner].
 class _Rush extends CustomPainter {
   const _Rush(this.color, this.k);
@@ -379,7 +407,7 @@ class _Rush extends CustomPainter {
   void paint(Canvas c, Size s) {
     if (s.isEmpty) return;
     final strength = math.sin((k * 1.05).clamp(0.0, 1.0) * math.pi);
-    final mid = s.height * .34;
+    final mid = _BannerPlace.middle(s);
     final tall = 26 * Curves.easeOut.transform((k / .14).clamp(0.0, 1.0));
     final band = Rect.fromLTRB(0, mid - tall, s.width, mid + tall);
     c.drawRect(
