@@ -1,4 +1,4 @@
-// 一括強化: how many duplicates one fusion uses up is the player's choice.
+// 一括強化: which duplicates one fusion uses up is the player's choice.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:programmable/battle/blocks.dart';
@@ -13,38 +13,66 @@ List<int> levels(GameState g, BlockType t) =>
     g.copiesOf(t).map((b) => b.level).toList();
 
 void main() {
-  test('several duplicates go at once, +1 for each', () {
+  test('several duplicates go at once, +1 for each at +0', () {
     final g = gameWith(List.filled(8, BlockType.jab));
-    expect(g.cardFusionLevels(BlockType.jab, 0), List.filled(7, 0));
-    expect(g.fuseCard(BlockType.jab, 0, count: 5), isNull);
+    expect(g.cardFusionMaterials(BlockType.jab, 0), {0: 7});
+    expect(g.fuseCard(BlockType.jab, 0, {0: 5}), isNull);
     expect(levels(g, BlockType.jab), [5, 0, 0]);
     // As often as there are duplicates, and no more.
-    expect(g.fuseCard(BlockType.jab, 5, count: 3), isNotNull);
-    expect(g.fuseCard(BlockType.jab, 5, count: 0), isNotNull);
+    expect(g.fuseCard(BlockType.jab, 5, {0: 3}), isNotNull);
+    expect(g.fuseCard(BlockType.jab, 5, {0: 0}), isNotNull);
     expect(levels(g, BlockType.jab), [5, 0, 0]);
-    expect(g.fuseCard(BlockType.jab, 5, count: 2), isNull);
+    expect(g.fuseCard(BlockType.jab, 5, {0: 2}), isNull);
     expect(levels(g, BlockType.jab), [7]);
   });
 
-  test('the lowest go first, and those in a program stay', () {
+  test('duplicates of several levels mix, and those in a program stay', () {
     final g = gameWith(List.filled(7, BlockType.jab));
     g.fuseCard(BlockType.jab, 0);
     g.fuseCard(BlockType.jab, 1); // +2 and four +0
     g.fuseCard(BlockType.jab, 0); // +2, +1 and two +0
     g.addBlock(g.createFile(), BlockType.jab, level: 0);
     expect(levels(g, BlockType.jab), [2, 1, 0, 0]);
-    expect(g.cardFusionLevels(BlockType.jab, 2), [0, 1]);
-    expect(g.fuseCard(BlockType.jab, 2, count: 2), isNull);
+    expect(g.cardFusionMaterials(BlockType.jab, 2), {0: 1, 1: 1});
+    expect(g.fuseCard(BlockType.jab, 2, {0: 1, 1: 1}), isNull);
     expect(levels(g, BlockType.jab), [4, 0]);
   });
 
   test('it stops at the highest level', () {
     final g = gameWith(List.filled(30, BlockType.jab));
-    expect(g.cardFusionLevels(BlockType.jab, 0), hasLength(maxBlockLevel));
-    expect(g.fuseCard(BlockType.jab, 0, count: maxBlockLevel + 1), isNotNull);
-    expect(g.fuseCard(BlockType.jab, 0, count: maxBlockLevel), isNull);
+    expect(g.fuseCard(BlockType.jab, 0, {0: maxBlockLevel + 1}), isNotNull);
+    expect(g.fuseCard(BlockType.jab, 0, {0: maxBlockLevel}), isNull);
     expect(g.bestLevel(BlockType.jab), maxBlockLevel);
     expect(g.ownedCount(BlockType.jab), 30 - maxBlockLevel);
+  });
+
+  /// [n] copies of jab at each of [levels].
+  GameState leveled(Map<int, int> levels) {
+    final g = gameWith([
+      for (final n in levels.values) ...List.filled(n, BlockType.jab),
+    ]);
+    var i = 0;
+    levels.forEach((l, n) {
+      for (var k = 0; k < n; k++) {
+        g.inventory[i++].level = l;
+      }
+    });
+    return g;
+  }
+
+  test('a leveled duplicate gives its own level: +2 and +2 make +4', () {
+    final g = leveled({2: 2, 0: 1});
+    expect(g.cardFusionMaterials(BlockType.jab, 2), {0: 1, 2: 1});
+    expect(g.fuseCard(BlockType.jab, 2, {2: 1}), isNull);
+    expect(levels(g, BlockType.jab), [4, 0]);
+  });
+
+  test('the last duplicate may pass the highest level, none is wasted', () {
+    final g = leveled({6: 3});
+    expect(g.fuseCard(BlockType.jab, 6, {6: 2}), isNotNull);
+    expect(levels(g, BlockType.jab), [6, 6, 6]);
+    expect(g.fuseCard(BlockType.jab, 6, {6: 1}), isNull);
+    expect(levels(g, BlockType.jab), [10, 6]);
   });
 
   test('the preview adds up all the steps', () {
@@ -75,54 +103,65 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the number of duplicates is picked in the preview', (
-    tester,
-  ) async {
+  String count(WidgetTester tester, int level) =>
+      tester.widget<Text>(byKey('fuse-count-$level')).data!;
+  bool canFuse(WidgetTester tester) =>
+      tester.widget<FilledButton>(byKey('fuse-ok')).onPressed != null;
+  Future<void> tap(WidgetTester tester, String key) async {
+    await tester.ensureVisible(byKey(key));
+    await tester.tap(byKey(key));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('duplicates at one level start with one picked', (tester) async {
     final g = gameWith(List.filled(7, BlockType.heavyAttack));
     await open(tester, g, 'heavyAttack-0');
-    String count() => tester.widget<Text>(byKey('fuse-count')).data!;
-    expect(count(), '1 / 6枚');
-    await tester.tap(byKey('fuse-plus'));
-    await tester.pumpAndSettle();
-    expect(count(), '2 / 6枚');
-    expect(find.text('重撃　2枚'), findsOneWidget);
-    await tester.tap(byKey('fuse-most'));
-    await tester.pumpAndSettle();
-    expect(count(), '6 / 6枚');
-    await tester.tap(byKey('fuse-minus'));
-    await tester.pumpAndSettle();
-    expect(count(), '5 / 6枚');
+    expect(count(tester, 0), '1 / 6');
+    for (var i = 0; i < 6; i++) {
+      await tap(tester, 'fuse-plus-0');
+    }
+    expect(count(tester, 0), '6 / 6');
+    await tap(tester, 'fuse-minus-0');
+    expect(count(tester, 0), '5 / 6');
     // 40 x 2.25.
     expect(find.text('90'), findsOneWidget);
     expect(g.ownedCount(BlockType.heavyAttack), 7);
 
-    await tester.tap(byKey('fuse-ok'));
-    await tester.pumpAndSettle();
+    await tap(tester, 'fuse-ok');
     expect(levels(g, BlockType.heavyAttack), [5, 0]);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('leveled copies are not part of 最大, and + warns', (tester) async {
-    final g = gameWith(List.filled(6, BlockType.heavyAttack));
-    g.fuseCard(BlockType.heavyAttack, 0, count: 2);
-    g.fuseCard(BlockType.heavyAttack, 0); // +2, +1 and one +0
-    await open(tester, g, 'heavyAttack-2');
-    String count() => tester.widget<Text>(byKey('fuse-count')).data!;
-    expect(count(), '1 / 2枚');
-    expect(tester.widget<TextButton>(byKey('fuse-most')).onPressed, isNull);
+  testWidgets('each level has its own row, and +2 with +2 makes +4', (
+    tester,
+  ) async {
+    final g = leveled({2: 2, 1: 1, 0: 3});
+    await open(tester, g, 'jab-2');
+    expect(count(tester, 0), '0 / 3');
+    expect(count(tester, 1), '0 / 1');
+    expect(count(tester, 2), '0 / 1');
+    expect(canFuse(tester), isFalse);
+    // Only the level and the stats are left of the texts.
+    expect(find.text('消費する素材'), findsNothing);
+    expect(find.text('所持枚数'), findsNothing);
     expect(byKey('fusion-warning'), findsNothing);
-    await tester.tap(byKey('fuse-plus'));
-    await tester.pumpAndSettle();
-    expect(count(), '2 / 2枚');
-    expect(byKey('fusion-warning'), findsOneWidget);
+
+    await tap(tester, 'fuse-plus-2');
+    expect(count(tester, 2), '1 / 1');
+    expect(find.text('+4'), findsWidgets);
+    expect(canFuse(tester), isTrue);
+    await tap(tester, 'fuse-ok');
+    expect(levels(g, BlockType.jab), [4, 1, 0, 0, 0]);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('one duplicate needs no picking', (tester) async {
-    final g = gameWith(List.filled(2, BlockType.heavyAttack));
-    await open(tester, g, 'heavyAttack-0');
-    expect(byKey('fuse-count'), findsNothing);
-    await tester.tap(byKey('fuse-ok'));
-    await tester.pumpAndSettle();
-    expect(levels(g, BlockType.heavyAttack), [1]);
+  testWidgets('nothing more can be added at the highest level', (tester) async {
+    final g = leveled({9: 1, 0: 3});
+    await open(tester, g, 'jab-9');
+    expect(count(tester, 0), '1 / 3');
+    await tap(tester, 'fuse-plus-0');
+    expect(count(tester, 0), '1 / 3');
+    await tap(tester, 'fuse-minus-0');
+    expect(canFuse(tester), isFalse);
   });
 }

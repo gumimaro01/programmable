@@ -911,13 +911,17 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
-  /// Uses up [material] (a duplicate of [target] not in any file) to give
-  /// [target] +1. Returns an error message on failure.
+  /// Levels a copy at +[level] gives when it is used up: its own level, so
+  /// that +2 and +2 make +4, and +1 for a copy at +0.
+  static int fusionGain(int level) => math.max(1, level);
+
+  /// Uses up [material] (a duplicate of [target] not in any file) to raise
+  /// [target] by [fusionGain]. Returns an error message on failure.
   String? fuse(OwnedBlock target, OwnedBlock? material) {
     final error = fuseError(target, material);
     if (error != null) return error;
     inventory.remove(material);
-    target.level++;
+    target.level = fusedLevel(target.type, target.level, {material!.level: 1});
     notifyListeners();
     return null;
   }
@@ -933,19 +937,24 @@ class GameState extends ChangeNotifier {
     );
   }
 
-  /// How many copies could be used up to raise the card [t] +[level].
-  int cardFusionMaterials(BlockType t, int level) =>
-      cardFusionLevels(t, level).length;
-
-  /// The fusion levels of the copies that could be used up to raise the card
-  /// [t] +[level], in the order fusion takes them: lowest first.
-  List<int> cardFusionLevels(BlockType t, int level) {
+  /// The copies that could be used up to raise the card [t] +[level]: how
+  /// many there are at each fusion level, lowest level first.
+  Map<int, int> cardFusionMaterials(BlockType t, int level) {
     final target = cardFusionTarget(t, level);
-    if (target == null) return const [];
-    return [
-      for (final b in _fusionMaterials(t, target).take(levelCapOf(t) - level))
-        b.level,
-    ];
+    final copies = <int, int>{};
+    if (target == null || level >= levelCapOf(t)) return copies;
+    for (final b in _fusionMaterials(t, target)) {
+      copies[b.level] = (copies[b.level] ?? 0) + 1;
+    }
+    return copies;
+  }
+
+  /// The level [t] +[level] reaches by using up [picks] (copies per fusion
+  /// level). It stops at [levelCapOf].
+  int fusedLevel(BlockType t, int level, Map<int, int> picks) {
+    var to = level;
+    picks.forEach((l, n) => to += n * fusionGain(l));
+    return math.min(to, levelCapOf(t));
   }
 
   /// Why the card [t] +[level] cannot be fused, or null if it can.
@@ -960,20 +969,33 @@ class GameState extends ChangeNotifier {
     return fuseError(target, fusionMaterial(t, target));
   }
 
-  /// Fuses the card [t] +[level] [count] times at once: one copy at that
-  /// level gets +[count], and as many spare duplicates (picked as
-  /// [fusionMaterial] does) are used up.
-  String? fuseCard(BlockType t, int level, {int count = 1}) {
+  /// Raises one copy of the card [t] +[level] to [fusedLevel] by using up
+  /// [picks]: how many spare duplicates of each fusion level. Without
+  /// [picks] it takes one, as [fusionMaterial] does.
+  String? fuseCard(BlockType t, int level, [Map<int, int>? picks]) {
     final error = fuseCardError(t, level);
     if (error != null) return error;
     final target = cardFusionTarget(t, level)!;
-    final spent = _fusionMaterials(t, target).take(count).toSet();
-    if (count < 1 || spent.length < count) {
-      return tr('素材が足りません', 'Not enough duplicates');
+    final materials = _fusionMaterials(t, target);
+    picks ??= {materials.first.level: 1};
+    final spent = <OwnedBlock>{};
+    for (final MapEntry(key: l, value: n) in picks.entries) {
+      final copies = materials.where((b) => b.level == l).take(n);
+      if (n < 0 || copies.length < n) {
+        return tr('素材が足りません', 'Not enough duplicates');
+      }
+      spent.addAll(copies);
     }
-    if (level + count > levelCapOf(t)) return _levelCapText(t);
+    if (spent.isEmpty) return tr('素材が足りません', 'Not enough duplicates');
+    // The last copy may go past the highest level, but none may be wasted.
+    final gains = [for (final b in spent) fusionGain(b.level)];
+    final last = gains.reduce(math.max);
+    if (level + gains.reduce((a, b) => a + b) - last >= levelCapOf(t)) {
+      return _levelCapText(t);
+    }
+    final to = fusedLevel(t, level, picks);
     inventory.removeWhere(spent.contains);
-    target.level += count;
+    target.level = to;
     notifyListeners();
     return null;
   }

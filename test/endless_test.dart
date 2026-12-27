@@ -148,7 +148,7 @@ void main() {
       expect(before.levelCapOf(BlockType.jab), maxBlockLevel);
       final s = unlocked(inventory: cards);
       expect(s.levelCapOf(BlockType.jab), 100000000);
-      expect(s.fuseCard(BlockType.jab, 0, count: 13), isNull);
+      expect(s.fuseCard(BlockType.jab, 0, {0: 13}), isNull);
       expect(s.bestLevel(BlockType.jab), 13);
       // 10 x (1 + 13 x .25).
       expect(BlockType.jab.powerAt(13), 43);

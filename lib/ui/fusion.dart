@@ -13,23 +13,23 @@ import 'theme.dart';
 
 const _gain = Color(0xff65ffdc);
 
-/// 強化合成, step 1: how many duplicates to use on [type] +[level], what that
-/// changes and what it uses up. The number of duplicates when the player
-/// confirms with 強化する, null otherwise.
-Future<int?> confirmFusion(
+/// 強化合成, step 1: which duplicates to use on [type] +[level], and what
+/// that changes. The copies picked per fusion level when the player confirms
+/// with 強化する, null otherwise.
+Future<Map<int, int>?> confirmFusion(
   BuildContext context,
   GameState game,
   BlockType type,
   int level,
-) => showDialog<int>(
+) => showDialog<Map<int, int>>(
   // Stays inside the tutorial's screens, under its guide.
   useRootNavigator: false,
   context: context,
   builder: (_) => _FusionPreview(
     type: type,
     level: level,
-    owned: game.ownedCount(type),
-    materials: game.cardFusionLevels(type, level),
+    game: game,
+    materials: game.cardFusionMaterials(type, level),
   ),
 );
 
@@ -37,41 +37,34 @@ class _FusionPreview extends StatefulWidget {
   const _FusionPreview({
     required this.type,
     required this.level,
-    required this.owned,
+    required this.game,
     required this.materials,
   });
   final BlockType type;
-  final int level, owned;
+  final int level;
+  final GameState game;
 
-  /// Levels of the copies that can be used up, in the order they are.
-  final List<int> materials;
+  /// Copies that can be used up at each fusion level, lowest level first.
+  final Map<int, int> materials;
 
   @override
   State<_FusionPreview> createState() => _FusionPreviewState();
 }
 
 class _FusionPreviewState extends State<_FusionPreview> {
-  /// Copies to use up. Each gives +1.
-  int _count = 1;
-
-  void _set(int count) => setState(() => _count = count);
-
-  /// What 最大 picks: every +0 copy, or all of them if there is none. The
-  /// ones already leveled up go only if the player asks for them with +.
-  int get _most {
-    final plain = widget.materials.where((l) => l == 0).length;
-    return plain > 0 ? plain : widget.materials.length;
-  }
+  /// Copies to use up at each level. With duplicates at only one level there
+  /// is nothing to choose between, so the first one is picked already.
+  late final Map<int, int> _picks = {
+    for (final l in widget.materials.keys)
+      l: widget.materials.length == 1 ? 1 : 0,
+  };
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final _FusionPreview(:type, :level, :owned, :materials) = widget;
-    final spent = materials.take(_count);
-    final byLevel = <int, int>{};
-    for (final l in spent) {
-      byLevel[l] = (byLevel[l] ?? 0) + 1;
-    }
+    final _FusionPreview(:type, :level, :game, :materials) = widget;
+    final to = game.fusedLevel(type, level, _picks);
+    final full = to >= game.levelCapOf(type);
     return AlertDialog(
       key: const Key('fusion-preview'),
       title: Text(tr('強化合成', 'Level up')),
@@ -89,59 +82,28 @@ class _FusionPreviewState extends State<_FusionPreview> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Icon(Icons.arrow_forward, color: p.accent),
                   ),
-                  _card(type, level + _count),
+                  _card(type, to),
                 ],
               ),
             ),
-            if (materials.length > 1) ...[
-              const SizedBox(height: 10),
-              _CountPicker(
-                count: _count,
-                cap: materials.length,
-                most: _most,
-                onChanged: _set,
+            const SizedBox(height: 10),
+            for (final MapEntry(key: l, value: owned) in materials.entries)
+              _MaterialRow(
+                level: l,
+                count: _picks[l]!,
+                owned: owned,
+                full: full,
+                onChanged: (n) => setState(() => _picks[l] = n),
               ),
-            ],
-            const SizedBox(height: 14),
+            const Divider(height: 20),
             _Changes(
               type,
               level,
-              by: _count,
+              by: to - level,
               ink: p.ink,
               muted: p.muted,
               gain: p.accent,
             ),
-            const Divider(height: 20),
-            for (final MapEntry(key: l, value: n) in byLevel.entries)
-              _Line(
-                l == byLevel.keys.first ? tr('消費する素材', 'Material used') : '',
-                after: tr(
-                  '${blockName(type, l)}　$n枚',
-                  '${blockName(type, l)} x$n',
-                ),
-                ink: p.ink,
-                muted: p.muted,
-              ),
-            _Line(
-              tr('所持枚数', 'Owned'),
-              before: tr('$owned枚', '$owned'),
-              after: tr('${owned - _count}枚', '${owned - _count}'),
-              ink: p.ink,
-              muted: p.muted,
-            ),
-            // One copy gives +1 whatever its own level is.
-            if (spent.any((l) => l > 0))
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  tr(
-                    '強化済みのチップも素材になります。素材1枚につき+1です。',
-                    'This uses up chips that are leveled up. Each one still gives +1.',
-                  ),
-                  key: const Key('fusion-warning'),
-                  style: TextStyle(color: p.danger, fontSize: Fs.body),
-                ),
-              ),
           ],
         ),
       ),
@@ -152,7 +114,12 @@ class _FusionPreviewState extends State<_FusionPreview> {
         ),
         FilledButton(
           key: const Key('fuse-ok'),
-          onPressed: () => Navigator.pop(context, _count),
+          onPressed: to == level
+              ? null
+              : () => Navigator.pop(context, {
+                  for (final MapEntry(key: l, value: n) in _picks.entries)
+                    if (n > 0) l: n,
+                }),
           child: Text(tr('強化する', 'Level up')),
         ),
       ],
@@ -160,17 +127,22 @@ class _FusionPreviewState extends State<_FusionPreview> {
   }
 }
 
-/// − 3 / 12枚 + and 最大: how many duplicates to use at once.
-class _CountPicker extends StatelessWidget {
-  const _CountPicker({
+/// The duplicates at one fusion level: +2 on the left, − 1 / 3 + on the
+/// right for how many of them to use.
+class _MaterialRow extends StatelessWidget {
+  const _MaterialRow({
+    required this.level,
     required this.count,
-    required this.cap,
-    required this.most,
+    required this.owned,
+    required this.full,
     required this.onChanged,
   });
 
-  /// Copies to use, how many there are, and what 最大 picks.
-  final int count, cap, most;
+  /// Their fusion level, how many to use, and how many there are.
+  final int level, count, owned;
+
+  /// The highest level is reached: no more can be added.
+  final bool full;
   final ValueChanged<int> onChanged;
 
   @override
@@ -181,7 +153,7 @@ class _CountPicker extends StatelessWidget {
           button: true,
           label: label,
           child: HoldRepeat(
-            key: Key('fuse-$name'),
+            key: Key('fuse-$name-$level'),
             onStep: to == null ? null : () => onChanged(to),
             child: Container(
               width: 44,
@@ -194,24 +166,37 @@ class _CountPicker extends StatelessWidget {
             ),
           ),
         );
-    return FittedBox(
-      fit: BoxFit.scaleDown,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '+${withCommas(level)}',
+                style: const TextStyle(
+                  fontSize: Fs.title,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           button(
             'minus',
             Icons.remove,
-            tr('減らす', 'Fewer'),
-            count > 1 ? count - 1 : null,
+            tr('+$levelを減らす', 'Fewer +$level'),
+            count > 0 ? count - 1 : null,
           ),
           SizedBox(
-            width: 92,
+            width: 72,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                tr('$count / $cap枚', '$count / $cap'),
-                key: const Key('fuse-count'),
+                '$count / $owned',
+                key: Key('fuse-count-$level'),
                 style: const TextStyle(
                   fontSize: Fs.title,
                   fontWeight: FontWeight.bold,
@@ -222,14 +207,8 @@ class _CountPicker extends StatelessWidget {
           button(
             'plus',
             Icons.add,
-            tr('増やす', 'More'),
-            count < cap ? count + 1 : null,
-          ),
-          const SizedBox(width: 6),
-          TextButton(
-            key: const Key('fuse-most'),
-            onPressed: count == most ? null : () => onChanged(most),
-            child: Text(tr('最大', 'Max')),
+            tr('+$levelを増やす', 'More +$level'),
+            count < owned && !full ? count + 1 : null,
           ),
         ],
       ),
@@ -237,31 +216,41 @@ class _CountPicker extends StatelessWidget {
   }
 }
 
-/// 強化合成, step 2: plays the fusion of [type] from +[level] with [count]
-/// duplicates and then shows the result until it is tapped. Call it after
-/// the fusion is done.
+/// 強化合成, step 2: plays the fusion of [type] from +[level] with the
+/// duplicates in [picks] and then shows the result until it is tapped. Call
+/// it after the fusion is done.
 Future<void> showFusionResult(
   BuildContext context,
   GameState game,
   BlockType type,
-  int level, [
-  int count = 1,
-]) => showGeneralDialog<void>(
-  useRootNavigator: false,
-  context: context,
-  barrierColor: const Color(0xf0060b16),
-  transitionDuration: const Duration(milliseconds: 150),
-  transitionBuilder: (_, animation, _, child) =>
-      FadeTransition(opacity: animation, child: child),
-  pageBuilder: (_, _, _) => _FusionResult(
-    type: type,
-    level: level,
-    count: count,
-    owned: game.ownedCount(type),
-    cap: game.levelCapOf(type),
-    materials: game.cardFusionMaterials(type, level + count),
-  ),
-);
+  int level,
+  Map<int, int> picks,
+) {
+  final to = game.fusedLevel(type, level, picks);
+  return showGeneralDialog<void>(
+    useRootNavigator: false,
+    context: context,
+    barrierColor: const Color(0xf0060b16),
+    transitionDuration: const Duration(milliseconds: 150),
+    transitionBuilder: (_, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
+    pageBuilder: (_, _, _) => _FusionResult(
+      type: type,
+      level: level,
+      to: to,
+      used: [
+        for (final MapEntry(key: l, value: n) in picks.entries)
+          for (var i = 0; i < n; i++) l,
+      ],
+      owned: game.ownedCount(type),
+      cap: game.levelCapOf(type),
+      materials: game
+          .cardFusionMaterials(type, to)
+          .values
+          .fold(0, (a, b) => a + b),
+    ),
+  );
+}
 
 Widget _card(BlockType type, int level, {double width = 88}) => SizedBox(
   width: width,
@@ -273,16 +262,19 @@ class _FusionResult extends StatefulWidget {
   const _FusionResult({
     required this.type,
     required this.level,
-    required this.count,
+    required this.to,
+    required this.used,
     required this.owned,
     required this.cap,
     required this.materials,
   });
   final BlockType type;
 
-  /// The level before the fusion, the duplicates used up, and the highest
-  /// level there is.
-  final int level, count, cap;
+  /// The level before and after the fusion, and the highest there is.
+  final int level, to, cap;
+
+  /// Fusion levels of the duplicates used up.
+  final List<int> used;
 
   /// Copies left, and how many of them can go into the next fusion.
   final int owned, materials;
@@ -353,7 +345,9 @@ class _FusionResultState extends State<_FusionResult>
 
   Widget _frame(BuildContext context, double t) {
     final type = widget.type;
-    final next = widget.level + widget.count;
+    final next = widget.to;
+    // A few of the duplicates at most, the strongest ones.
+    final shown = widget.used.reversed.take(5).toList();
     final color = context.pal.rarity(type.rarity);
     final approach = Curves.easeInCubic.transform((t / _hit).clamp(0, 1));
     final after = ((t - _hit) / (1 - _hit)).clamp(0.0, 1.0);
@@ -424,17 +418,17 @@ class _FusionResultState extends State<_FusionResult>
                 scale: 1 + .18 * flash,
                 child: _card(type, merged ? next : widget.level, width: 118),
               ),
-              // The duplicates fly in from all sides, a few of them at most.
+              // The duplicates fly in from all sides.
               if (!merged)
-                for (var i = 0; i < math.min(widget.count, 5); i++)
+                for (var i = 0; i < shown.length; i++)
                   Transform.translate(
                     offset: Offset.fromDirection(
-                      i * 2 * math.pi / math.min(widget.count, 5),
+                      i * 2 * math.pi / shown.length,
                       150 * (1 - approach),
                     ),
                     child: Opacity(
                       opacity: 1 - approach * .5,
-                      child: _card(type, 0, width: 78),
+                      child: _card(type, shown[i], width: 78),
                     ),
                   ),
               if (flash > 0)
@@ -489,7 +483,7 @@ class _FusionResultState extends State<_FusionResult>
                     _Changes(
                       type,
                       widget.level,
-                      by: widget.count,
+                      by: next - widget.level,
                       ink: Colors.white,
                       muted: const Color(0xffb4c3d4),
                       gain: _gain,
