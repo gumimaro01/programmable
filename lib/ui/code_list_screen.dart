@@ -20,7 +20,7 @@ import '../l10n/l10n.dart';
 
 /// 04 チップ一覧: every owned chip, drawn as a cartridge, with count, rarity and detail. Each
 /// block and fusion level is its own card (重撃 and 重撃 +3 are listed
-/// apart). Fusion (強化合成) happens here: a spare duplicate gives a card +1.
+/// apart). Fusion (強化合成) happens here: spare duplicates raise a card.
 class CodeListScreen extends StatefulWidget {
   const CodeListScreen({super.key, this.active = true});
 
@@ -161,12 +161,13 @@ class _CodeListScreenState extends State<CodeListScreen> {
     }
     _clear();
     PracticeScope.done(context, 'fuse-chip');
-    final count = await confirmFusion(context, game, type, level);
-    if (count == null || !mounted) return;
-    if (game.fuseCard(type, level, count: count) != null) return;
+    final picks = await confirmFusion(context, game, type, level);
+    if (picks == null || !mounted) return;
+    final to = game.fusedLevel(type, level, picks);
+    if (game.fuseCard(type, level, picks) != null) return;
     Sound.fx(Sfx.fuse);
     PracticeScope.done(context, 'fuse-ok');
-    final fused = (type: type, level: level + count);
+    final fused = (type: type, level: to);
     setState(() {
       _selected = null;
       _fused = fused;
@@ -178,7 +179,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
       if (!_query.matches(game, fused)) _query = _query.searchClosed();
     });
     _scrollToFused();
-    await showFusionResult(context, game, type, level, count);
+    await showFusionResult(context, game, type, level, picks);
     if (mounted) PracticeScope.done(context, 'fusion-closed');
   }
 
@@ -570,9 +571,13 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final materials = game.cardFusionLevels(type, level);
+    final materials = game.cardFusionMaterials(type, level);
+    final spares = materials.values.fold(0, (a, b) => a + b);
     final cap = game.levelCapOf(type);
-    String plus(int by) => '+${withCommas(level + by)}';
+    // Without a duplicate, what one would give.
+    final to = withCommas(
+      game.fusedLevel(type, level, spares == 0 ? const {0: 1} : materials),
+    );
     return BlockDetailBody(
       onClose: onClose,
       type: type,
@@ -593,18 +598,10 @@ class _Detail extends StatelessWidget {
                           '強化合成（最大 +${withCommas(cap)}）',
                           'Level up (max +${withCommas(cap)})',
                         )
-                      : switch (materials.length) {
-                          0 => tr('強化合成　${plus(1)}へ', 'Level up to ${plus(1)}'),
-                          1 => tr(
-                            '強化合成　${plus(1)}へ（+${materials.single}を1枚消費）',
-                            'Level up to ${plus(1)} (uses one +${materials.single})',
-                          ),
-                          // How many to use is picked in the preview.
-                          final n => tr(
-                            '強化合成　最大${plus(n)}へ（素材$n枚）',
-                            'Level up to ${plus(n)} at most ($n spare)',
-                          ),
-                        },
+                      : spares <= 1
+                      ? tr('強化合成　+$toへ', 'Level up to +$to')
+                      // Which ones to use is picked in the preview.
+                      : tr('強化合成　最大+$toへ', 'Level up to +$to at most'),
                 ),
               ),
             ),

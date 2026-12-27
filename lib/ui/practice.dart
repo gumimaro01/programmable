@@ -200,8 +200,8 @@ class _PracticeState extends State<Practice>
       'fuse-ok',
       tr('強化を実行', 'Confirm'),
       tr(
-        '能力の変化と消費する素材を確認したら、「強化する」をタップ。',
-        'Check what changes and what is used, then tap "Level up".',
+        '強化値と能力の変化を確認したら、「強化する」をタップ。',
+        'Check the level and what changes, then tap "Level up".',
       ),
     ),
     Tip(

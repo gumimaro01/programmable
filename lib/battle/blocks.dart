@@ -1901,8 +1901,8 @@ const double warmUpMax = 0.50;
 
 // ---- 強化合成 (fusion) --------------------------------------------------------
 
-/// Highest fusion level until 無限 opens. Each fusion uses up one spare copy
-/// of the same block and adds +1.
+/// Highest fusion level until 無限 opens. Each fusion uses up spare copies
+/// of the same block and adds their levels (+1 for a copy at +0).
 const int maxBlockLevel = 10;
 
 /// Highest fusion level once 無限 is open. Only power keeps growing past
