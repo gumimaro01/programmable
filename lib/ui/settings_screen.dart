@@ -244,8 +244,8 @@ class SettingsScreen extends StatelessWidget {
                     title: Text(tr('購入を復元', 'Restore purchases')),
                     subtitle: Text(
                       tr(
-                        '広告除去を同じストアアカウントから戻す',
-                        'Restore ad removal from the same store account',
+                        '広告除去と獲得ゴールド2倍を同じストアアカウントから戻す',
+                        'Restore Remove Ads and Double Gold from the same store account',
                       ),
                     ),
                     onTap: () => ShopScreen.restorePurchases(context, game),
@@ -639,10 +639,10 @@ String get localDataNotice => tr(
   'ゲームのデータは、この端末の中にだけ保存されます。サーバーには保存されません。\n'
       'アプリを削除したり、端末を紛失・故障・機種変更したりすると、データは元に戻せません。'
       '別の端末へデータを引き継ぐこともできません。\n'
-      '広告除去の購入は、同じ Apple ID／Google アカウントでサインインし、上の「購入を復元」から戻せます。',
+      '広告除去と獲得ゴールド2倍の購入は、同じ Apple ID／Google アカウントでサインインし、上の「購入を復元」から戻せます。',
   'Game data is saved only on this device. It is not saved on a server.\n'
       'If you delete the app, or lose, break or replace the device, the data cannot be recovered. '
       'It cannot be moved to another device either.\n'
-      'The ad removal purchase can be restored with "Restore purchases" above when you sign in '
+      'Purchases can be restored with "Restore purchases" above when you sign in '
       'with the same Apple ID / Google account.',
 );

@@ -20,7 +20,7 @@ class AppServices {
 
   /// The services for a release build. Data transfer talks to Firebase
   /// only when `FIREBASE_PROJECT_ID` and `FIREBASE_API_KEY` are given with
-  /// `--dart-define` (see [FirebaseConfig]), and ad removal goes through
+  /// `--dart-define` (see [FirebaseConfig]), and purchases go through
   /// RevenueCat only when its key is given (see [RevenueCatConfig]); without
   /// it nothing can be bought on Android and iOS. Ads
   /// use AdMob on Android and iOS (production units in release builds, see

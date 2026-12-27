@@ -13,48 +13,57 @@ import 'purchase_service.dart';
 ///   --dart-define=REVENUECAT_ANDROID_API_KEY=goog_xxx
 /// ```
 ///
-/// Optional: `REVENUECAT_ENTITLEMENT` (default `remove_ads`) and
-/// `REVENUECAT_PRODUCT_ID` (default [PurchaseService.removeAdsProductId]).
+/// Optional, when the ids in RevenueCat or the stores differ from
+/// [StoreItem.id]: `REVENUECAT_ENTITLEMENT` and `REVENUECAT_PRODUCT_ID` for
+/// ad removal, `REVENUECAT_GOLD_ENTITLEMENT` and `REVENUECAT_GOLD_PRODUCT_ID`
+/// for double gold.
 ///
 /// TODO(owner): in RevenueCat, add the App Store and Google Play apps, a
-/// non-consumable product for ad removal in both stores, and an entitlement
-/// that the product unlocks. Then build with the public SDK key of each
+/// non-consumable product for each [StoreItem] in both stores, and one
+/// entitlement per product. Then build with the public SDK key of each
 /// platform. Without a key nothing can be bought on Android and iOS
 /// ([UnavailablePurchaseService]).
 class RevenueCatConfig {
   const RevenueCatConfig({
     required this.apiKey,
-    this.entitlementId = 'remove_ads',
-    this.productId = PurchaseService.removeAdsProductId,
+    this.entitlementIds = const {},
+    this.productIds = const {},
   });
 
   /// Public SDK key of this platform (appl_... or goog_...).
   final String apiKey;
 
-  /// Entitlement that means ads are removed.
-  final String entitlementId;
+  /// Ids that differ from [StoreItem.id].
+  final Map<StoreItem, String> entitlementIds, productIds;
 
-  /// Store product id of ad removal (same id in both stores).
-  final String productId;
+  /// Entitlement that means [item] is owned.
+  String entitlementId(StoreItem item) => entitlementIds[item] ?? item.id;
+
+  /// Store product id of [item] (same id in both stores).
+  String productId(StoreItem item) => productIds[item] ?? item.id;
 
   /// The settings for [platform] from `--dart-define`, or null when its key
   /// is missing (and always on the web build).
   static RevenueCatConfig? fromEnvironment({TargetPlatform? platform}) {
     const iosKey = String.fromEnvironment('REVENUECAT_IOS_API_KEY');
     const androidKey = String.fromEnvironment('REVENUECAT_ANDROID_API_KEY');
-    const entitlement = String.fromEnvironment(
-      'REVENUECAT_ENTITLEMENT',
-      defaultValue: 'remove_ads',
+    const adsEntitlement = String.fromEnvironment('REVENUECAT_ENTITLEMENT');
+    const adsProduct = String.fromEnvironment('REVENUECAT_PRODUCT_ID');
+    const goldEntitlement = String.fromEnvironment(
+      'REVENUECAT_GOLD_ENTITLEMENT',
     );
-    const product = String.fromEnvironment(
-      'REVENUECAT_PRODUCT_ID',
-      defaultValue: PurchaseService.removeAdsProductId,
-    );
+    const goldProduct = String.fromEnvironment('REVENUECAT_GOLD_PRODUCT_ID');
     return forKeys(
       iosKey: iosKey,
       androidKey: androidKey,
-      entitlementId: entitlement,
-      productId: product,
+      entitlementIds: {
+        if (adsEntitlement != '') StoreItem.removeAds: adsEntitlement,
+        if (goldEntitlement != '') StoreItem.doubleGold: goldEntitlement,
+      },
+      productIds: {
+        if (adsProduct != '') StoreItem.removeAds: adsProduct,
+        if (goldProduct != '') StoreItem.doubleGold: goldProduct,
+      },
       platform: platform,
     );
   }
@@ -63,8 +72,8 @@ class RevenueCatConfig {
   static RevenueCatConfig? forKeys({
     required String iosKey,
     required String androidKey,
-    String entitlementId = 'remove_ads',
-    String productId = PurchaseService.removeAdsProductId,
+    Map<StoreItem, String> entitlementIds = const {},
+    Map<StoreItem, String> productIds = const {},
     TargetPlatform? platform,
   }) {
     if (kIsWeb) return null;
@@ -76,8 +85,8 @@ class RevenueCatConfig {
     if (key.isEmpty) return null;
     return RevenueCatConfig(
       apiKey: key,
-      entitlementId: entitlementId,
-      productId: productId,
+      entitlementIds: entitlementIds,
+      productIds: productIds,
     );
   }
 }
@@ -122,9 +131,8 @@ class PurchasesFlutterApi implements RevenueCatApi {
       (await Purchases.getCustomerInfo()).entitlements.active.keys.toSet();
 }
 
-/// Ad removal through RevenueCat. The entitlement decides whether ads are
-/// removed, so RevenueCat checks the store receipts and no store keys sit
-/// in the app.
+/// Purchases through RevenueCat. The entitlements decide what is owned, so
+/// RevenueCat checks the store receipts and no store keys sit in the app.
 class RevenueCatPurchaseService implements PurchaseService {
   RevenueCatPurchaseService(this.config, {RevenueCatApi? api})
     : _api = api ?? PurchasesFlutterApi();
@@ -135,13 +143,17 @@ class RevenueCatPurchaseService implements PurchaseService {
 
   Future<void> _ready() => _configured ??= _api.configure(config.apiKey);
 
-  bool _owned(Set<String> active) => active.contains(config.entitlementId);
+  Set<StoreItem> _owned(Set<String> active) => {
+    for (final item in StoreItem.values)
+      if (active.contains(config.entitlementId(item))) item,
+  };
 
   @override
-  Future<bool> buyRemoveAds() async {
+  Future<bool> buy(StoreItem item) async {
     try {
       await _ready();
-      return _owned(await _api.purchase(config.productId));
+      final active = await _api.purchase(config.productId(item));
+      return _owned(active).contains(item);
     } on PlatformException catch (e) {
       // Cancelled, not allowed, offline or product missing: not bought.
       debugPrint('RevenueCat purchase failed: ${e.code} ${e.message}');
@@ -150,18 +162,18 @@ class RevenueCatPurchaseService implements PurchaseService {
   }
 
   @override
-  Future<bool> restoreRemoveAds() async {
+  Future<Set<StoreItem>> restore() async {
     try {
       await _ready();
       return _owned(await _api.restore());
     } on PlatformException catch (e) {
       debugPrint('RevenueCat restore failed: ${e.code} ${e.message}');
-      return false;
+      return {};
     }
   }
 
   @override
-  Future<bool?> removeAdsActive() async {
+  Future<Set<StoreItem>?> active() async {
     try {
       await _ready();
       return _owned(await _api.activeEntitlements());

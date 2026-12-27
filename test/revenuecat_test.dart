@@ -21,7 +21,8 @@ class FakeRevenueCat implements RevenueCatApi {
   Future<Set<String>> purchase(String productId) async {
     _check();
     boughtProduct = productId;
-    active = {...active, 'remove_ads'};
+    // Each product unlocks the entitlement of the same name.
+    active = {...active, productId};
     return active;
   }
 
@@ -44,10 +45,13 @@ void main() {
   test('buying unlocks the entitlement and configures the SDK once', () async {
     final api = FakeRevenueCat();
     final service = RevenueCatPurchaseService(config, api: api);
-    expect(await service.removeAdsActive(), isFalse);
-    expect(await service.buyRemoveAds(), isTrue);
-    expect(api.boughtProduct, PurchaseService.removeAdsProductId);
-    expect(await service.restoreRemoveAds(), isTrue);
+    expect(await service.active(), isEmpty);
+    expect(await service.buy(StoreItem.removeAds), isTrue);
+    expect(api.boughtProduct, 'remove_ads');
+    expect(await service.restore(), {StoreItem.removeAds});
+    expect(await service.buy(StoreItem.doubleGold), isTrue);
+    expect(api.boughtProduct, 'double_gold');
+    expect(await service.active(), {...StoreItem.values});
     expect(api.configuredKeys, ['appl_test']);
   });
 
@@ -55,20 +59,23 @@ void main() {
     final api = FakeRevenueCat()
       ..error = PlatformException(code: '1', message: 'cancelled');
     final service = RevenueCatPurchaseService(config, api: api);
-    expect(await service.buyRemoveAds(), isFalse);
-    expect(await service.restoreRemoveAds(), isFalse);
-    expect(await service.removeAdsActive(), isNull);
+    expect(await service.buy(StoreItem.removeAds), isFalse);
+    expect(await service.restore(), isEmpty);
+    expect(await service.active(), isNull);
   });
 
   test('a different entitlement does not remove ads', () async {
     final api = FakeRevenueCat()..active = {'something_else'};
     final service = RevenueCatPurchaseService(
-      const RevenueCatConfig(apiKey: 'k', entitlementId: 'no_ads'),
+      const RevenueCatConfig(
+        apiKey: 'k',
+        entitlementIds: {StoreItem.removeAds: 'no_ads'},
+      ),
       api: api,
     );
-    expect(await service.restoreRemoveAds(), isFalse);
+    expect(await service.restore(), isEmpty);
     api.active = {'no_ads'};
-    expect(await service.removeAdsActive(), isTrue);
+    expect(await service.active(), {StoreItem.removeAds});
   });
 
   test('the key is picked per platform', () {
@@ -94,7 +101,7 @@ void main() {
     expect(RevenueCatConfig.fromEnvironment(), isNull);
     final store = AppServices.fromEnvironment().purchases;
     expect(store, isA<UnavailablePurchaseService>());
-    expect(await store.buyRemoveAds(), isFalse);
-    expect(await store.restoreRemoveAds(), isFalse);
+    expect(await store.buy(StoreItem.doubleGold), isFalse);
+    expect(await store.restore(), isEmpty);
   });
 }

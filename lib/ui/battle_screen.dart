@@ -490,6 +490,7 @@ class _BattleScreenState extends State<BattleScreen>
       floorsCleared: _engine.floorsCleared,
       tower: widget.tower,
     );
+    final goldFactor = game?.goldFactor ?? 1;
     final result = MaterialPageRoute<void>(
       builder: (_) => ResultScreen(
         floorReached: _engine.floor,
@@ -504,6 +505,7 @@ class _BattleScreenState extends State<BattleScreen>
           if (!endlessWasOpen && game!.endlessUnlocked) Unlock.endless,
         ],
         goldEarned: reward?.gold,
+        goldFactor: goldFactor,
         chipsEarned: reward?.chips,
         chipDrops: reward?.drops ?? const [],
         onRunEnd: widget.onRunEnd,

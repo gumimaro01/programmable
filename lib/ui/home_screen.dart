@@ -191,7 +191,7 @@ class HomeScreen extends StatelessWidget {
                           ? FittedBox(
                               fit: BoxFit.scaleDown,
                               child: PriceLabel(
-                                dailyBonusGold,
+                                game.dailyBonus,
                                 prefix: tr(
                                   '${adPrefix(game)}デイリーボーナス',
                                   '${adPrefix(game)}Daily bonus',

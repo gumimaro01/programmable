@@ -118,7 +118,8 @@ void main() {
       await tester.tap(find.text('広告除去'));
       await tester.pumpAndSettle();
       expect(state.adsRemoved, isTrue);
-      expect(store.owned, isTrue);
+      expect(store.owned, {StoreItem.removeAds});
+      expect(state.doubleGold, isFalse);
       expect(banner, findsNothing);
       expect(find.text('広告除去（購入済み）'), findsOneWidget);
     });
@@ -128,13 +129,69 @@ void main() {
       await tester.pumpWidget(
         ProgrammableApp(
           state: state,
-          services: AppServices(purchases: StubPurchaseService(owned: true)),
+          services: AppServices(
+            purchases: StubPurchaseService(owned: {StoreItem.removeAds}),
+          ),
         ),
       );
       await openTab(tester, 'ショップ');
-      await tester.tap(find.text('購入を復元'));
+      final restore = find.text('購入を復元');
+      await tester.scrollUntilVisible(restore, 100);
+      await tester.pumpAndSettle();
+      await tester.tap(restore);
       await tester.pumpAndSettle();
       expect(state.adsRemoved, isTrue);
+      expect(state.doubleGold, isFalse);
+      expect(find.text('広告除去を復元しました'), findsOneWidget);
+    });
+
+    testWidgets('double gold is bought in the shop and doubles the bonus', (
+      tester,
+    ) async {
+      final state = GameState(gold: 0);
+      final store = StubPurchaseService(succeeds: false);
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: state,
+          services: AppServices(purchases: store),
+        ),
+      );
+      await openTab(tester, 'ショップ');
+      final item = find.byKey(const Key('shop-double-gold'));
+      await tester.scrollUntilVisible(item, 100);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(state.doubleGold, isFalse);
+      store.succeeds = true;
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(state.doubleGold, isTrue);
+      expect(state.adsRemoved, isFalse);
+      expect(store.owned, {StoreItem.doubleGold});
+      expect(find.text('獲得ゴールド2倍（購入済み）'), findsOneWidget);
+      state.claimDailyBonus();
+      expect(state.gold, dailyBonusGold * 2);
+    });
+
+    testWidgets('restore brings both purchases back', (tester) async {
+      final state = GameState();
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: state,
+          services: AppServices(
+            purchases: StubPurchaseService(owned: {...StoreItem.values}),
+          ),
+        ),
+      );
+      await openTab(tester, 'ショップ');
+      final restore = find.text('購入を復元');
+      await tester.scrollUntilVisible(restore, 100);
+      await tester.pumpAndSettle();
+      await tester.tap(restore);
+      await tester.pumpAndSettle();
+      expect(state.adsRemoved, isTrue);
+      expect(state.doubleGold, isTrue);
     });
 
     testWidgets('an ad pays for a normal pull and counts down', (tester) async {

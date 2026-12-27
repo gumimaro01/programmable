@@ -480,6 +480,17 @@ class GameState extends ChangeNotifier {
   /// from the store's purchase info, so it is not part of a data transfer.
   bool adsRemoved = false;
 
+  /// Whether double gold (500 yen, one-time) is bought on this device: gold
+  /// from dives and the daily bonus is doubled, on top of 報酬2倍 from an ad.
+  /// Like [adsRemoved], it is not part of a data transfer.
+  bool doubleGold = false;
+
+  /// What earned gold is multiplied by.
+  int get goldFactor => doubleGold ? 2 : 1;
+
+  /// Gold the daily bonus pays now.
+  int get dailyBonus => dailyBonusGold * goldFactor;
+
   /// Look of the app (設定 → デザイン). Saved and carried over by a transfer.
   DesignTheme design = DesignTheme.terminal;
 
@@ -1238,7 +1249,7 @@ class GameState extends ChangeNotifier {
 
   /// Everything needed to rebuild this state, as JSON-safe values.
   ///
-  /// With [forTransfer], leaves out what stays on this device: ad removal
+  /// With [forTransfer], leaves out what stays on this device: purchases
   /// (restored from the store instead) and the transfer lock.
   Map<String, Object?> toJson({bool forTransfer = false}) => {
     'version': saveVersion,
@@ -1253,6 +1264,7 @@ class GameState extends ChangeNotifier {
     },
     if (!forTransfer) ...{
       'adsRemoved': adsRemoved,
+      'doubleGold': doubleGold,
       'transfer': {
         'pendingId': pendingTransferId,
         'lastDay': _lastTransferDay,
@@ -1366,6 +1378,7 @@ class GameState extends ChangeNotifier {
     _adTenUsed = (ads['tenUsed'] as int?) ?? 0;
     _dailyBonusDay = (ads['bonusDay'] as int?) ?? -1;
     adsRemoved = (json['adsRemoved'] as bool?) ?? false;
+    doubleGold = (json['doubleGold'] as bool?) ?? false;
     final transfer =
         (json['transfer'] as Map?)?.cast<String, Object?>() ?? const {};
     pendingTransferId = transfer['pendingId'] as String?;
@@ -1457,7 +1470,7 @@ class GameState extends ChangeNotifier {
   /// Records a finished run that started on [startFloor] and ended on
   /// [floorReached] with every floor up to [floorsCleared] cleared (by
   /// default all floors below [floorReached]). Pays gold for the floors
-  /// cleared in this run, and metal (chips) when a boss beaten in this run
+  /// cleared in this run (doubled with [doubleGold]), and metal (chips) when a boss beaten in this run
   /// drops some ([bossMetalDropChance] per boss).
   RunReward recordRun(
     int floorReached, {
@@ -1466,7 +1479,7 @@ class GameState extends ChangeNotifier {
     Tower tower = Tower.front,
   }) {
     final cleared = floorsCleared ?? floorReached - 1;
-    final reward = goldForRun(startFloor, cleared, tower);
+    final reward = goldForRun(startFloor, cleared, tower) * goldFactor;
     gold += reward;
     final chips = rollBossDrops(startFloor, cleared, tower);
     final drops = rollChipDrops(startFloor, cleared, tower);
@@ -1573,7 +1586,7 @@ class GameState extends ChangeNotifier {
   bool claimDailyBonus() {
     if (!dailyBonusAvailable) return false;
     _dailyBonusDay = _today;
-    gold += dailyBonusGold;
+    gold += dailyBonus;
     notifyListeners();
     return true;
   }
@@ -1653,6 +1666,12 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setDoubleGold(bool value) {
+    if (doubleGold == value) return;
+    doubleGold = value;
+    notifyListeners();
+  }
+
   // ---- data transfer state ----------------------------------------------------
 
   /// Why an upload cannot start now, or null. One upload per day (JST).
@@ -1678,10 +1697,11 @@ class GameState extends ChangeNotifier {
 
   /// Another device took the data: start over with a new game here.
   void finishTransferAway() {
-    final keepAdsRemoved = adsRemoved;
+    final keepAdsRemoved = adsRemoved, keepDoubleGold = doubleGold;
     final lastDay = _lastTransferDay;
     restore(GameState().toJson());
     adsRemoved = keepAdsRemoved;
+    doubleGold = keepDoubleGold;
     _lastTransferDay = lastDay;
     pendingTransferId = null;
     notifyListeners();
@@ -1703,13 +1723,14 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Replaces this game with data from another device. Ad removal stays as
+  /// Replaces this game with data from another device. Purchases stay as
   /// this device's store says (spec 5.5).
   void restoreFromTransfer(Map<String, Object?> json) {
-    final keepAdsRemoved = adsRemoved;
+    final keepAdsRemoved = adsRemoved, keepDoubleGold = doubleGold;
     final lastDay = _lastTransferDay;
     restore(json);
     adsRemoved = keepAdsRemoved;
+    doubleGold = keepDoubleGold;
     _lastTransferDay = lastDay;
     pendingTransferId = null;
     transferFailures = 0;

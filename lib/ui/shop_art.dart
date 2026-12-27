@@ -2,14 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'theme.dart';
+import 'widgets.dart';
+
 /// Four sprites in reading order, sharing one transparent texture.
-/// [ultimate] is the rare capsule recoloured, with a crown of light.
+/// [ultimate] is the rare capsule recoloured, with a crown of light, and
+/// [doubleGold] is drawn: two gold coins with a x2 badge.
 enum ShopArt {
   normal(Color(0xff4aecc6)),
   rare(Color(0xffc491ff)),
   parts(Color(0xffffb455)),
   adFree(Color(0xff6abbff)),
-  ultimate(Color(0xffffc83d));
+  ultimate(Color(0xffffc83d)),
+  doubleGold(Color(0xffffd34d));
 
   const ShopArt(this.tint);
   final Color tint;
@@ -21,7 +26,9 @@ class ShopPicture extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: item == ShopArt.ultimate
+    child: item == ShopArt.doubleGold
+        ? _DoubleCoins(size)
+        : item == ShopArt.ultimate
         ? CustomPaint(
             painter: const _Crown(),
             child: ColorFiltered(
@@ -56,6 +63,57 @@ class ShopPicture extends StatelessWidget {
           filterQuality: FilterQuality.medium,
         ),
       ),
+    ),
+  );
+}
+
+/// Two gold coins, one behind the other, and a ×2 badge.
+class _DoubleCoins extends StatelessWidget {
+  const _DoubleCoins(this.size);
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Stack(
+      children: [
+        Positioned(
+          right: size * .06,
+          top: size * .06,
+          child: GoldIcon(size: size * .56),
+        ),
+        Positioned(
+          left: size * .04,
+          bottom: size * .08,
+          child: GoldIcon(size: size * .66),
+        ),
+        Positioned(
+          right: size * .02,
+          bottom: size * .04,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: size * .07,
+              vertical: size * .035,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xffe5484d),
+              borderRadius: BorderRadius.circular(size * .12),
+              border: Border.all(color: Colors.white, width: size * .025),
+            ),
+            child: Text(
+              '×2',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontFamily: appFont,
+                fontSize: size * .22,
+                height: 1.1,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }
