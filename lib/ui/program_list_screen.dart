@@ -57,10 +57,7 @@ class ProgramListScreen extends StatelessWidget {
                 key: const Key('menu-edit-code'),
                 leading: const Icon(Icons.code),
                 title: Text(tr('コード編集', 'Edit code')),
-                onTap: () {
-                  PracticeScope.done(context, 'menu-edit-code');
-                  Navigator.pop(ctx, 'code');
-                },
+                onTap: () => Navigator.pop(ctx, 'code'),
               ),
               ListTile(
                 key: const Key('menu-edit-info'),
@@ -145,7 +142,10 @@ class ProgramListScreen extends StatelessWidget {
               OutlinedButton(
                 style: secondaryButton(),
                 key: const Key('new-file'),
-                onPressed: () => _create(context),
+                onPressed: () {
+                  PracticeScope.done(context, 'new-file');
+                  _create(context);
+                },
                 child: Text(tr('＋ 新規プログラムファイル', '+ New program file')),
               ),
               const SizedBox(height: 12),
@@ -172,10 +172,7 @@ class ProgramListScreen extends StatelessWidget {
                         child: _FileTile(
                           key: ObjectKey(f),
                           file: f,
-                          onTap: () {
-                            PracticeScope.done(context, 'first-file');
-                            _menu(context, f);
-                          },
+                          onTap: () => _menu(context, f),
                         ),
                       ),
                   ],

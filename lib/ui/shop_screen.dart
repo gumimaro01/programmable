@@ -7,7 +7,6 @@ import '../audio/sound.dart';
 import '../game/game_state.dart';
 import '../services/purchase_service.dart';
 import '../services/services.dart';
-import 'guide.dart';
 import 'mining_screen.dart';
 import 'parts_shop_screen.dart';
 import 'widgets.dart';
@@ -81,7 +80,6 @@ class ShopScreen extends StatelessWidget {
     final p = context.pal;
     final game = GameScope.of(context);
     void open(GachaKind kind) {
-      PracticeScope.done(context, 'shop-${kind.name}');
       if (kind == GachaKind.ultimate) game.markNewStockSeen();
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => MiningScreen(kind: kind)));
@@ -198,14 +196,14 @@ class ShopScreen extends StatelessWidget {
                     : tr('広告除去', 'Remove Ads'),
                 subtitle: game.adsRemoved
                     ? tr(
-                        '広告バーが消え、広告の報酬を広告なしで受け取れます',
-                        'The ad banner is gone, and ad rewards come without ads',
+                        '広告バーが消え、ダイブの報酬は自動で2倍、ほかの広告の報酬も広告なしで受け取れます',
+                        'The ad banner is gone, dive rewards double by themselves, and other ad rewards come without ads',
                       )
                     : tr(
                         '${StoreItem.removeAds.priceLabel}（買い切り）'
-                            '広告バーを消し、広告の報酬を広告なしで受け取れます',
+                            '広告バーを消し、ダイブの報酬を自動で2倍に。ほかの広告の報酬も広告なしで受け取れます',
                         '${StoreItem.removeAds.priceLabel} (one-time). '
-                            'Removes the ad banner and gives ad rewards without ads',
+                            'Removes the ad banner, doubles dive rewards automatically, and gives other ad rewards without ads',
                       ),
                 onTap: game.adsRemoved
                     ? null

@@ -232,6 +232,19 @@ class _BattleScreenState extends State<BattleScreen>
         );
   }
 
+  /// The tutorial's dive: it ends on [PracticeScope.lastFloor].
+  late final bool _practice = PracticeScope.active(context);
+
+  /// The tutorial fights B1 at x1. The next enemy then waits until the player
+  /// has switched to x4, so the lesson cannot be missed.
+  bool get _waitsForSpeed => _practice && _speed == 1 && _engine.floor > 1;
+
+  void _toggleSpeed() {
+    PracticeScope.done(context, 'battle-speed');
+    // A second tap in the tutorial must not go back to x1.
+    setState(() => _speed = _speed == 1 || _practice ? 4 : 1);
+  }
+
   /// The speed the battle actually runs at.
   double get _runSpeed => _speedLocked ? 1 : _speed;
 
@@ -241,7 +254,7 @@ class _BattleScreenState extends State<BattleScreen>
     _engine = BattleEngine(
       hardware: widget.hardware,
       files: widget.files,
-      singleFloor: PracticeScope.active(context),
+      lastFloor: _practice ? PracticeScope.lastFloor : null,
       startFloor: widget.startFloor,
       tower: widget.tower,
     );
@@ -393,6 +406,12 @@ class _BattleScreenState extends State<BattleScreen>
       setState(() {});
       return;
     }
+    if (_waitsForSpeed) {
+      _hitFlash = 0;
+      _floorLife = (_floorLife - dt / .52).clamp(0, 1);
+      setState(() {});
+      return;
+    }
     if (_engine.state == BattleState.cleared) {
       if (_burst == 0) {
         _finish();
@@ -491,6 +510,10 @@ class _BattleScreenState extends State<BattleScreen>
       tower: widget.tower,
     );
     final goldFactor = game?.goldFactor ?? 1;
+    // With ad removal, 報酬2倍 needs neither an ad nor a tap.
+    final doubled =
+        game != null && game.adsRemoved && reward != null && reward.gold > 0;
+    if (doubled) game.claimDoubleReward(reward);
     final result = MaterialPageRoute<void>(
       builder: (_) => ResultScreen(
         floorReached: _engine.floor,
@@ -506,6 +529,7 @@ class _BattleScreenState extends State<BattleScreen>
         ],
         goldEarned: reward?.gold,
         goldFactor: goldFactor,
+        doubled: doubled,
         chipsEarned: reward?.chips,
         chipDrops: reward?.drops ?? const [],
         onRunEnd: widget.onRunEnd,
@@ -516,7 +540,7 @@ class _BattleScreenState extends State<BattleScreen>
     final reverse = widget.tower == Tower.reverse;
     if (_engine.state == BattleState.cleared &&
         widget.onRunEnd != null &&
-        !PracticeScope.active(context) &&
+        !_practice &&
         game != null &&
         !(reverse ? game.reverseEndingSeen : game.endingSeen)) {
       void done(BuildContext context) =>
@@ -587,7 +611,8 @@ class _BattleScreenState extends State<BattleScreen>
                                 child: Text(
                                   [
                                     'FLOOR ${floorLabel(_between ? _beatenFloor : e.floor, widget.tower)}',
-                                    if (widget.tower.lastFloor case final last?)
+                                    if (e.lastFloor ?? widget.tower.lastFloor
+                                        case final last?)
                                       floorLabel(last, widget.tower),
                                   ].join(' / '),
                                   style: const TextStyle(
@@ -794,11 +819,7 @@ class _BattleScreenState extends State<BattleScreen>
                           key: const Key('battle-speed'),
                           style: secondaryButton(),
                           // B1000 is fought at x1 until it is cleared once.
-                          onPressed: _speedLocked
-                              ? null
-                              : () => setState(
-                                  () => _speed = _speed == 1 ? 4 : 1,
-                                ),
+                          onPressed: _speedLocked ? null : _toggleSpeed,
                           child: Text(
                             _speedLocked
                                 ? tr('速度 x1（固定）', 'Speed x1 (fixed)')

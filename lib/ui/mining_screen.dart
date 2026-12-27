@@ -5,7 +5,6 @@ import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import '../game/game_state.dart';
 import 'ad_reward.dart';
-import 'guide.dart';
 import 'hacking_screen.dart';
 import 'widgets.dart';
 import 'shop_art.dart';
@@ -94,10 +93,6 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
         );
       }
     });
-    if (got != null) {
-      PracticeScope.reportPull(context, got);
-      PracticeScope.done(context, 'pull-${currency.name}-$count');
-    }
     // The hacking animation, then back here with the log above.
     if (got != null && got.isNotEmpty && mounted) {
       setState(() => _busy = true);
@@ -163,10 +158,7 @@ class _MiningScreenState extends State<MiningScreen> with MusicZone {
                 key: const Key('mining-back'),
                 tooltip: tr('戻る', 'Back'),
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () {
-                  PracticeScope.done(context, 'mining-back');
-                  Navigator.of(context).pop();
-                },
+                onPressed: () => Navigator.of(context).pop(),
               ),
               title: tr('${_kind.label}ガチャ', '${_kind.label} Gacha'),
               gold: game.gold,

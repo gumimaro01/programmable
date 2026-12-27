@@ -214,6 +214,25 @@ class SettingsScreen extends StatelessWidget {
                       context,
                     ).push(MaterialPageRoute(builder: (_) => const Practice())),
                   ),
+                  ListTile(
+                    key: const Key('replay-chip-tutorial'),
+                    leading: const Icon(Icons.sd_card_outlined),
+                    title: Text(
+                      tr('チップ一覧と強化のチュートリアル', 'Chips and level-up tutorial'),
+                    ),
+                    subtitle: Text(
+                      tr(
+                        '練習用データで遊ぶため、セーブデータは変わりません',
+                        'Played on practice data; your save does not change',
+                      ),
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const Practice(course: PracticeCourse.chips),
+                      ),
+                    ),
+                  ),
                   if (game.endingSeen)
                     ListTile(
                       key: const Key('replay-ending'),

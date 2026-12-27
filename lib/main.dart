@@ -105,7 +105,7 @@ class ProgrammableApp extends StatelessWidget {
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 700),
                   child: game.needsTutorial
-                      ? Practice(onFinish: game.finishTutorial, keepPrize: true)
+                      ? Practice(onFinish: game.finishTutorial)
                       : const HomeShell(),
                 ),
               ),

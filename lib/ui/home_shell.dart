@@ -9,6 +9,7 @@ import '../services/ad_service.dart';
 import '../services/services.dart';
 import 'customize_screen.dart';
 import 'home_screen.dart';
+import 'practice.dart';
 import 'program_list_screen.dart';
 import 'shop_screen.dart';
 import 'widgets.dart';
@@ -52,8 +53,19 @@ class _HomeShellState extends State<HomeShell>
     _destination = MainTab.values[index];
     if (_destination != _tab) Sound.fx(Sfx.tab);
     PracticeScope.done(context, 'tab-${_destination.name}');
-    if (PracticeScope.active(context) ||
-        MediaQuery.disableAnimationsOf(context)) {
+    if (PracticeScope.active(context)) {
+      _opacity.value = 1;
+      setState(() => _tab = _destination);
+      return;
+    }
+    if (_destination == MainTab.code &&
+        GameScope.of(context).needsChipTutorial) {
+      _opacity.value = 1;
+      setState(() => _tab = _destination);
+      await _teachChips();
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
       _opacity.value = 1;
       setState(() => _tab = _destination);
       return;
@@ -66,6 +78,18 @@ class _HomeShellState extends State<HomeShell>
     if (!mounted) return;
     setState(() => _tab = _destination);
     _opacity.forward();
+  }
+
+  /// The first visit to チップ一覧 goes through its tutorial, on practice data.
+  Future<void> _teachChips() async {
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return; // double tap
+    final game = GameScope.of(context);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Practice(course: PracticeCourse.chips),
+      ),
+    );
+    game.finishChipTutorial();
   }
 
   @override

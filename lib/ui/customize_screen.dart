@@ -137,9 +137,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                       ),
                     for (final file in game.files)
                       ListTile(
-                        key: file == game.files.first
-                            ? const Key('practice-file')
-                            : ObjectKey(file),
+                        key: ObjectKey(file),
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: Text(file.name),
@@ -156,10 +154,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                             ? Text(tr('セット済み', 'Set'))
                             : null,
                         selected: game.selectedProgram == file,
-                        onTap: () {
-                          _finish(game.selectProgram(file));
-                          PracticeScope.done(context, 'practice-file');
-                        },
+                        onTap: () => _finish(game.selectProgram(file)),
                       ),
                   ],
                 ),
@@ -257,10 +252,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               padding: const EdgeInsets.only(top: 6),
               child: InkWell(
                 key: const Key('program-slot-0'),
-                onTap: () {
-                  _select('program');
-                  PracticeScope.done(context, 'program-slot-0');
-                },
+                onTap: () => _select('program'),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
