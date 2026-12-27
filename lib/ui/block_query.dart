@@ -382,7 +382,9 @@ class _BlockSearchBoxState extends State<BlockSearchBox> {
               autocorrect: false,
               textInputAction: TextInputAction.search,
               textAlignVertical: TextAlignVertical.center,
-              style: const TextStyle(fontSize: Fs.body),
+              // At least 16: Safari on iOS zooms the web version in on a field
+              // with smaller text, and leaves it zoomed.
+              style: const TextStyle(fontSize: Fs.title),
               decoration: InputDecoration(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 hintText: q.inEffect

@@ -158,6 +158,18 @@ void main() {
     expect(find.byKey(const Key('chip-worm-0')), findsOneWidget);
   });
 
+  testWidgets('search text is big enough not to zoom iOS Safari', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(ProgrammableApp(state: _state()));
+    await openTab(tester, 'チップ一覧');
+    await tester.tap(find.byKey(const Key('block-search')));
+    await tester.pumpAndSettle();
+    final text = tester.widget<EditableText>(find.byType(EditableText));
+    expect(text.style.fontSize, greaterThanOrEqualTo(16));
+  });
+
   testWidgets('code list: a detail fits next to the keyboard', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
