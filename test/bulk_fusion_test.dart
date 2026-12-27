@@ -35,7 +35,7 @@ void main() {
     expect(levels(g, BlockType.jab), [2, 1, 0, 0]);
     expect(g.cardFusionMaterials(BlockType.jab, 2), {0: 1, 1: 1});
     expect(g.fuseCard(BlockType.jab, 2, {0: 1, 1: 1}), isNull);
-    expect(levels(g, BlockType.jab), [4, 0]);
+    expect(levels(g, BlockType.jab), [5, 0]);
   });
 
   test('it stops at the highest level', () {
@@ -60,18 +60,26 @@ void main() {
     return g;
   }
 
-  test('a leveled duplicate gives its own level: +2 and +2 make +4', () {
+  test('a level counts its cards: +2 and +2 are six cards, +5', () {
     final g = leveled({2: 2, 0: 1});
     expect(g.cardFusionMaterials(BlockType.jab, 2), {0: 1, 2: 1});
     expect(g.fuseCard(BlockType.jab, 2, {2: 1}), isNull);
-    expect(levels(g, BlockType.jab), [4, 0]);
+    expect(levels(g, BlockType.jab), [5, 0]);
   });
 
-  test('a stronger duplicate can be used up: +0 and +2 make +2', () {
+  test('+1 (two cards) and +2 (three cards) make +4, either way round', () {
+    for (final (target, material) in [(1, 2), (2, 1)]) {
+      final g = leveled({1: 1, 2: 1});
+      expect(g.fuseCard(BlockType.jab, target, {material: 1}), isNull);
+      expect(levels(g, BlockType.jab), [4]);
+    }
+  });
+
+  test('a stronger duplicate can be used up: +0 and +2 make +3', () {
     final g = leveled({2: 1, 0: 1});
     expect(g.cardFusionMaterials(BlockType.jab, 0), {2: 1});
     expect(g.fuseCard(BlockType.jab, 0, {2: 1}), isNull);
-    expect(levels(g, BlockType.jab), [2]);
+    expect(levels(g, BlockType.jab), [3]);
   });
 
   test('a duplicate at the highest level is never used up', () {
@@ -146,7 +154,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('each level has its own card, and +2 with +2 makes +4', (
+  testWidgets('each level has its own card, and +2 with +2 makes +5', (
     tester,
   ) async {
     final g = leveled({2: 2, 1: 1, 0: 3});
@@ -162,10 +170,10 @@ void main() {
 
     await tap(tester, 'fuse-material-2-tap');
     expect(count(tester, 2), '1 / 1');
-    expect(find.text('+4'), findsWidgets);
+    expect(find.text('+5'), findsWidgets);
     expect(canFuse(tester), isTrue);
     await tap(tester, 'fuse-ok');
-    expect(levels(g, BlockType.jab), [4, 1, 0, 0, 0]);
+    expect(levels(g, BlockType.jab), [5, 1, 0, 0, 0]);
     expect(tester.takeException(), isNull);
   });
 
@@ -200,9 +208,9 @@ void main() {
     await tap(tester, 'fuse-material-2-tap');
     expect(on('fuse-material-2', '1枚使う'), findsOneWidget);
     await tap(tester, 'fuse-ok');
-    // The copy in the file is the one that went from +0 to +2.
-    expect(g.toProgram(f).levels, [2, 2]);
-    expect(levels(g, BlockType.jab), [maxBlockLevel, 2, 2, 0]);
+    // The copy in the file is the one that went from +0 to +3.
+    expect(g.toProgram(f).levels, [3, 2]);
+    expect(levels(g, BlockType.jab), [maxBlockLevel, 3, 2, 0]);
     expect(tester.takeException(), isNull);
   });
 }
