@@ -200,8 +200,8 @@ class _PracticeState extends State<Practice>
       'fuse-ok',
       tr('強化を実行', 'Confirm'),
       tr(
-        '強化値と能力の変化を確認したら、「強化する」をタップ。',
-        'Check the level and what changes, then tap "Level up".',
+        '使うカードはタップで選べます。今回は選択済みなので、強化値と能力の変化を確認して「強化する」をタップ。',
+        'Tap cards to choose which to use. One is picked already: check what changes, then tap "Level up".',
       ),
     ),
     Tip(

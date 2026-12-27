@@ -25,12 +25,7 @@ Future<Map<int, int>?> confirmFusion(
   // Stays inside the tutorial's screens, under its guide.
   useRootNavigator: false,
   context: context,
-  builder: (_) => _FusionPreview(
-    type: type,
-    level: level,
-    game: game,
-    materials: game.cardFusionMaterials(type, level),
-  ),
+  builder: (_) => _FusionPreview(type: type, level: level, game: game),
 );
 
 class _FusionPreview extends StatefulWidget {
@@ -38,63 +33,133 @@ class _FusionPreview extends StatefulWidget {
     required this.type,
     required this.level,
     required this.game,
-    required this.materials,
   });
   final BlockType type;
   final int level;
   final GameState game;
-
-  /// Copies that can be used up at each fusion level, lowest level first.
-  final Map<int, int> materials;
 
   @override
   State<_FusionPreview> createState() => _FusionPreviewState();
 }
 
 class _FusionPreviewState extends State<_FusionPreview> {
+  /// Copies that can be used up at each fusion level, lowest level first.
+  late final Map<int, int> _materials;
+
+  /// The other copies, which only show why they cannot be used: those in a
+  /// file, and spare ones at the highest level.
+  final _inUse = <int, int>{}, _maxed = <int, int>{};
+
+  /// The copy to raise is in a file.
+  late final bool _targetInUse;
+
   /// Copies to use up at each level. With duplicates at only one level there
   /// is nothing to choose between, so the first one is picked already.
-  late final Map<int, int> _picks = {
-    for (final l in widget.materials.keys)
-      l: widget.materials.length == 1 ? 1 : 0,
-  };
+  late final Map<int, int> _picks;
+
+  @override
+  void initState() {
+    super.initState();
+    final _FusionPreview(:type, :level, :game) = widget;
+    _materials = game.cardFusionMaterials(type, level);
+    _picks = {
+      for (final l in _materials.keys) l: _materials.length == 1 ? 1 : 0,
+    };
+    final target = game.cardFusionTarget(type, level);
+    _targetInUse = target != null && game.fileUsing(target.id) != null;
+    final cap = game.levelCapOf(type);
+    for (final b in game.copiesOf(type)) {
+      if (b == target) continue;
+      final group = game.fileUsing(b.id) != null
+          ? _inUse
+          : b.level >= cap
+          ? _maxed
+          : null;
+      group?.update(b.level, (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final _FusionPreview(:type, :level, :game, :materials) = widget;
+    final _FusionPreview(:type, :level, :game) = widget;
     final to = game.fusedLevel(type, level, _picks);
     final full = to >= game.levelCapOf(type);
+    final inUse = tr('使用中', 'In use');
+    final levels = {..._materials.keys, ..._inUse.keys, ..._maxed.keys}.toList()
+      ..sort();
     return AlertDialog(
       key: const Key('fusion-preview'),
-      title: Text(tr('強化合成', 'Level up')),
-      content: SingleChildScrollView(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      title: Text(tr('強化に使うカードをタップ', 'Tap the cards to use')),
+      content: SizedBox(
+        width: 290,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _card(type, level),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Icon(Icons.arrow_forward, color: p.accent),
-                  ),
-                  _card(type, to),
-                ],
+            // The cards scroll; the numbers below always stay in sight.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _PickCard(
+                      key: const Key('fuse-target'),
+                      type: type,
+                      level: level,
+                      labels: [
+                        tr('強化対象', 'To level up'),
+                        if (_targetInUse) inUse,
+                      ],
+                      color: p.accent,
+                      selected: true,
+                    ),
+                    for (final l in levels) ...[
+                      if (_materials[l] case final owned?)
+                        _PickCard(
+                          key: Key('fuse-material-$l'),
+                          type: type,
+                          level: l,
+                          labels: [
+                            if (_picks[l]! > 0)
+                              tr('${_picks[l]}枚使う', 'Use ${_picks[l]}'),
+                          ],
+                          color: _gain,
+                          selected: _picks[l]! > 0,
+                          usable: true,
+                          count: '${_picks[l]} / $owned',
+                          onAdd: _picks[l]! < owned && !full
+                              ? () => setState(() => _picks[l] = _picks[l]! + 1)
+                              : null,
+                          onRemove: _picks[l]! > 0
+                              ? () => setState(() => _picks[l] = _picks[l]! - 1)
+                              : null,
+                        ),
+                      if (_inUse[l] case final n?)
+                        _PickCard(
+                          key: Key('fuse-in-use-$l'),
+                          type: type,
+                          level: l,
+                          labels: [inUse],
+                          color: Colors.white70,
+                          count: 'x$n',
+                        ),
+                      if (_maxed[l] case final n?)
+                        _PickCard(
+                          key: Key('fuse-maxed-$l'),
+                          type: type,
+                          level: l,
+                          labels: [tr('最大', 'Max')],
+                          color: Colors.white70,
+                          count: 'x$n',
+                        ),
+                    ],
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 10),
-            for (final MapEntry(key: l, value: owned) in materials.entries)
-              _MaterialRow(
-                level: l,
-                count: _picks[l]!,
-                owned: owned,
-                full: full,
-                onChanged: (n) => setState(() => _picks[l] = n),
-              ),
             const Divider(height: 20),
             _Changes(
               type,
@@ -127,89 +192,142 @@ class _FusionPreviewState extends State<_FusionPreview> {
   }
 }
 
-/// The duplicates at one fusion level: +2 on the left, − 1 / 3 + on the
-/// right for how many of them to use.
-class _MaterialRow extends StatelessWidget {
-  const _MaterialRow({
+/// The copies at one fusion level that share a state, as one card with that
+/// state across its front. A tap on the card uses one more of them, and the
+/// − below it one less.
+class _PickCard extends StatelessWidget {
+  const _PickCard({
+    super.key,
+    required this.type,
     required this.level,
-    required this.count,
-    required this.owned,
-    required this.full,
-    required this.onChanged,
+    required this.labels,
+    required this.color,
+    this.selected = false,
+    this.usable = false,
+    this.count,
+    this.onAdd,
+    this.onRemove,
   });
+  final BlockType type;
+  final int level;
 
-  /// Their fusion level, how many to use, and how many there are.
-  final int level, count, owned;
+  /// What the bands on the card say, and their colour.
+  final List<String> labels;
+  final Color color;
 
-  /// The highest level is reached: no more can be added.
-  final bool full;
-  final ValueChanged<int> onChanged;
+  /// These copies can be used up; the others are dimmed unless [selected].
+  final bool selected, usable;
+
+  /// Shown next to the level: "1 / 3" or "x2".
+  final String? count;
+  final VoidCallback? onAdd, onRemove;
+
+  static const double _width = 90;
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    Widget button(String name, IconData icon, String label, int? to) =>
-        Semantics(
-          button: true,
-          label: label,
-          child: HoldRepeat(
-            key: Key('fuse-$name-$level'),
-            onStep: to == null ? null : () => onChanged(to),
-            child: Container(
-              width: 44,
-              height: 40,
-              decoration: BoxDecoration(
-                border: Border.all(color: to == null ? p.line : p.accent),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: to == null ? p.line : p.accent),
-            ),
-          ),
-        );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
+    const bold = TextStyle(fontSize: Fs.title, fontWeight: FontWeight.bold);
+    return SizedBox(
+      width: _width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '+${withCommas(level)}',
-                style: const TextStyle(
-                  fontSize: Fs.title,
-                  fontWeight: FontWeight.bold,
-                ),
+          Semantics(
+            button: onAdd != null,
+            label: '+$level ${labels.join(' ')}',
+            child: HoldRepeat(
+              key: Key('${(key! as ValueKey<String>).value}-tap'),
+              onStep: onAdd,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(
+                    opacity: usable || selected ? 1 : .45,
+                    child: SizedBox(
+                      width: _width,
+                      height: _width / .68,
+                      child: ChipCard(
+                        type: type,
+                        level: level,
+                        raised: true,
+                        selected: selected,
+                      ),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final label in labels)
+                        Container(
+                          width: _width,
+                          margin: const EdgeInsets.symmetric(vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 3,
+                          ),
+                          color: color,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              label,
+                              style: const TextStyle(
+                                color: Color(0xff091322),
+                                fontSize: Fs.body,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          button(
-            'minus',
-            Icons.remove,
-            tr('+$levelを減らす', 'Fewer +$level'),
-            count > 0 ? count - 1 : null,
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                Text('+${withCommas(level)}', style: bold),
+                if (count != null) ...[
+                  const SizedBox(width: 10),
+                  Text(
+                    count!,
+                    key: Key('${(key! as ValueKey<String>).value}-count'),
+                    style: TextStyle(fontSize: Fs.body, color: p.muted),
+                  ),
+                ],
+              ],
+            ),
           ),
-          SizedBox(
-            width: 72,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '$count / $owned',
-                key: Key('fuse-count-$level'),
-                style: const TextStyle(
-                  fontSize: Fs.title,
-                  fontWeight: FontWeight.bold,
+          // Always there, so that the cards stay put under the finger.
+          if (usable)
+            Semantics(
+              button: true,
+              label: tr('+$levelを減らす', 'Fewer +$level'),
+              child: HoldRepeat(
+                key: Key('fuse-minus-$level'),
+                onStep: onRemove,
+                child: Container(
+                  height: 32,
+                  margin: const EdgeInsets.only(top: 4),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: onRemove == null ? p.line : p.accent,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.remove,
+                      color: onRemove == null ? p.line : p.accent,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-          button(
-            'plus',
-            Icons.add,
-            tr('+$levelを増やす', 'More +$level'),
-            count < owned && !full ? count + 1 : null,
-          ),
         ],
       ),
     );

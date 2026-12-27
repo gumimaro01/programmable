@@ -110,10 +110,16 @@ class BlockQuery {
       _found(c);
 
   /// [game]'s cards (each block and fusion level once), filtered and sorted.
+  /// The levels of one block always stay together, highest first, at the
+  /// place of the one that [sort] puts first.
   List<CardKind> apply(GameState game, {SavedFile? file}) {
     final base = game.cardKinds; // oldest owned first
-    final order = {for (var i = 0; i < base.length; i++) base[i]: i};
-    int standard(CardKind a, CardKind b) => order[a]!.compareTo(order[b]!);
+    final order = <BlockType, int>{};
+    for (final c in base) {
+      order.putIfAbsent(c.type, () => order.length);
+    }
+    int standard(CardKind a, CardKind b) =>
+        order[a.type]!.compareTo(order[b.type]!);
     int rarity(CardKind c) => rarityOf(c.type).index;
     final cmp = switch (sort) {
       BlockSort.standard => standard,
@@ -141,13 +147,23 @@ class BlockQuery {
         a.level,
       ).compareTo(blockName(b.type, b.level)),
     };
+    final groups = <BlockType, List<CardKind>>{};
+    for (final c in base) {
+      if (matches(game, c, file: file)) (groups[c.type] ??= []).add(c);
+    }
+    final first = {
+      for (final MapEntry(key: t, value: cards) in groups.entries)
+        t: cards.reduce((a, b) => cmp(b, a) < 0 ? b : a),
+    };
+    final types = groups.keys.toList()
+      ..sort((a, b) {
+        final r = cmp(first[a]!, first[b]!);
+        return r != 0 ? r : standard(first[a]!, first[b]!);
+      });
     return [
-      for (final c in base)
-        if (matches(game, c, file: file)) c,
-    ]..sort((a, b) {
-      final r = cmp(a, b);
-      return r != 0 ? r : standard(a, b);
-    });
+      for (final t in types)
+        ...groups[t]!..sort((a, b) => b.level.compareTo(a.level)),
+    ];
   }
 }
 

@@ -67,6 +67,20 @@ void main() {
     expect(levels(g, BlockType.jab), [4, 0]);
   });
 
+  test('a stronger duplicate can be used up: +0 and +2 make +2', () {
+    final g = leveled({2: 1, 0: 1});
+    expect(g.cardFusionMaterials(BlockType.jab, 0), {2: 1});
+    expect(g.fuseCard(BlockType.jab, 0, {2: 1}), isNull);
+    expect(levels(g, BlockType.jab), [2]);
+  });
+
+  test('a duplicate at the highest level is never used up', () {
+    final g = leveled({maxBlockLevel: 1, 0: 1});
+    expect(g.cardFusionMaterials(BlockType.jab, 0), isEmpty);
+    expect(g.fuseCard(BlockType.jab, 0), isNotNull);
+    expect(levels(g, BlockType.jab), [maxBlockLevel, 0]);
+  });
+
   test('the last duplicate may pass the highest level, none is wasted', () {
     final g = leveled({6: 3});
     expect(g.fuseCard(BlockType.jab, 6, {6: 2}), isNotNull);
@@ -104,7 +118,7 @@ void main() {
   }
 
   String count(WidgetTester tester, int level) =>
-      tester.widget<Text>(byKey('fuse-count-$level')).data!;
+      tester.widget<Text>(byKey('fuse-material-$level-count')).data!;
   bool canFuse(WidgetTester tester) =>
       tester.widget<FilledButton>(byKey('fuse-ok')).onPressed != null;
   Future<void> tap(WidgetTester tester, String key) async {
@@ -118,7 +132,7 @@ void main() {
     await open(tester, g, 'heavyAttack-0');
     expect(count(tester, 0), '1 / 6');
     for (var i = 0; i < 6; i++) {
-      await tap(tester, 'fuse-plus-0');
+      await tap(tester, 'fuse-material-0-tap');
     }
     expect(count(tester, 0), '6 / 6');
     await tap(tester, 'fuse-minus-0');
@@ -132,7 +146,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('each level has its own row, and +2 with +2 makes +4', (
+  testWidgets('each level has its own card, and +2 with +2 makes +4', (
     tester,
   ) async {
     final g = leveled({2: 2, 1: 1, 0: 3});
@@ -146,7 +160,7 @@ void main() {
     expect(find.text('所持枚数'), findsNothing);
     expect(byKey('fusion-warning'), findsNothing);
 
-    await tap(tester, 'fuse-plus-2');
+    await tap(tester, 'fuse-material-2-tap');
     expect(count(tester, 2), '1 / 1');
     expect(find.text('+4'), findsWidgets);
     expect(canFuse(tester), isTrue);
@@ -159,9 +173,36 @@ void main() {
     final g = leveled({9: 1, 0: 3});
     await open(tester, g, 'jab-9');
     expect(count(tester, 0), '1 / 3');
-    await tap(tester, 'fuse-plus-0');
+    await tap(tester, 'fuse-material-0-tap');
     expect(count(tester, 0), '1 / 3');
     await tap(tester, 'fuse-minus-0');
     expect(canFuse(tester), isFalse);
+  });
+
+  testWidgets('from +0, and cards in use or at max only show their state', (
+    tester,
+  ) async {
+    final g = leveled({maxBlockLevel: 1, 2: 2, 0: 2});
+    final f = g.createFile();
+    g.addBlock(f, BlockType.jab, level: 0);
+    g.addBlock(f, BlockType.jab, level: 2);
+    await open(tester, g, 'jab-0');
+    Finder on(String card, String text) =>
+        find.descendant(of: byKey(card), matching: find.text(text));
+    expect(on('fuse-target', '強化対象'), findsOneWidget);
+    expect(on('fuse-target', '使用中'), findsOneWidget);
+    expect(on('fuse-in-use-2', '使用中'), findsOneWidget);
+    expect(on('fuse-maxed-10', '最大'), findsOneWidget);
+    await tap(tester, 'fuse-in-use-2-tap');
+    await tap(tester, 'fuse-maxed-10-tap');
+    expect(canFuse(tester), isFalse);
+
+    await tap(tester, 'fuse-material-2-tap');
+    expect(on('fuse-material-2', '1枚使う'), findsOneWidget);
+    await tap(tester, 'fuse-ok');
+    // The copy in the file is the one that went from +0 to +2.
+    expect(g.toProgram(f).levels, [2, 2]);
+    expect(levels(g, BlockType.jab), [maxBlockLevel, 2, 2, 0]);
+    expect(tester.takeException(), isNull);
   });
 }
