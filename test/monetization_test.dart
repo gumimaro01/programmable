@@ -6,6 +6,7 @@ import 'package:programmable/main.dart';
 import 'package:programmable/services/ad_service.dart';
 import 'package:programmable/services/purchase_service.dart';
 import 'package:programmable/services/services.dart';
+import 'package:programmable/ui/cyber_space.dart';
 
 /// A clock the test can move.
 class FakeClock {
@@ -262,6 +263,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('取得:'), findsNWidgets(10));
       expect(state.adTenPullsLeft, 0);
+    });
+
+    testWidgets('ad removal doubles a dive by itself and says so', (
+      tester,
+    ) async {
+      final state = GameState(gold: 0)..setAdsRemoved(true);
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: state,
+          services: AppServices(ads: StubAdService(available: false)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> dive({required bool win}) async {
+        await tester.tap(find.byKey(const Key('dive')));
+        await tester.pump();
+        await tester.pump(diveDuration);
+        for (
+          var i = 0;
+          win && i < 600 && find.text('FLOOR B3 / B1000').evaluate().isEmpty;
+          i++
+        ) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.tap(find.text('帰還'));
+        await tester.pumpAndSettle();
+      }
+
+      await dive(win: true);
+      expect(state.gold, goldForRun(1, 2) * 2);
+      expect(find.byKey(const Key('auto-double')), findsOneWidget);
+      expect(find.text('広告除去の特典 報酬2倍を適用済み'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, '報酬2倍'), findsNothing);
+      await tester.tap(find.text('ホームへ'));
+      await tester.pumpAndSettle();
+      // Nothing earned: nothing to double.
+      final before = state.gold;
+      await dive(win: false);
+      expect(state.gold, before);
+      expect(find.byKey(const Key('auto-double')), findsNothing);
     });
 
     testWidgets('daily bonus from home with the stub ad dialog', (

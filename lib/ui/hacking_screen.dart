@@ -6,7 +6,6 @@ import '../audio/sound.dart';
 import '../battle/blocks.dart';
 import '../game/catalog.dart';
 import 'chip_card.dart';
-import 'guide.dart';
 import 'widgets.dart';
 import '../l10n/l10n.dart';
 
@@ -155,12 +154,6 @@ class _HackingScreenState extends State<HackingScreen>
   @override
   void initState() {
     super.initState();
-    // The practice's next lesson ("閉じる") shows once the reveal is over.
-    _reveal.addStatusListener((s) {
-      if (s == AnimationStatus.completed && mounted) {
-        PracticeScope.done(context, 'hacking-revealed');
-      }
-    });
     _typing
       ..addListener(_follow)
       ..addListener(_click)
@@ -397,10 +390,7 @@ class _HackingScreenState extends State<HackingScreen>
                       FilledButton(
                         key: const Key('hacking-close'),
                         style: primaryButton(),
-                        onPressed: () {
-                          PracticeScope.done(context, 'hacking-close');
-                          Navigator.of(context).pop();
-                        },
+                        onPressed: () => Navigator.of(context).pop(),
                         child: Text(tr('閉じる', 'Close')),
                       ),
                     ],

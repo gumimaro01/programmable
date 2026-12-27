@@ -52,9 +52,69 @@ void main() {
     expect(status.dx, lessThan(arena.center.dx));
     expect(status.dy, greaterThan(arena.center.dy));
   });
+  Future<void> lesson(WidgetTester t, String id) async {
+    final target = find.byKey(Key(id));
+    expect(target, findsOneWidget, reason: id);
+    expect(find.byKey(const Key('guide-focus')), findsOneWidget, reason: id);
+    expect(
+      t
+          .getRect(find.byKey(const Key('guide-focus')))
+          .contains(t.getCenter(target)),
+      isTrue,
+      reason: id,
+    );
+    await t.tap(target);
+  }
+
+  /// Every lesson of the first tutorial, up to its end card.
+  Future<void> diveLessons(WidgetTester t) async {
+    for (final id in [
+      'tab-program',
+      'new-file',
+      'file-info-save',
+      'owned-normalAttack-0',
+      'block-detail-action',
+      'editor-back',
+      'tab-home',
+      'home-program',
+      'run-0',
+    ]) {
+      await lesson(t, id);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: id);
+    }
+    await lesson(t, 'dive');
+    await t.pump();
+    await t.pump(diveDuration);
+    // At x1 the second enemy waits for the speed lesson, however long.
+    for (var i = 0; i < 600; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('FLOOR B2 / B10'), findsOneWidget);
+    expect(find.text('速度 x1'), findsOneWidget);
+    await lesson(t, 'battle-speed');
+    await t.pump();
+    expect(find.text('速度 x4'), findsOneWidget);
+    // One 通常攻撃 clears the B10 mid-boss, and the dive stops there.
+    for (
+      var i = 0;
+      i < 600 && find.byKey(const Key('result-home')).evaluate().isEmpty;
+      i++
+    ) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pumpAndSettle();
+    expect(find.text('練習クリア'), findsOneWidget);
+    expect(find.text('B10'), findsOneWidget);
+    expect(find.textContaining('報酬2倍'), findsNothing);
+    await lesson(t, 'result-home');
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  }
+
   for (final size in [const Size(390, 844), const Size(320, 568)]) {
     testWidgets(
-      '$size first play requires actual targets through the first fight and rare gacha',
+      '$size first play makes a program, dives at x4 and ends on B10',
       (t) async {
         t.view.physicalSize = size;
         t.view.devicePixelRatio = 1;
@@ -68,7 +128,7 @@ void main() {
         expect(find.byType(Practice), findsOneWidget);
         await t.tapAt(const Offset(32, 210));
         await t.pumpAndSettle();
-        expect(find.text('1 / 24'), findsOneWidget);
+        expect(find.text('1 / 12'), findsOneWidget);
         // The tutorial does not dim the screen: only the frame and message.
         final backdrop = t.widget<ColoredBox>(
           find.descendant(
@@ -77,72 +137,16 @@ void main() {
           ),
         );
         expect(backdrop.color, Colors.transparent);
-        Future<void> lessons() async {
-          for (final id in [
-            'tab-customize',
-            'program-slot-0',
-            'practice-file',
-            'tab-program',
-            'first-file',
-            'menu-edit-code',
-            'owned-normalAttack-0',
-            'block-detail-action',
-            'editor-back',
-            'tab-home',
-            'dive',
-            'result-home',
-            'tab-shop',
-            'shop-rare',
-            'pull-chip-1',
-            'hacking-close',
-            'mining-back',
-            'tab-code',
-            'chip-tweak-0',
-            'fuse-chip',
-            'fuse-ok',
-            'chip-tweak-0',
-            'analyze-chip',
-            'analyze-ok',
-          ]) {
-            final target = find.byKey(Key(id));
-            expect(target, findsOneWidget, reason: id);
-            expect(
-              find.byKey(const Key('guide-focus')),
-              findsOneWidget,
-              reason: id,
-            );
-            expect(
-              t
-                  .getRect(find.byKey(const Key('guide-focus')))
-                  .contains(t.getCenter(target)),
-              isTrue,
-              reason: id,
-            );
-            await t.tap(target);
-            await t.pumpAndSettle();
-            if (id == 'fuse-ok') {
-              // The guide leaves the fusion result alone until it is closed.
-              expect(find.byKey(const Key('guide-focus')), findsNothing);
-              await t.tap(find.byKey(const Key('fusion-result')));
-              await t.pumpAndSettle();
-            }
-            expect(t.takeException(), isNull, reason: id);
-          }
-        }
-
         final owned = game.inventory.length;
-        await lessons();
-        // The end card names the chip from the rare gacha.
-        expect(find.byKey(const Key('practice-prize')), findsOneWidget);
+        await diveLessons(t);
         // The end card: going through it again starts over at lesson 1.
         expect(find.text('チュートリアルはこれで終了です。'), findsOneWidget);
         expect(game.needsTutorial, isTrue);
         await t.tap(find.byKey(const Key('practice-replay')));
         await t.pumpAndSettle();
-        expect(find.text('1 / 24'), findsOneWidget);
-        expect(find.byKey(const Key('tab-customize')), findsOneWidget);
+        expect(find.text('1 / 12'), findsOneWidget);
         // Finishing fades to black, then opens the home screen.
-        await lessons();
+        await diveLessons(t);
         await t.tap(find.byKey(const Key('practice-complete')));
         await t.pump();
         await t.pump(const Duration(milliseconds: 350));
@@ -154,17 +158,76 @@ void main() {
         expect(find.byType(Practice), findsNothing);
         expect(find.byType(HomeShell), findsOneWidget);
         expect(game.needsTutorial, isFalse);
+        expect(game.needsChipTutorial, isTrue);
         expect(game.gold, startingGold);
-        // Only the first pull's chip is kept, not the replay's.
-        expect(game.inventory.length, owned + 1);
-        expect(game.fragments(Rarity.c), 0);
-        expect(game.chips, 0);
+        expect(game.inventory.length, owned);
+        expect(game.files, hasLength(1));
         expect(game.bestFloor, 0);
         await autosave.flush();
-        expect((await loadGame(store)).needsTutorial, isFalse);
+        final saved = await loadGame(store);
+        expect(saved.needsTutorial, isFalse);
+        expect(saved.needsChipTutorial, isTrue);
       },
     );
+
+    testWidgets('$size the first visit to チップ一覧 teaches the list and 強化', (
+      t,
+    ) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final game = GameState()..needsChipTutorial = true;
+      final owned = game.inventory.length;
+      await t.pumpWidget(ProgrammableApp(state: game));
+      await t.pumpAndSettle();
+      expect(find.byType(Practice), findsNothing);
+      await t.tap(find.byKey(const Key('tab-code')));
+      await t.pumpAndSettle();
+      expect(find.byType(Practice), findsOneWidget);
+      expect(find.text('1 / 6'), findsOneWidget);
+      for (final id in [
+        'chip-tweak-0',
+        'fuse-chip',
+        'fuse-ok',
+        'chip-tweak-0',
+        'analyze-chip',
+        'analyze-ok',
+      ]) {
+        await lesson(t, id);
+        await t.pumpAndSettle();
+        if (id == 'fuse-ok') {
+          // The guide leaves the fusion result alone until it is closed.
+          expect(find.byKey(const Key('guide-focus')), findsNothing);
+          await t.tap(find.byKey(const Key('fusion-result')));
+          await t.pumpAndSettle();
+        }
+        expect(t.takeException(), isNull, reason: id);
+      }
+      await t.tap(find.byKey(const Key('practice-complete')));
+      await t.pumpAndSettle();
+      // Back on the player's own list, with nothing used up.
+      expect(find.byType(Practice), findsNothing);
+      expect(find.text('所持 $owned個'), findsOneWidget);
+      expect(game.inventory.every((b) => b.level == 0), isTrue);
+      expect(game.fragments(Rarity.c), 0);
+      expect(game.needsChipTutorial, isFalse);
+      // Only the first visit.
+      await t.tap(find.byKey(const Key('tab-home')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('tab-code')));
+      await t.pumpAndSettle();
+      expect(find.byType(Practice), findsNothing);
+    });
   }
+
+  test('saves from before the チップ一覧 tutorial show it once', () {
+    final json = GameState().toJson()..remove('needsChipTutorial');
+    final game = GameState()..restore(json);
+    expect(game.needsChipTutorial, isTrue);
+    game.finishChipTutorial();
+    final again = GameState()..restore(game.toJson());
+    expect(again.needsChipTutorial, isFalse);
+  });
   testWidgets(
     'daily bonus and dive visible, help closes outside and shop has no help',
     (t) async {
@@ -214,10 +277,18 @@ void main() {
     await t.tap(find.byKey(const Key('replay-tutorial')));
     await t.pumpAndSettle();
     expect(find.byType(Practice), findsOneWidget);
-    expect(find.text('1 / 24'), findsOneWidget);
+    expect(find.text('1 / 12'), findsOneWidget);
     await t.tap(find.text('練習を終了'));
     await t.pumpAndSettle();
     expect(find.byType(Practice), findsNothing);
+    final chips = find.byKey(const Key('replay-chip-tutorial'));
+    await t.ensureVisible(chips);
+    await t.pumpAndSettle();
+    await t.tap(chips);
+    await t.pumpAndSettle();
+    expect(find.text('1 / 6'), findsOneWidget);
+    await t.tap(find.text('練習を終了'));
+    await t.pumpAndSettle();
     expect(find.byKey(const Key('replay-tutorial')), findsOneWidget);
     expect(game.needsTutorial, isFalse);
     expect(game.inventory.length, owned);

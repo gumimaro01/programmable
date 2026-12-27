@@ -117,7 +117,10 @@ class HomeScreen extends StatelessWidget {
                     ],
                     InkWell(
                       key: const Key('home-program'),
-                      onTap: () => _pick(context, game),
+                      onTap: () {
+                        PracticeScope.done(context, 'home-program');
+                        _pick(context, game);
+                      },
                       child: Container(
                         padding: EdgeInsets.symmetric(
                           horizontal: 14,
@@ -293,7 +296,13 @@ class HomeScreen extends StatelessWidget {
                     title: Text(f.name),
                     subtitle: errors.isEmpty ? null : Text(errors.join(' / ')),
                     trailing: Text('${gb(game.costOf(f))}GB'),
-                    onTap: () => Navigator.pop(ctx, f),
+                    onTap: () {
+                      PracticeScope.done(
+                        context,
+                        'run-${game.files.indexOf(f)}',
+                      );
+                      Navigator.pop(ctx, f);
+                    },
                   );
                 },
               ),

@@ -31,6 +31,7 @@ class ResultScreen extends StatefulWidget {
     this.unlocks = const [],
     this.goldEarned,
     this.goldFactor = 1,
+    this.doubled = false,
     this.chipsEarned,
     this.chipDrops = const [],
     this.onRunEnd,
@@ -54,6 +55,10 @@ class ResultScreen extends StatefulWidget {
   /// What the double gold purchase multiplied [goldEarned] by.
   final int goldFactor;
 
+  /// Whether ad removal has already paid 報酬2倍 for this run.
+  /// [goldEarned] is the gold before it.
+  final bool doubled;
+
   /// Chips from first big boss clears; shown only when above zero.
   final int? chipsEarned;
 
@@ -70,7 +75,7 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
   Bgm get music => Bgm.lobby;
 
   /// 報酬2倍 can be claimed once per run.
-  bool _doubled = false;
+  late bool _doubled = widget.doubled;
   bool _busy = false;
 
   /// The route's way in, until the popups for [ResultScreen.unlocks] start.
@@ -285,7 +290,37 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                                 : '',
                           ),
                         ),
-                        if (goldEarned > 0 && !_doubled) ...[
+                        if (widget.doubled) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            key: const Key('auto-double'),
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Icon(
+                                Icons.check_circle,
+                                size: 16,
+                                color: p.accent,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  tr(
+                                    '広告除去の特典 報酬2倍を適用済み',
+                                    'Remove Ads bonus: rewards doubled',
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: Fs.body,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.accent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (goldEarned > 0 &&
+                            !_doubled &&
+                            !PracticeScope.active(context)) ...[
                           const SizedBox(height: 8),
                           OutlinedButton(
                             style: secondaryButton(),

@@ -27,12 +27,17 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
 
   bool get _isNew => widget.file == null;
 
+  /// The tutorial fills in the name, so that no keyboard gets in the way.
+  late final bool _practice = PracticeScope.active(context);
+
   @override
   void initState() {
     super.initState();
     final f = widget.file;
     _name = TextEditingController(
-      text: f == null ? '' : f.name.replaceFirst(RegExp(r'\.prg$'), ''),
+      text: f == null
+          ? (_practice ? 'main' : '')
+          : f.name.replaceFirst(RegExp(r'\.prg$'), ''),
     );
     _note = TextEditingController(text: trData(f?.note ?? ''));
     _icon = f?.icon ?? defaultFileIcon;
@@ -60,6 +65,7 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
         icon: _icon,
         color: _color,
       );
+      PracticeScope.done(context, 'file-info-save');
       Navigator.of(context).pop(created);
     } else {
       game.updateFileInfo(
@@ -130,7 +136,7 @@ class _FileInfoScreenState extends State<FileInfoScreen> {
                   TextField(
                     key: const Key('file-name'),
                     controller: _name,
-                    autofocus: _isNew,
+                    autofocus: _isNew && !_practice,
                     maxLength: maxFileName,
                     decoration: InputDecoration(
                       hintText: game.nextFileName().replaceFirst('.prg', ''),

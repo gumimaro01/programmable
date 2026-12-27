@@ -371,7 +371,7 @@ class BattleEngine {
     required this.hardware,
     required List<ProgramFile> files,
     this.startFloor = 1,
-    this.singleFloor = false,
+    this.lastFloor,
     this.tower = Tower.front,
   }) : runners = [
          if (files.length == 1) ProgramRunner(files.single, hardware.cpuSpeed),
@@ -399,7 +399,10 @@ class BattleEngine {
 
   /// Floor the run starts on.
   final int startFloor;
-  final bool singleFloor;
+
+  /// The floor that ends the run once cleared, for a run that stops before
+  /// the last floor of its [tower] (the tutorial).
+  final int? lastFloor;
 
   /// The side of cyberspace this run is on.
   final Tower tower;
@@ -708,7 +711,7 @@ class BattleEngine {
           ),
         ),
       );
-      if (singleFloor || tower.isLast(floor)) {
+      if (floor == lastFloor || tower.isLast(floor)) {
         state = BattleState.cleared;
         return;
       }

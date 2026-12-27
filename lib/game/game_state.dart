@@ -644,6 +644,15 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether チップ一覧 still has to show its tutorial (the list, 強化合成 and
+  /// 解析) when it is opened.
+  bool needsChipTutorial = false;
+  void finishChipTutorial() {
+    if (!needsChipTutorial) return;
+    needsChipTutorial = false;
+    notifyListeners();
+  }
+
   /// Whether the opening story has been shown. It plays once; after that
   /// a tap on the title goes straight in (設定 can replay it).
   bool storySeen = false;
@@ -739,8 +748,7 @@ class GameState extends ChangeNotifier {
     return true;
   }
 
-  /// Adds [types] to the inventory, e.g. the chip from the first-run
-  /// tutorial's rare gacha pull.
+  /// Adds [types] to the inventory, e.g. the tutorial's practice chips.
   void grantBlocks(Iterable<BlockType> types) {
     for (final t in types) {
       _addOwned(t);
@@ -1288,6 +1296,7 @@ class GameState extends ChangeNotifier {
     'bestFloor': bestFloor,
     'bestCleared': bestCleared,
     'needsTutorial': needsTutorial,
+    'needsChipTutorial': needsChipTutorial,
     'storySeen': storySeen,
     'endingSeen': endingSeen,
     'startFloor': _startFloorOn(Tower.front),
@@ -1412,6 +1421,8 @@ class GameState extends ChangeNotifier {
     appLanguage = language;
     bestCleared = (json['bestCleared'] as int?) ?? math.max(0, bestFloor - 1);
     needsTutorial = json["needsTutorial"] == true;
+    // Saves from before this tutorial existed show it once, too.
+    needsChipTutorial = json['needsChipTutorial'] != false;
     // Saves from before these flags were kept: the opening has played on
     // every start, so it counts as seen. The ending is new, so it has not.
     storySeen = json['storySeen'] as bool? ?? true;
@@ -1540,8 +1551,8 @@ class GameState extends ChangeNotifier {
     return earned;
   }
 
-  /// Pays a run's gold a second time (報酬2倍 after an ad, or free with ad
-  /// removal). Chips are not doubled. The result screen allows it once per
+  /// Pays a run's gold a second time (報酬2倍 after an ad, or by
+  /// itself with ad removal). Chips are not doubled. The result screen allows it once per
   /// run. Returns the extra gold.
   int claimDoubleReward(RunReward reward) {
     gold += reward.gold;
