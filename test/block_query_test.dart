@@ -54,6 +54,27 @@ void main() {
       );
     });
 
+    test('the levels of one chip stay together, highest first', () {
+      final s = GameState(files: [])..inventory.clear();
+      s.inventory.addAll([
+        OwnedBlock(9001, BlockType.jab),
+        OwnedBlock(9002, BlockType.megaton),
+        OwnedBlock(9003, BlockType.worm, level: 1),
+        OwnedBlock(9004, BlockType.jab, level: 3),
+        OwnedBlock(9005, BlockType.megaton, level: 2),
+      ]);
+      for (final sort in BlockSort.values) {
+        final cards = BlockQuery(sort: sort).apply(s);
+        final jab = cards.indexOf((type: BlockType.jab, level: 3));
+        expect(cards[jab + 1], (type: BlockType.jab, level: 0));
+        final megaton = cards.indexOf((type: BlockType.megaton, level: 2));
+        expect(cards[megaton + 1], (type: BlockType.megaton, level: 0));
+        expect(cards, hasLength(5));
+      }
+      final byLevel = const BlockQuery(sort: BlockSort.levelDesc).apply(s);
+      expect(byLevel.map((c) => c.level), [3, 0, 2, 0, 1]);
+    });
+
     test('sorts by rarity, cost and count', () {
       final s = _state();
       expect(

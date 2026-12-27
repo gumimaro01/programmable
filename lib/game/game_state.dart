@@ -869,16 +869,19 @@ class GameState extends ChangeNotifier {
         );
 
   /// The copy of [t] that fusion uses up: a lowest-level copy that is not
-  /// [target], not in a file and not above [target]'s level, or null.
+  /// [target], not in a file and below [levelCapOf], or null.
   OwnedBlock? fusionMaterial(BlockType t, OwnedBlock target) =>
       _fusionMaterials(t, target).firstOrNull;
 
   /// Every copy of [t] that fusion could use up for [target], lowest first.
+  /// It may be stronger than [target] (+0 and +2 make +2), but a copy at the
+  /// highest level is never used up: it could only make another one like it.
   List<OwnedBlock> _fusionMaterials(BlockType t, OwnedBlock target) {
     final used = {for (final f in files) ...f.blockIds};
+    final cap = levelCapOf(t);
     return [
       for (final b in copiesOf(t).reversed)
-        if (b != target && !used.contains(b.id) && b.level <= target.level) b,
+        if (b != target && !used.contains(b.id) && b.level < cap) b,
     ];
   }
 
@@ -899,10 +902,10 @@ class GameState extends ChangeNotifier {
         'Only the same chip can be used as material',
       );
     }
-    if (material.level > target.level) {
+    if (material.level >= levelCapOf(material.type)) {
       return tr(
-        '強化値の高いカードは素材にできません',
-        'A chip with a higher level cannot be material',
+        '最大まで強化したカードは素材にできません',
+        'A chip at max level cannot be material',
       );
     }
     if (fileUsing(material.id) != null) {

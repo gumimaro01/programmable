@@ -198,7 +198,6 @@ void main() {
       g.fuseType(BlockType.jab); // +2, +0, +0
       expect(g.fuseCard(BlockType.jab, 0), isNull); // +2, +1
       expect(g.copiesOf(BlockType.jab).map((b) => b.level).toList(), [2, 1]);
-      expect(g.fuseCard(BlockType.jab, 1), isNotNull); // only a +2 spare
       expect(g.fuseCard(BlockType.jab, 2), isNull); // +2 uses up the +1
       expect(g.copiesOf(BlockType.jab).map((b) => b.level).toList(), [3]);
       expect(g.fuseCard(BlockType.jab, 0), isNotNull);

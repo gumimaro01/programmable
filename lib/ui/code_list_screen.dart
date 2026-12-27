@@ -152,8 +152,8 @@ class _CodeListScreenState extends State<CodeListScreen> {
       _notify(
         inUse && level < game.levelCapOf(type)
             ? tr(
-                '使用中のチップは素材にできません。同じ強化値以下の未使用チップがもう1枚必要です。',
-                'Chips in use cannot be material. You need another unused copy at the same level or lower.',
+                '使用中のチップは素材にできません。未使用の同じチップがもう1枚必要です。',
+                'Chips in use cannot be material. You need another unused copy.',
               )
             : error,
       );
