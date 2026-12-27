@@ -874,7 +874,7 @@ class GameState extends ChangeNotifier {
       _fusionMaterials(t, target).firstOrNull;
 
   /// Every copy of [t] that fusion could use up for [target], lowest first.
-  /// It may be stronger than [target] (+0 and +2 make +2), but a copy at the
+  /// It may be stronger than [target] (+0 and +2 make +3), but a copy at the
   /// highest level is never used up: it could only make another one like it.
   List<OwnedBlock> _fusionMaterials(BlockType t, OwnedBlock target) {
     final used = {for (final f in files) ...f.blockIds};
@@ -914,9 +914,10 @@ class GameState extends ChangeNotifier {
     return null;
   }
 
-  /// Levels a copy at +[level] gives when it is used up: its own level, so
-  /// that +2 and +2 make +4, and +1 for a copy at +0.
-  static int fusionGain(int level) => math.max(1, level);
+  /// Levels a copy at +[level] gives when it is used up: the number of cards
+  /// in it. A single card is +0, so +1 is two cards and +2 is three, and
+  /// together those five cards make +4.
+  static int fusionGain(int level) => level + 1;
 
   /// Uses up [material] (a duplicate of [target] not in any file) to raise
   /// [target] by [fusionGain]. Returns an error message on failure.
