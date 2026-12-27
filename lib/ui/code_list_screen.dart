@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'synthesis.dart';
 
 import 'package:flutter/material.dart';
@@ -63,6 +65,19 @@ class _CodeListScreenState extends State<CodeListScreen> {
       // The overlay cannot change while the tree is building.
       WidgetsBinding.instance.addPostFrameCallback((_) => _clear());
     }
+  }
+
+  void _setQuery(BlockQuery q) {
+    final old = _query;
+    // The keyboard comes up: a detail would leave no room for the list.
+    if (q.searching && !old.searching) _closeDetail();
+    // Every search starts at the first chip.
+    if ((q.text != old.text || q.inEffect != old.inEffect) &&
+        _scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+    setState(() => _query = q);
+    GameScope.of(context).setListSort(q.sort);
   }
 
   /// Whether [card] can be analyzed; says why not if it cannot.
@@ -159,6 +174,8 @@ class _CodeListScreenState extends State<CodeListScreen> {
       if (!_query.matches(game, fused)) {
         _query = _query.copyWith(freeOnly: false);
       }
+      // Its new level may not fit the searched text (威力18).
+      if (!_query.matches(game, fused)) _query = _query.searchClosed();
     });
     _scrollToFused();
     await showFusionResult(context, game, type, level, count);
@@ -240,227 +257,252 @@ class _CodeListScreenState extends State<CodeListScreen> {
     final cards = query.apply(game);
     final selected = _selected;
     final picks = _picks;
-    final list = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ScreenHeader(
-          title: tr('チップ一覧', 'Chips'),
-          help: [
-            Tip(
-              'block-filter',
-              tr('絞り込み', 'Filter'),
-              tr(
-                '種類、レア度、未使用の条件で探せます。チップをタップして詳細・強化・解析を確認できます。',
-                'Search by type, rarity or unused. Tap a chip for details, level-ups and analysis.',
-              ),
-            ),
-            Tip(
-              'block-sort',
-              tr('並び替え', 'Sort'),
-              tr(
-                '標準はカテゴリごとに入手した順です。レア度やコスト順にも変更できます。',
-                'By default, chips are grouped by category in the order you got them. You can also sort by rarity or cost.',
-              ),
-            ),
-            Tip(
-              'synthesize',
-              tr('合成', 'Synthesize'),
-              tr(
-                '使っていないチップを解析し、同じレア度の欠片5個で上位チップに合成します。',
-                'Analyze chips you are not using. 5 fragments of the same rarity synthesize a higher chip.',
-              ),
-            ),
-            Tip(
-              'bulk-analyze',
-              tr('一括解析', 'Bulk analysis'),
-              tr(
-                'チップをタップして選び、−と+で枚数を決めて、何種類でもまとめて解析できます。',
-                'Tap chips to pick them, set how many with − and +, and analyze them all at once.',
-              ),
-            ),
-            Tip(
-              'archive',
-              tr('図鑑', 'Archive'),
-              tr(
-                '登録済みチップを確認して、同レアの欠片で複製できます。',
-                'Check registered chips and copy them with fragments of the same rarity.',
-              ),
-            ),
-          ],
-          trailing: tr(
-            '所持 ${game.inventory.length}個',
-            'Owned ${game.inventory.length}',
-          ),
-          action: TextButton.icon(
-            key: const Key('archive'),
-            icon: const Icon(Icons.menu_book, size: 18),
-            label: Text(tr('図鑑', 'Archive')),
-            onPressed: () {
-              _closeDetail();
-              Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const ChipArchive()));
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: BlockQueryBar(
-                    query: query,
-                    onChanged: (q) {
-                      setState(() => _query = q);
-                      game.setListSort(q.sort);
-                    },
-                  ),
+    final list = LayoutBuilder(
+      builder: (context, area) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ScreenHeader(
+            title: tr('チップ一覧', 'Chips'),
+            help: [
+              Tip(
+                'block-filter',
+                tr('絞り込み', 'Filter'),
+                tr(
+                  '種類、レア度、未使用の条件で探せます。チップをタップして詳細・強化・解析を確認できます。',
+                  'Search by type, rarity or unused. Tap a chip for details, level-ups and analysis.',
                 ),
               ),
-              const SizedBox(width: 6),
-              if (picks != null)
-                OutlinedButton(
-                  key: const Key('bulk-cancel'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                  ),
-                  onPressed: () => setState(() => _picks = null),
-                  child: Text(tr('やめる', 'Cancel')),
-                )
-              else ...[
-                OutlinedButton(
-                  key: const Key('bulk-analyze'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                  ),
-                  onPressed: () {
-                    _closeDetail();
-                    setState(() => _picks = BulkPicks());
-                  },
-                  child: Text(tr('一括解析', 'Analyze')),
+              Tip(
+                'block-sort',
+                tr('並び替え', 'Sort'),
+                tr(
+                  '標準はカテゴリごとに入手した順です。レア度やコスト順にも変更できます。',
+                  'By default, chips are grouped by category in the order you got them. You can also sort by rarity or cost.',
                 ),
-                const SizedBox(width: 6),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                  ),
-                  icon: const Icon(Icons.auto_awesome, size: 16),
-                  key: const Key('synthesize'),
-                  label: Text(tr('合成', 'Synthesize')),
-                  onPressed: () {
-                    _closeDetail();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const SynthesisScreen(),
-                      ),
-                    );
-                  },
+              ),
+              Tip(
+                'block-search',
+                tr('検索', 'Search'),
+                tr(
+                  '入力した文字でチップを探せます。右のボタンで、名前と効果のどちらから探すかを切り替えます。',
+                  'Finds chips by the text you type. The button on the right switches between names and effects.',
                 ),
-              ],
+              ),
+              Tip(
+                'synthesize',
+                tr('合成', 'Synthesize'),
+                tr(
+                  '使っていないチップを解析し、同じレア度の欠片5個で上位チップに合成します。',
+                  'Analyze chips you are not using. 5 fragments of the same rarity synthesize a higher chip.',
+                ),
+              ),
+              Tip(
+                'bulk-analyze',
+                tr('一括解析', 'Bulk analysis'),
+                tr(
+                  'チップをタップして選び、−と+で枚数を決めて、何種類でもまとめて解析できます。',
+                  'Tap chips to pick them, set how many with − and +, and analyze them all at once.',
+                ),
+              ),
+              Tip(
+                'archive',
+                tr('図鑑', 'Archive'),
+                tr(
+                  '登録済みチップを確認して、同レアの欠片で複製できます。',
+                  'Check registered chips and copy them with fragments of the same rarity.',
+                ),
+              ),
             ],
+            trailing: tr(
+              '所持 ${game.inventory.length}個',
+              'Owned ${game.inventory.length}',
+            ),
+            action: TextButton.icon(
+              key: const Key('archive'),
+              icon: const Icon(Icons.menu_book, size: 18),
+              label: Text(tr('図鑑', 'Archive')),
+              onPressed: () {
+                _closeDetail();
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const ChipArchive()));
+              },
+            ),
           ),
-        ),
-        if (picks != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            // One line on tablets, two on phones.
             child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 6,
               children: [
-                TextButton(
-                  key: const Key('bulk-spares'),
-                  onPressed: () {
-                    Sound.fx(Sfx.toggle);
-                    setState(() => picks.pickSpares(game, cards));
-                  },
-                  child: Text(tr('1枚残して余りを選択', 'Pick spares, keep one each')),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: BlockQueryBar(query: query, onChanged: _setQuery),
                 ),
-                TextButton(
-                  key: const Key('bulk-clear'),
-                  onPressed: picks.isEmpty ? null : () => setState(picks.clear),
-                  child: Text(tr('選択をクリア', 'Clear')),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (picks != null)
+                      OutlinedButton(
+                        key: const Key('bulk-cancel'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        onPressed: () => setState(() => _picks = null),
+                        child: Text(tr('やめる', 'Cancel')),
+                      )
+                    else ...[
+                      OutlinedButton(
+                        key: const Key('bulk-analyze'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        onPressed: () {
+                          _closeDetail();
+                          setState(() => _picks = BulkPicks());
+                        },
+                        child: Text(tr('一括解析', 'Analyze')),
+                      ),
+                      const SizedBox(width: 6),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        icon: const Icon(Icons.auto_awesome, size: 16),
+                        key: const Key('synthesize'),
+                        label: Text(tr('合成', 'Synthesize')),
+                        onPressed: () {
+                          _closeDetail();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const SynthesisScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
           ),
-        Expanded(
-          child: cards.isEmpty
-              ? Center(
-                  child: Text(
-                    game.cardKinds.isEmpty
-                        ? tr('チップがありません', 'No chips')
-                        : tr('条件に合うチップがありません', 'No chips match'),
-                    style: TextStyle(color: p.muted),
-                  ),
-                )
-              : LayoutBuilder(
-                  builder: (context, box) => ListView(
-                    controller: _scroll,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    children: [
-                      for (final category in BlockCategory.values)
-                        if (cards.any((c) => c.type.category == category)) ...[
-                          CategoryBar(
-                            category,
-                            count: cards
-                                .where((c) => c.type.category == category)
-                                .length,
-                          ),
-                          GridView.count(
-                            shrinkWrap: true,
-                            primary: false,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: EdgeInsets.zero,
-                            crossAxisCount: columnsFor(
-                              box.maxWidth - 16,
-                              itemWidth: chipCardWidth,
-                              gap: 5,
-                              min: 4,
-                            ),
-                            mainAxisSpacing: 5,
-                            crossAxisSpacing: 5,
-                            childAspectRatio: 0.68,
-                            children: [
-                              for (final c in cards.where(
-                                (c) => c.type.category == category,
-                              ))
-                                KeyedSubtree(
-                                  key: c == _fused ? _fusedKey : null,
-                                  child: _card(game, c),
-                                ),
-                            ],
-                          ),
-                        ],
-                    ],
-                  ),
-                ),
-        ),
-        if (picks != null)
-          BulkAnalyzeBar(picks: picks, onAnalyze: () => _analyzePicks(game)),
-        if (selected != null &&
-            game.ownedCountAt(selected.type, selected.level) > 0)
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * .43,
+          if (query.searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: BlockSearchBox(query: query, onChanged: _setQuery),
             ),
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: _Detail(
-                  onClose: () {
-                    setState(() => _selected = null);
-                    PracticeScope.done(context, 'training-detail');
-                  },
-                  type: selected.type,
-                  level: selected.level,
-                  game: game,
-                  onAnalyze: () => _analyze(game, selected),
-                  onFuse: () => _fuse(game, selected),
+          if (picks != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Wrap(
+                children: [
+                  TextButton(
+                    key: const Key('bulk-spares'),
+                    onPressed: () {
+                      Sound.fx(Sfx.toggle);
+                      setState(() => picks.pickSpares(game, cards));
+                    },
+                    child: Text(tr('1枚残して余りを選択', 'Pick spares, keep one each')),
+                  ),
+                  TextButton(
+                    key: const Key('bulk-clear'),
+                    onPressed: picks.isEmpty
+                        ? null
+                        : () => setState(picks.clear),
+                    child: Text(tr('選択をクリア', 'Clear')),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: cards.isEmpty
+                ? Center(
+                    child: Text(
+                      game.cardKinds.isEmpty
+                          ? tr('チップがありません', 'No chips')
+                          : tr('条件に合うチップがありません', 'No chips match'),
+                      style: TextStyle(color: p.muted),
+                    ),
+                  )
+                : LayoutBuilder(
+                    builder: (context, box) => ListView(
+                      controller: _scroll,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      children: [
+                        for (final category in BlockCategory.values)
+                          if (cards.any(
+                            (c) => c.type.category == category,
+                          )) ...[
+                            CategoryBar(
+                              category,
+                              count: cards
+                                  .where((c) => c.type.category == category)
+                                  .length,
+                            ),
+                            GridView.count(
+                              shrinkWrap: true,
+                              primary: false,
+                              physics: const NeverScrollableScrollPhysics(),
+                              padding: EdgeInsets.zero,
+                              crossAxisCount: columnsFor(
+                                box.maxWidth - 16,
+                                itemWidth: chipCardWidth,
+                                gap: 5,
+                                min: 4,
+                              ),
+                              mainAxisSpacing: 5,
+                              crossAxisSpacing: 5,
+                              childAspectRatio: 0.68,
+                              children: [
+                                for (final c in cards.where(
+                                  (c) => c.type.category == category,
+                                ))
+                                  KeyedSubtree(
+                                    key: c == _fused ? _fusedKey : null,
+                                    child: _card(game, c),
+                                  ),
+                              ],
+                            ),
+                          ],
+                      ],
+                    ),
+                  ),
+          ),
+          if (picks != null)
+            BulkAnalyzeBar(picks: picks, onAnalyze: () => _analyzePicks(game)),
+          if (selected != null &&
+              game.ownedCountAt(selected.type, selected.level) > 0)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                // With the search box open, the keyboard can take half of the
+                // screen: the bars above the list and a bit of it stay.
+                maxHeight: math.min(
+                  MediaQuery.sizeOf(context).height * .43,
+                  query.searching
+                      ? math.max(0, area.maxHeight - 260)
+                      : double.infinity,
+                ),
+              ),
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: _Detail(
+                    onClose: () {
+                      setState(() => _selected = null);
+                      PracticeScope.done(context, 'training-detail');
+                    },
+                    type: selected.type,
+                    level: selected.level,
+                    game: game,
+                    onAnalyze: () => _analyze(game, selected),
+                    onFuse: () => _fuse(game, selected),
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
     // The system's back button leaves the picking first.
     return PopScope<void>(

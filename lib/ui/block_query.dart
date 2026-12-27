@@ -8,8 +8,22 @@ import '../l10n/l10n.dart';
 
 export '../game/catalog.dart' show BlockSort;
 
-/// Filter and sort of the owned blocks. Empty sets mean "every category"
-/// and "every rarity".
+/// [s] in the form searches compare: upper and lower case, full-width and
+/// ASCII letters, and hiragana and katakana all count as the same.
+String _searchForm(String s) => String.fromCharCodes([
+  for (final c in s.toLowerCase().runes)
+    if (c == 0x3000)
+      0x20 // full-width space
+    else if (c >= 0xff01 && c <= 0xff5e)
+      c - 0xfee0
+    else if (c >= 0x3041 && c <= 0x3096)
+      c + 0x60
+    else
+      c,
+]).toLowerCase();
+
+/// Search, filter and sort of the owned blocks. Empty sets mean "every
+/// category" and "every rarity".
 @immutable
 class BlockQuery {
   const BlockQuery({
@@ -17,6 +31,9 @@ class BlockQuery {
     this.rarities = const {},
     this.freeOnly = false,
     this.sort = BlockSort.standard,
+    this.searching = false,
+    this.text = '',
+    this.inEffect = false,
   });
 
   final Set<BlockCategory> categories;
@@ -25,6 +42,15 @@ class BlockQuery {
   /// Only cards with a copy not used by any file.
   final bool freeOnly;
   final BlockSort sort;
+
+  /// Whether the search box is open.
+  final bool searching;
+
+  /// What is typed into the search box. Several words must all be found.
+  final String text;
+
+  /// Search the effect texts instead of the names.
+  final bool inEffect;
 
   /// How many filter conditions are on (shown on the フィルタ button).
   int get activeFilters =>
@@ -35,15 +61,41 @@ class BlockQuery {
     Set<Rarity>? rarities,
     bool? freeOnly,
     BlockSort? sort,
+    bool? searching,
+    String? text,
+    bool? inEffect,
   }) => BlockQuery(
     categories: categories ?? this.categories,
     rarities: rarities ?? this.rarities,
     freeOnly: freeOnly ?? this.freeOnly,
     sort: sort ?? this.sort,
+    searching: searching ?? this.searching,
+    text: text ?? this.text,
+    inEffect: inEffect ?? this.inEffect,
   );
 
-  /// The query with every filter off and the same sort.
-  BlockQuery cleared() => BlockQuery(sort: sort);
+  /// The query with every filter off and the same search and sort.
+  BlockQuery cleared() =>
+      copyWith(categories: const {}, rarities: const {}, freeOnly: false);
+
+  /// The query with the search box closed. That also ends the search, so
+  /// that no chip is hidden by a text that is not on screen.
+  BlockQuery searchClosed() => copyWith(searching: false, text: '');
+
+  /// Whether the chip has every word of [text] in its name, or in what the
+  /// chip cards say about its effect. The finer points behind 詳細説明 are
+  /// left out: the combo rule there is the same for all multi-hit chips.
+  bool _found(CardKind c) {
+    final words = _searchForm(text).split(' ').where((w) => w.isNotEmpty);
+    if (words.isEmpty) return true;
+    final (:type, :level) = c;
+    final target = _searchForm(
+      inEffect
+          ? '${blockDescription(type, level)}\n${blockSummary(type, level)}'
+          : blockName(type, level),
+    );
+    return words.every(target.contains);
+  }
 
   /// With [file] (the program being edited), a card is free when a copy
   /// can still go into that file; otherwise when a copy is in no file.
@@ -54,7 +106,8 @@ class BlockQuery {
           (file == null
                   ? game.freeCountAt(c.type, c.level)
                   : game.placeableCount(file, c.type, level: c.level)) >
-              0);
+              0) &&
+      _found(c);
 
   /// [game]'s cards (each block and fusion level once), filtered and sorted.
   List<CardKind> apply(GameState game, {SavedFile? file}) {
@@ -98,8 +151,9 @@ class BlockQuery {
   }
 }
 
-/// The 「フィルタ」 and 「並び替え」 buttons. Each opens a bottom sheet;
-/// changes apply right away.
+/// The 「フィルタ」, 「並び替え」 and 「検索」 buttons. The first two open a
+/// bottom sheet, the last one a [BlockSearchBox], which the screen shows
+/// while [BlockQuery.searching]. Changes apply right away.
 class BlockQueryBar extends StatelessWidget {
   const BlockQueryBar({
     super.key,
@@ -123,31 +177,43 @@ class BlockQueryBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       textStyle: const TextStyle(fontFamily: appFont, fontSize: Fs.body),
     );
+    final active = style.copyWith(
+      side: WidgetStatePropertyAll(
+        BorderSide(color: p.accent, width: p.border),
+      ),
+    );
+    final gap = SizedBox(width: compact ? 6 : 8);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         OutlinedButton.icon(
           key: const Key('block-filter'),
-          style: n > 0
-              ? style.copyWith(
-                  side: WidgetStatePropertyAll(
-                    BorderSide(color: p.accent, width: p.border),
-                  ),
-                )
-              : style,
+          style: n > 0 ? active : style,
           icon: const Icon(Icons.filter_list, size: 18),
           label: Text(
             n > 0 ? tr('フィルタ($n)', 'Filter ($n)') : tr('フィルタ', 'Filter'),
           ),
           onPressed: () => _openFilter(context),
         ),
-        const SizedBox(width: 8),
+        gap,
         OutlinedButton.icon(
           key: const Key('block-sort'),
           style: style,
           icon: const Icon(Icons.sort, size: 18),
           label: Text(tr('並び替え', 'Sort')),
           onPressed: () => _openSort(context),
+        ),
+        gap,
+        OutlinedButton.icon(
+          key: const Key('block-search'),
+          style: query.searching ? active : style,
+          icon: const Icon(Icons.search, size: 18),
+          label: Text(tr('検索', 'Search')),
+          onPressed: () => onChanged(
+            query.searching
+                ? query.searchClosed()
+                : query.copyWith(searching: true),
+          ),
         ),
       ],
     );
@@ -268,6 +334,98 @@ class BlockQueryBar extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// The search box under the [BlockQueryBar], with the button that switches
+/// between searching names and effects at its right.
+class BlockSearchBox extends StatefulWidget {
+  const BlockSearchBox({
+    super.key,
+    required this.query,
+    required this.onChanged,
+  });
+
+  static const double height = 44;
+
+  final BlockQuery query;
+  final ValueChanged<BlockQuery> onChanged;
+
+  @override
+  State<BlockSearchBox> createState() => _BlockSearchBoxState();
+}
+
+class _BlockSearchBoxState extends State<BlockSearchBox> {
+  late final _text = TextEditingController(text: widget.query.text);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.query;
+    return SizedBox(
+      height: BlockSearchBox.height,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: TextField(
+              key: const Key('search-field'),
+              controller: _text,
+              autofocus: true,
+              autocorrect: false,
+              textInputAction: TextInputAction.search,
+              textAlignVertical: TextAlignVertical.center,
+              style: const TextStyle(fontSize: Fs.body),
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                hintText: q.inEffect
+                    ? tr('効果の文で検索', 'Search effects')
+                    : tr('チップ名で検索', 'Search names'),
+                suffixIcon: q.text.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const Key('search-clear'),
+                        tooltip: tr('クリア', 'Clear'),
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _text.clear();
+                          widget.onChanged(q.copyWith(text: ''));
+                        },
+                      ),
+              ),
+              onChanged: (v) => widget.onChanged(q.copyWith(text: v)),
+              // The keyboard makes room for the chips as soon as they, or
+              // anything else, are touched.
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Counts as part of the field: the keyboard stays.
+          TextFieldTapRegion(
+            child: OutlinedButton.icon(
+              key: const Key('search-mode'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(
+                  fontFamily: appFont,
+                  fontSize: Fs.body,
+                ),
+              ),
+              icon: const Icon(Icons.swap_horiz, size: 18),
+              label: Text(q.inEffect ? tr('効果', 'Effect') : tr('名前', 'Name')),
+              onPressed: () =>
+                  widget.onChanged(q.copyWith(inEffect: !q.inEffect)),
+            ),
+          ),
+        ],
       ),
     );
   }
