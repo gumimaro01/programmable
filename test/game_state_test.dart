@@ -432,6 +432,15 @@ void main() {
       }
     });
 
+    test('double gold doubles the run gold, and an ad doubles it again', () {
+      final s = emptyState(gold: 0)..setDoubleGold(true);
+      final reward = s.recordRun(12);
+      expect(reward.gold, goldForRun(1, 11) * 2);
+      expect(s.gold, reward.gold);
+      s.claimDoubleReward(reward);
+      expect(s.gold, goldForRun(1, 11) * 4);
+    });
+
     test('double reward pays the run gold again, not chips', () {
       final s = emptyState(gold: 0);
       final reward = s.recordRun(101);

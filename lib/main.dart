@@ -9,6 +9,7 @@ import 'audio/sound_backend.dart';
 import 'game/game_state.dart';
 import 'game/save_store.dart';
 import 'services/admob_ad_service.dart';
+import 'services/purchase_service.dart';
 import 'services/services.dart';
 import 'ui/home_shell.dart';
 import 'ui/opening_screen.dart';
@@ -37,10 +38,14 @@ Future<void> main() async {
   // screen. Players without ads are not asked.
   final ads = services.ads;
   if (ads is AdMobAdService && !state.adsRemoved) unawaited(ads.start());
-  // Ad removal follows the store (refunds, purchases on another device
-  // with the same store account). Unknown keeps the saved value.
-  final removed = await services.purchases.removeAdsActive();
-  if (removed != null) state.setAdsRemoved(removed);
+  // Purchases follow the store (refunds, purchases on another device with
+  // the same store account). Unknown keeps the saved values.
+  final owned = await services.purchases.active();
+  if (owned != null) {
+    state
+      ..setAdsRemoved(owned.contains(StoreItem.removeAds))
+      ..setDoubleGold(owned.contains(StoreItem.doubleGold));
+  }
 }
 
 class ProgrammableApp extends StatelessWidget {

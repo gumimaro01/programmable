@@ -197,30 +197,36 @@ void main() {
       ..remove('chips')
       ..remove('ads')
       ..remove('adsRemoved')
+      ..remove('doubleGold')
       ..remove('transfer')
       ..['version'] = 1
       ..['energy'] = 15;
     final l = GameState()..restore(json);
     expect(l.chips, 15);
     expect(l.adsRemoved, isFalse);
+    expect(l.doubleGold, isFalse);
     expect(l.pendingTransferId, isNull);
   });
 
-  test('ad removal and the transfer lock survive save and load', () {
+  test('purchases and the transfer lock survive save and load', () {
     final s = GameState()
       ..setAdsRemoved(true)
+      ..setDoubleGold(true)
       ..beginTransfer('ABCD-EFGH-JKMN-PQRS');
     final l = roundTrip(s);
     expect(l.adsRemoved, isTrue);
+    expect(l.doubleGold, isTrue);
     expect(l.pendingTransferId, 'ABCD-EFGH-JKMN-PQRS');
   });
 
-  test('transfer data leaves out ad removal and the lock', () {
+  test('transfer data leaves out purchases and the lock', () {
     final s = GameState()
       ..setAdsRemoved(true)
+      ..setDoubleGold(true)
       ..beginTransfer('ABCD-EFGH-JKMN-PQRS');
     final json = s.toJson(forTransfer: true);
     expect(json.containsKey('adsRemoved'), isFalse);
+    expect(json.containsKey('doubleGold'), isFalse);
     expect(json.containsKey('transfer'), isFalse);
   });
 }

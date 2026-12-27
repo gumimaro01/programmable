@@ -30,6 +30,7 @@ class ResultScreen extends StatefulWidget {
     this.tower = Tower.front,
     this.unlocks = const [],
     this.goldEarned,
+    this.goldFactor = 1,
     this.chipsEarned,
     this.chipDrops = const [],
     this.onRunEnd,
@@ -49,6 +50,9 @@ class ResultScreen extends StatefulWidget {
   /// What this run opened up, told in a popup each once the screen is in.
   final List<Unlock> unlocks;
   final int? goldEarned;
+
+  /// What the double gold purchase multiplied [goldEarned] by.
+  final int goldFactor;
 
   /// Chips from first big boss clears; shown only when above zero.
   final int? chipsEarned;
@@ -185,6 +189,8 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
     final floorReached = widget.floorReached;
     final state = widget.state;
     final goldEarned = widget.goldEarned;
+    // [goldEarned] already has the double gold purchase in it.
+    final goldTimes = widget.goldFactor * (_doubled ? 2 : 1);
     final chipsEarned = widget.chipsEarned;
     final reason = switch (state) {
       BattleState.timeOver => tr('タイムオーバー', 'Time Over'),
@@ -274,7 +280,9 @@ class _ResultScreenState extends State<ResultScreen> with MusicZone {
                           PriceLabel(
                             _doubled ? goldEarned * 2 : goldEarned,
                             reward: true,
-                            prefix: _doubled ? tr('2倍', 'x2') : '',
+                            prefix: goldTimes > 1
+                                ? tr('$goldTimes倍', 'x$goldTimes')
+                                : '',
                           ),
                         ),
                         if (goldEarned > 0 && !_doubled) ...[

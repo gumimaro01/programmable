@@ -20,17 +20,31 @@ const _onGold = Color(0xff101629);
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
 
-  static Future<void> buyRemoveAds(BuildContext context, GameState game) async {
+  static String _name(StoreItem item) => switch (item) {
+    StoreItem.removeAds => tr('広告除去', 'Remove Ads'),
+    StoreItem.doubleGold => tr('獲得ゴールド2倍', 'Double Gold'),
+  };
+
+  static void _grant(GameState game, StoreItem item) => switch (item) {
+    StoreItem.removeAds => game.setAdsRemoved(true),
+    StoreItem.doubleGold => game.setDoubleGold(true),
+  };
+
+  static Future<void> buy(
+    BuildContext context,
+    GameState game,
+    StoreItem item,
+  ) async {
     final store = ServicesScope.of(context).purchases;
-    final bought = await store.buyRemoveAds();
-    if (bought) game.setAdsRemoved(true);
+    final bought = await store.buy(item);
+    if (bought) _grant(game, item);
     Sound.fx(bought ? Sfx.buy : Sfx.error);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           bought
-              ? tr('広告除去を購入しました', 'Ad removal purchased')
+              ? tr('${_name(item)}を購入しました', '${_name(item)} purchased')
               : tr('購入できませんでした', 'Purchase failed'),
         ),
       ),
@@ -42,15 +56,20 @@ class ShopScreen extends StatelessWidget {
     GameState game,
   ) async {
     final store = ServicesScope.of(context).purchases;
-    final owned = await store.restoreRemoveAds();
-    if (owned) game.setAdsRemoved(true);
-    Sound.fx(owned ? Sfx.reward : Sfx.error);
+    final owned = await store.restore();
+    for (final item in owned) {
+      _grant(game, item);
+    }
+    Sound.fx(owned.isNotEmpty ? Sfx.reward : Sfx.error);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          owned
-              ? tr('広告除去を復元しました', 'Ad removal restored')
+          owned.isNotEmpty
+              ? tr(
+                  '${owned.map(_name).join('・')}を復元しました',
+                  '${owned.map(_name).join(', ')} restored',
+                )
               : tr('復元できる購入はありませんでした', 'No purchases to restore'),
         ),
       ),
@@ -183,14 +202,36 @@ class ShopScreen extends StatelessWidget {
                         'The ad banner is gone, and ad rewards come without ads',
                       )
                     : tr(
-                        '${PurchaseService.removeAdsPriceLabel}（買い切り）'
+                        '${StoreItem.removeAds.priceLabel}（買い切り）'
                             '広告バーを消し、広告の報酬を広告なしで受け取れます',
-                        '${PurchaseService.removeAdsPriceLabel} (one-time). '
+                        '${StoreItem.removeAds.priceLabel} (one-time). '
                             'Removes the ad banner and gives ad rewards without ads',
                       ),
                 onTap: game.adsRemoved
                     ? null
-                    : () => buyRemoveAds(context, game),
+                    : () => buy(context, game, StoreItem.removeAds),
+              ),
+              const SizedBox(height: 8),
+              _ShopItem(
+                key: const Key('shop-double-gold'),
+                item: ShopArt.doubleGold,
+                title: game.doubleGold
+                    ? tr('獲得ゴールド2倍（購入済み）', 'Double Gold (purchased)')
+                    : tr('獲得ゴールド2倍', 'Double Gold'),
+                subtitle: game.doubleGold
+                    ? tr(
+                        'ダイブとデイリーボーナスのゴールドがずっと2倍になります',
+                        'Gold from dives and the daily bonus is doubled for good',
+                      )
+                    : tr(
+                        '${StoreItem.doubleGold.priceLabel}（買い切り）'
+                            'ダイブとデイリーボーナスのゴールドがずっと2倍になります',
+                        '${StoreItem.doubleGold.priceLabel} (one-time). '
+                            'Doubles gold from dives and the daily bonus for good',
+                      ),
+                onTap: game.doubleGold
+                    ? null
+                    : () => buy(context, game, StoreItem.doubleGold),
               ),
               const SizedBox(height: 4),
               Align(
@@ -202,10 +243,10 @@ class ShopScreen extends StatelessWidget {
               ),
               Text(
                 tr(
-                  '広告除去は同じ Apple ID／Google アカウントの「購入を復元」で戻せます。'
+                  '購入したものは同じ Apple ID／Google アカウントの「購入を復元」で戻せます。'
                       'iPhone と Android の間では引き継げません。',
-                  'Ad removal comes back with "Restore purchases" on the same Apple ID / '
-                      'Google account. It cannot move between iPhone and Android.',
+                  'Purchases come back with "Restore purchases" on the same Apple ID / '
+                      'Google account. They cannot move between iPhone and Android.',
                 ),
                 style: TextStyle(fontSize: Fs.caption, color: p.muted),
               ),
