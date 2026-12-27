@@ -25,6 +25,14 @@ import '../l10n/l10n.dart';
 const double programRowHeight = 58;
 const double _rowGap = 6;
 const int visibleProgramRows = 5;
+const double _rowsHeight =
+    programRowHeight * visibleProgramRows + _rowGap * (visibleProgramRows - 1);
+
+/// Space above the rows inside their case.
+const double _caseTop = 5;
+
+/// What the search box adds to the height of the owned chips' panel.
+const double _searchExtent = BlockSearchBox.height + 8;
 
 /// A placed block being dragged, by its id: its position can change while it
 /// is in the air (undo with another finger).
@@ -182,10 +190,11 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
       gpuPower: hw.gpuPower,
     );
     return Scaffold(
-      // The rename dialog's keyboard should not squash the editor.
+      // The rename dialog's keyboard should not squash the editor; the
+      // search box's one has to leave room for the box and the chips.
       resizeToAvoidBottomInset: false,
-      body: SafeArea(
-        bottom: false,
+      body: _AboveKeyboard(
+        enabled: _query.searching,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -279,25 +288,35 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
                 builder: (context, box) {
                   // One target for the rows and the owned chips: the rows
                   // also take a chip held a little below them.
-                  // Keep a full drag source visible on short screens.
+                  // Keep a full drag source visible on short screens. The
+                  // search box takes its height from the rows, so the panel
+                  // grows upward. Rows too low to be of use make way.
+                  final rowsHeight =
+                      math.min(_rowsHeight + _caseTop, box.maxHeight - 160) -
+                      (_query.searching ? _searchExtent : 0);
+                  final showRows = !_query.searching || rowsHeight >= 40;
                   final column = Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: math.max(0.0, box.maxHeight - 160),
-                        ),
-                        child: DeviceCase(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 5),
-                            child: _ProgramRows(
-                              key: _rowsKey,
-                              game: game,
-                              file: file,
-                              boosts: game.boostTotalsOn
-                                  ? rowBoosts(game.toProgram(file))
-                                  : const [],
-                              onRemove: (id) => _remove(game, id),
+                      Visibility(
+                        visible: showRows,
+                        maintainState: true,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: math.max(0.0, rowsHeight),
+                          ),
+                          child: DeviceCase(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: _caseTop),
+                              child: _ProgramRows(
+                                key: _rowsKey,
+                                game: game,
+                                file: file,
+                                boosts: game.boostTotalsOn
+                                    ? rowBoosts(game.toProgram(file))
+                                    : const [],
+                                onRemove: (id) => _remove(game, id),
+                              ),
                             ),
                           ),
                         ),
@@ -458,6 +477,27 @@ class _ProgramEditScreenState extends State<ProgramEditScreen> {
       ),
     );
   }
+}
+
+/// The safe area of the editor. While [enabled] it also ends above the
+/// on-screen keyboard. The banner below the editor is behind the keyboard, so
+/// only the part of the keyboard that reaches past it counts.
+class _AboveKeyboard extends StatelessWidget {
+  const _AboveKeyboard({required this.enabled, required this.child});
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final below = MediaQuery.sizeOf(context).height - box.maxHeight;
+      final covered = MediaQuery.viewInsetsOf(context).bottom - below;
+      return Padding(
+        padding: EdgeInsets.only(bottom: enabled ? math.max(0, covered) : 0),
+        child: SafeArea(bottom: false, child: child),
+      );
+    },
+  );
 }
 
 /// One row per SSD slot: the placed blocks, then empty slots. Five rows
@@ -629,11 +669,8 @@ class _ProgramRowsState extends State<_ProgramRows>
 
   @override
   Widget build(BuildContext context) {
-    const height =
-        programRowHeight * visibleProgramRows +
-        _rowGap * (visibleProgramRows - 1);
     return SizedBox(
-      height: height,
+      height: _rowsHeight,
       child: ListView.builder(
         key: const Key('program-rows'),
         controller: _scroll,
@@ -1160,12 +1197,18 @@ class _OwnedPanel extends StatelessWidget {
               ),
             ],
           ),
+          if (query.searching) ...[
+            const SizedBox(height: 8),
+            BlockSearchBox(query: query, onChanged: onQuery),
+          ],
           const SizedBox(height: 8),
           Expanded(
             child: kinds.isEmpty
                 ? Center(
                     child: Text(
-                      tr('チップがありません', 'No chips'),
+                      game.cardKinds.isEmpty
+                          ? tr('チップがありません', 'No chips')
+                          : tr('条件に合うチップがありません', 'No chips match'),
                       style: TextStyle(fontSize: Fs.caption, color: p.muted),
                     ),
                   )
@@ -1194,20 +1237,24 @@ class _OwnedPanel extends StatelessWidget {
                             box.maxHeight,
                             rows * _chipHeight + (rows - 1) * _gap,
                           ),
-                          child: GridView(
-                            key: const Key('owned-blocks'),
-                            scrollDirection: Axis.horizontal,
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: rows,
-                                  mainAxisSpacing: _gap,
-                                  crossAxisSpacing: _gap,
-                                  mainAxisExtent: _chipWidth,
-                                ),
-                            children: [
-                              // Each fusion level is its own card.
-                              for (final c in kinds) _draggable(context, c),
-                            ],
+                          // Every search starts at the first chip.
+                          child: KeyedSubtree(
+                            key: ValueKey((query.text, query.inEffect)),
+                            child: GridView(
+                              key: const Key('owned-blocks'),
+                              scrollDirection: Axis.horizontal,
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: rows,
+                                    mainAxisSpacing: _gap,
+                                    crossAxisSpacing: _gap,
+                                    mainAxisExtent: _chipWidth,
+                                  ),
+                              children: [
+                                // Each fusion level is its own card.
+                                for (final c in kinds) _draggable(context, c),
+                              ],
+                            ),
                           ),
                         ),
                       );
