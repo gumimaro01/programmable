@@ -6,6 +6,7 @@ import 'package:programmable/battle/blocks.dart';
 import 'package:programmable/game/catalog.dart';
 import 'package:programmable/ui/chip_card.dart';
 import 'package:programmable/ui/hacking_screen.dart';
+import 'package:programmable/ui/theme.dart';
 
 void main() {
   test('rarer pulls run longer hacking code', () {
@@ -43,21 +44,47 @@ void main() {
     expect(find.textContaining('ACCESS GRANTED'), findsOneWidget);
   });
 
-  test('rarer pulls turn the code their colour earlier', () {
-    var last = 1.0;
-    for (final r in Rarity.values) {
-      final total = hackLinesByRarity[r]!;
-      final from = hackColorFrom(r);
-      expect(from, lessThanOrEqualTo(total - 2));
-      final share = (total - from) / total;
-      if (r != Rarity.c) expect(1 - share, lessThan(last));
-      last = 1 - share;
+  test('the code climbs from C to the best rarity one step at a time', () {
+    for (final best in Rarity.values) {
+      final lines = hackingScript(best, seed: 1);
+      final steps = [
+        for (var i = 0; i < lines.length; i++) hackRarityAt(best, i),
+      ];
+      expect(steps.first, Rarity.c);
+      expect(steps.toSet().toList(), Rarity.values.take(best.index + 1));
+      for (var i = 1; i < steps.length; i++) {
+        final up = steps[i].index - steps[i - 1].index;
+        expect(up, anyOf(0, 1), reason: '${best.label} line $i');
+        expect(
+          lines[i].contains('${steps[i].label}-class signal'),
+          up == 1,
+          reason: '${best.label} line $i',
+        );
+      }
+      // The closing lines are in the best rarity's colour.
+      expect(steps[steps.length - 2], best);
+      expect(lines[lines.length - 2], contains('decrypt'));
     }
-    expect(hackColorFrom(Rarity.c), hackLinesByRarity[Rarity.c]! - 2);
-    expect(
-      hackingScript(Rarity.xr, seed: 1)[hackColorFrom(Rarity.xr)],
-      contains('XR-class signal'),
+  });
+
+  testWidgets('the screen changes colour through every rarity', (tester) async {
+    final xr = BlockType.values.firstWhere((t) => rarityOf(t) == Rarity.xr);
+    await tester.pumpWidget(
+      MaterialApp(home: HackingScreen(pulled: [xr], seed: 1)),
     );
+    final pal = tester.element(find.byType(HackingScreen)).pal;
+    final seen = <Color>[];
+    while (find.byType(LinearProgressIndicator).evaluate().isNotEmpty) {
+      final color = tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .color!;
+      if (seen.isEmpty || seen.last != color) seen.add(color);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(seen, [
+      for (final r in Rarity.values.take(Rarity.xr.index + 1)) pal.rarity(r),
+    ]);
+    await tester.pumpAndSettle();
   });
 
   test('SR and SSR shake, LR and XR shake harder and zoom', () {

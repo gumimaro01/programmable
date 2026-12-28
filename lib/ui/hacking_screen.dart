@@ -58,36 +58,26 @@ List<String> hackingScript(Rarity best, {int? seed}) {
     lines.add(body[rnd.nextInt(body.length)]());
   }
   final out = [...lines.take(total - tail.length), ...tail];
-  // The line where the code turns the rarity colour says so.
-  final from = hackColorFrom(best);
-  if (from < total - tail.length) {
-    out[from] = '!! ${best.label}-class signal detected';
+  // Each line where the code climbs to the next rarity colour says so.
+  for (final r in Rarity.values.take(best.index + 1).skip(1)) {
+    out[hackColorFrom(best, r)] = '!! ${r.label}-class signal detected';
   }
   return out;
 }
 
-/// Share of the hacking code typed in the best rarity's colour. Rarer pulls
-/// turn earlier: a C pull only colours the last two lines, an XR pull the
-/// last three quarters.
-const Map<Rarity, double> hackColorShareByRarity = {
-  Rarity.c: 0,
-  Rarity.uc: 0.4,
-  Rarity.r: 0.5,
-  Rarity.sr: 0.55,
-  Rarity.ssr: 0.6,
-  Rarity.lr: 0.7,
-  Rarity.xr: 0.75,
-  Rarity.zr: 0.9,
-  Rarity.ur: 1,
-};
-
-/// Index of the first line typed in the rarity colour for a pull whose best
-/// chip is [best]. The last two lines are always coloured.
-int hackColorFrom(Rarity best) {
-  final total = hackLinesByRarity[best]!;
-  final share = hackColorShareByRarity[best]!;
-  return math.min(total - 2, (total * (1 - share)).round());
+/// Index of the first line typed in the colour of [step] for a pull whose
+/// best chip is [best]. The code starts in the C colour and climbs one rarity
+/// at a time up to [best], each colour taking an equal share of the lines.
+int hackColorFrom(Rarity best, Rarity step) {
+  assert(step.index <= best.index);
+  return (hackLinesByRarity[best]! * step.index / (best.index + 1)).round();
 }
+
+/// The rarity whose colour line [line] is typed in, for a pull whose best
+/// chip is [best].
+Rarity hackRarityAt(Rarity best, int line) => Rarity.values
+    .take(best.index + 1)
+    .lastWhere((r) => hackColorFrom(best, r) <= line);
 
 /// Opens the hacking animation for a gacha pull, then the blocks it got.
 /// [fresh] are the ones among them that the player never had before.
@@ -109,7 +99,8 @@ Future<void> showHacking(
 }
 
 /// Full-screen console that types the hacking code (longer for rarer
-/// pulls), flashes the best rarity's colour, then lists the blocks.
+/// pulls) while its colour climbs from C to the best rarity, flashes that
+/// colour, then lists the blocks.
 class HackingScreen extends StatefulWidget {
   const HackingScreen({
     super.key,
@@ -137,7 +128,15 @@ class _HackingScreenState extends State<HackingScreen>
   late final Rarity _best = bestRarity(widget.pulled);
   late final List<String> _script = hackingScript(_best, seed: widget.seed);
   late final int _chars = _script.fold(0, (n, l) => n + l.length);
-  late final int _colorFrom = hackColorFrom(_best);
+
+  /// The rarity colour of each line of [_script].
+  late final List<Rarity> _steps = [
+    for (var i = 0; i < _script.length; i++) hackRarityAt(_best, i),
+  ];
+
+  /// Whether line [i] is the first one in a new rarity colour.
+  bool _climbs(int i) => i > 0 && _steps[i] != _steps[i - 1];
+
   late final AnimationController _typing = AnimationController(
     vsync: this,
     duration:
@@ -167,16 +166,16 @@ class _HackingScreenState extends State<HackingScreen>
 
   int _linesHeard = 0;
 
-  /// A key click for each new line, and an alarm when the code turns the
-  /// rarity colour on an SR or better.
+  /// A key click for each new line, and an alarm each time the code
+  /// climbs to the colour of SR or better.
   void _click() {
     final n = _typed(_typing.value).length;
     if (n <= _linesHeard) return;
     final skipped = _typing.isCompleted;
     if (!skipped) {
-      if (_linesHeard <= _colorFrom &&
-          n > _colorFrom &&
-          _best.index >= Rarity.sr.index) {
+      final before = _steps[math.max(0, _linesHeard - 1)];
+      final now = _steps[n - 1];
+      if (now != before && now.index >= Rarity.sr.index) {
         Sound.fx(Sfx.signal);
       } else {
         Sound.fx(Sfx.typeTick);
@@ -229,7 +228,6 @@ class _HackingScreenState extends State<HackingScreen>
   Widget build(BuildContext context) {
     final p = context.pal;
     final rare = p.rarity(_best);
-    const fg = Color(0xFF3DFF8C);
     return Scaffold(
       key: const Key('hacking'),
       backgroundColor: const Color(0xFF020604),
@@ -243,7 +241,7 @@ class _HackingScreenState extends State<HackingScreen>
               final lines = _typed(_typing.value);
               final motion = !MediaQuery.disableAnimationsOf(context);
               final t = motion ? _reveal.value : 1.0;
-              final signal = lines.length > _colorFrom ? rare : fg;
+              final signal = p.rarity(_steps[math.max(0, lines.length - 1)]);
               final rows = Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -371,11 +369,9 @@ class _HackingScreenState extends State<HackingScreen>
                                 style: TextStyle(
                                   fontSize: Fs.caption,
                                   height: 1.4,
-                                  // From [hackColorFrom] on, the code turns
-                                  // the rarity colour.
-                                  color: i >= _colorFrom ? rare : fg,
+                                  color: p.rarity(_steps[i]),
                                   fontWeight:
-                                      i == _script.length - 1 || i == _colorFrom
+                                      i == _script.length - 1 || _climbs(i)
                                       ? FontWeight.bold
                                       : FontWeight.normal,
                                 ),
