@@ -655,6 +655,8 @@ class BlockDetailBody extends StatelessWidget {
     this.note,
     this.footer,
     this.owned,
+    this.favorite = false,
+    this.onFavorite,
     this.onClose,
   });
   final BlockType type;
@@ -662,6 +664,10 @@ class BlockDetailBody extends StatelessWidget {
   final String? note;
   final Widget? footer;
   final int? owned;
+
+  /// Whether the star is on; the star button shows only with [onFavorite].
+  final bool favorite;
+  final VoidCallback? onFavorite;
   final VoidCallback? onClose;
 
   Widget _line(String label, String value) => Container(
@@ -755,6 +761,20 @@ class BlockDetailBody extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     ChipBadge(type, rank: true, large: true),
+                    if (onFavorite != null)
+                      IconButton(
+                        key: const Key('favorite'),
+                        tooltip: favorite
+                            ? tr('お気に入りを解除', 'Remove from favorites')
+                            : tr('お気に入りに登録', 'Add to favorites'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onFavorite,
+                        icon: Icon(
+                          favorite ? Icons.star : Icons.star_border,
+                          color: favorite ? FavoriteMark.color : Colors.white,
+                          size: 26,
+                        ),
+                      ),
                     if (onClose != null)
                       IconButton(
                         key: const Key('training-detail'),

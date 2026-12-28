@@ -169,6 +169,53 @@ void main() {
     expect(game.ownedCount(zr), 5);
     expect(t.takeException(), isNull);
   });
+  test('synthesizeMany makes them all or none', () {
+    final game = GameState(files: [], inventory: List.filled(20, xr))
+      ..analyzeChips(xr, 17);
+    expect(game.synthesizable(Rarity.xr), 3);
+    expect(game.synthesizeMany(Rarity.xr, 4), isNull);
+    expect(game.synthesizeMany(Rarity.xr, 0), isNull);
+    expect(game.fragments(Rarity.xr), 17);
+    final got = game.synthesizeMany(Rarity.xr, 3)!;
+    expect(got.map((b) => b.rarity), List.filled(3, Rarity.zr));
+    expect(game.fragments(Rarity.xr), 2);
+    expect(game.inventory.length, 3 + 3);
+  });
+  testWidgets('several are made at once, as many as picked', (t) async {
+    t.view.physicalSize = const Size(320, 650);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const c = BlockType.normalAttack;
+    final game = GameState(files: [], inventory: List.filled(203, c))
+      ..analyzeChips(c, 203);
+    await t.pumpWidget(
+      GameScope(
+        state: game,
+        child: const MaterialApp(home: SynthesisScreen()),
+      ),
+    );
+    String? count() =>
+        t.widget<Text>(find.byKey(const Key('combine-count'))).data;
+    await t.tap(find.byKey(const Key('combine-c')));
+    await t.pumpAndSettle();
+    expect(count(), '1 / 40 枚');
+    await t.tap(find.byKey(const Key('combine-max')));
+    await t.pump();
+    expect(find.textContaining('Cの欠片を200個消費します'), findsOneWidget);
+    await t.tap(find.byKey(const Key('combine-minus')));
+    await t.pump();
+    expect(count(), '39 / 40 枚');
+    await t.tap(find.byKey(const Key('combine-ok')));
+    await t.pumpAndSettle();
+    expect(find.text('39枚獲得'), findsOneWidget);
+    expect(find.byKey(const Key('synthesis-rewards')), findsOneWidget);
+    expect(game.fragments(Rarity.c), 8);
+    expect(game.inventory.length, 39);
+    await t.tap(find.text('閉じる'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('synthesis-rewards')), findsNothing);
+    expect(t.takeException(), isNull);
+  });
   testWidgets('list opens fragment selection and can synthesize from C', (
     t,
   ) async {

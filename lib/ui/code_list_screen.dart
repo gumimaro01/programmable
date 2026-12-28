@@ -38,6 +38,9 @@ class _CodeListScreenState extends State<CodeListScreen> {
   /// 一括解析: the copies picked so far, while the list is open for picking.
   /// Tapping a chip then picks it instead of opening its detail.
   BulkPicks? _picks;
+
+  /// 一括お気に入り: tapping a chip puts its star on or takes it off.
+  bool _starring = false;
   OverlayEntry? _notice;
   final _scroll = ScrollController();
 
@@ -62,6 +65,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
     if (old.active && !widget.active) {
       _selected = null;
       _picks = null;
+      _starring = false;
       // The overlay cannot change while the tree is building.
       WidgetsBinding.instance.addPostFrameCallback((_) => _clear());
     }
@@ -86,12 +90,22 @@ class _CodeListScreenState extends State<CodeListScreen> {
     _notify(
       !game.fragmentTiers.contains(card.type.rarity)
           ? tr('合成限定チップは解析できません。', 'Synthesis-only chips cannot be analyzed.')
+          : game.isFavorite(card)
+          ? tr(
+              'お気に入りのチップは解析できません。星を外すと解析できます。',
+              'Favorites cannot be analyzed. Remove the star first.',
+            )
           : tr(
               'プログラムで使用中のチップは解析できません。プログラムから外すと解析できます。',
               'Chips used in a program cannot be analyzed. Take it out of the program first.',
             ),
     );
     return false;
+  }
+
+  void _toggleFavorite(GameState game, CardKind card) {
+    Sound.fx(Sfx.toggle);
+    game.toggleFavorite(card);
   }
 
   /// 一括解析: a tap picks a chip or lets it go again.
@@ -150,7 +164,9 @@ class _CodeListScreenState extends State<CodeListScreen> {
           .copiesAt(type, level)
           .any((b) => game.fileUsing(b.id) != null);
       _notify(
-        inUse && level < game.levelCapOf(type)
+        game.favoritesBlockFusion(type, level)
+            ? GameState.favoriteMaterialText
+            : inUse && level < game.levelCapOf(type)
             ? tr(
                 '使用中のチップは素材にできません。未使用の同じチップがもう1枚必要です。',
                 'Chips in use cannot be material. You need another unused copy.',
@@ -306,6 +322,14 @@ class _CodeListScreenState extends State<CodeListScreen> {
                 ),
               ),
               Tip(
+                'bulk-favorite',
+                tr('一括お気に入り', 'Bulk favorites'),
+                tr(
+                  'チップをタップするだけで、お気に入りの登録と解除ができます。お気に入りのチップは、強化の素材や解析に使われません。',
+                  'Just tap chips to add or remove their star. Favorites are never used as level-up material or analyzed.',
+                ),
+              ),
+              Tip(
                 'archive',
                 tr('図鑑', 'Archive'),
                 tr(
@@ -341,53 +365,90 @@ class _CodeListScreenState extends State<CodeListScreen> {
                   fit: BoxFit.scaleDown,
                   child: BlockQueryBar(query: query, onChanged: _setQuery),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (picks != null)
-                      OutlinedButton(
-                        key: const Key('bulk-cancel'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (picks != null)
+                        OutlinedButton(
+                          key: const Key('bulk-cancel'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          onPressed: () => setState(() => _picks = null),
+                          child: Text(tr('やめる', 'Cancel')),
+                        )
+                      else if (_starring)
+                        FilledButton(
+                          key: const Key('bulk-favorite-done'),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                          ),
+                          onPressed: () => setState(() => _starring = false),
+                          child: Text(tr('完了', 'Done')),
+                        )
+                      else ...[
+                        OutlinedButton.icon(
+                          key: const Key('bulk-favorite'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          icon: const Icon(Icons.star, size: 16),
+                          label: Text(tr('一括お気に入り', 'Favorites')),
+                          onPressed: () {
+                            _closeDetail();
+                            setState(() => _starring = true);
+                          },
                         ),
-                        onPressed: () => setState(() => _picks = null),
-                        child: Text(tr('やめる', 'Cancel')),
-                      )
-                    else ...[
-                      OutlinedButton(
-                        key: const Key('bulk-analyze'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        const SizedBox(width: 6),
+                        OutlinedButton(
+                          key: const Key('bulk-analyze'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          onPressed: () {
+                            _closeDetail();
+                            setState(() => _picks = BulkPicks());
+                          },
+                          child: Text(tr('一括解析', 'Analyze')),
                         ),
-                        onPressed: () {
-                          _closeDetail();
-                          setState(() => _picks = BulkPicks());
-                        },
-                        child: Text(tr('一括解析', 'Analyze')),
-                      ),
-                      const SizedBox(width: 6),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        const SizedBox(width: 6),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          icon: const Icon(Icons.auto_awesome, size: 16),
+                          key: const Key('synthesize'),
+                          label: Text(tr('合成', 'Synthesize')),
+                          onPressed: () {
+                            _closeDetail();
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const SynthesisScreen(),
+                              ),
+                            );
+                          },
                         ),
-                        icon: const Icon(Icons.auto_awesome, size: 16),
-                        key: const Key('synthesize'),
-                        label: Text(tr('合成', 'Synthesize')),
-                        onPressed: () {
-                          _closeDetail();
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const SynthesisScreen(),
-                            ),
-                          );
-                        },
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ],
             ),
           ),
+          if (_starring)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                tr(
+                  'タップでお気に入りの登録・解除ができます',
+                  'Tap chips to add or remove their star',
+                ),
+                key: const Key('bulk-favorite-hint'),
+                style: TextStyle(color: p.accent, fontSize: Fs.body),
+              ),
+            ),
           if (query.searching)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -496,6 +557,7 @@ class _CodeListScreenState extends State<CodeListScreen> {
                     type: selected.type,
                     level: selected.level,
                     game: game,
+                    onFavorite: () => _toggleFavorite(game, selected),
                     onAnalyze: () => _analyze(game, selected),
                     onFuse: () => _fuse(game, selected),
                   ),
@@ -507,9 +569,13 @@ class _CodeListScreenState extends State<CodeListScreen> {
     );
     // The system's back button leaves the picking first.
     return PopScope<void>(
-      canPop: picks == null,
+      canPop: picks == null && !_starring,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _picks = null);
+        if (didPop) return;
+        setState(() {
+          _picks = null;
+          _starring = false;
+        });
       },
       child: list,
     );
@@ -526,10 +592,15 @@ class _CodeListScreenState extends State<CodeListScreen> {
       type: c.type,
       count: game.ownedCountAt(c.type, c.level),
       level: c.level,
+      favorite: game.isFavorite(c),
       selected: picks != null ? picks[c] > 0 : c == _selected,
       onTap: () {
         if (picks != null) {
           _togglePick(game, c);
+          return;
+        }
+        if (_starring) {
+          _toggleFavorite(game, c);
           return;
         }
         setState(() => _selected = c);
@@ -562,12 +633,13 @@ class _Detail extends StatelessWidget {
     required this.game,
     required this.onFuse,
     required this.onAnalyze,
+    required this.onFavorite,
     required this.onClose,
   });
   final BlockType type;
   final int level;
   final GameState game;
-  final VoidCallback onFuse, onAnalyze, onClose;
+  final VoidCallback onFuse, onAnalyze, onFavorite, onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -583,6 +655,8 @@ class _Detail extends StatelessWidget {
       type: type,
       level: level,
       owned: game.ownedCountAt(type, level),
+      favorite: game.isFavorite((type: type, level: level)),
+      onFavorite: onFavorite,
       footer: Row(
         children: [
           Expanded(

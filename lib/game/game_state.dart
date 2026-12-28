@@ -680,17 +680,26 @@ class GameState extends ChangeNotifier {
 
   static const synthesisCost = 5;
 
+  /// How many chips the fragments of [source] in hand can make.
+  int synthesizable(Rarity source) =>
+      canSynthesize(source) ? fragments(source) ~/ synthesisCost : 0;
+
   /// Turns [synthesisCost] fragments of [source] into a random chip of the
   /// next rarity. Null, with nothing spent, when that is not possible.
-  BlockType? synthesize(Rarity source) {
-    if (!canSynthesize(source) || fragments(source) < synthesisCost) {
-      return null;
-    }
-    _fragments[source] = fragments(source) - synthesisCost;
-    final result = _rollBlock({source.next!: 1}, expansion: expansionUnlocked);
-    _addOwned(result);
+  BlockType? synthesize(Rarity source) => synthesizeMany(source, 1)?.first;
+
+  /// 一括合成: [synthesize], [count] times at once. Null, with nothing spent,
+  /// unless there are fragments for all of them.
+  List<BlockType>? synthesizeMany(Rarity source, int count) {
+    if (count < 1 || count > synthesizable(source)) return null;
+    _fragments[source] = fragments(source) - synthesisCost * count;
+    final results = [
+      for (var i = 0; i < count; i++)
+        _rollBlock({source.next!: 1}, expansion: expansionUnlocked),
+    ];
+    results.forEach(_addOwned);
     notifyListeners();
-    return result;
+    return results;
   }
 
   bool discovered(BlockType t) => _discovered.contains(t);
@@ -698,9 +707,12 @@ class GameState extends ChangeNotifier {
 
   /// Copies of [t] at [level] that can be analyzed: every one not in a
   /// file, the last copy included (the archive keeps its entry). Only
-  /// rarities with fragments ([fragmentTiers]) can be analyzed.
+  /// rarities with fragments ([fragmentTiers]) can be analyzed, and no
+  /// favorites.
   int analyzable(BlockType t, [int level = 0]) =>
-      fragmentTiers.contains(t.rarity) ? freeCountAt(t, level) : 0;
+      fragmentTiers.contains(t.rarity) && !isFavorite((type: t, level: level))
+      ? freeCountAt(t, level)
+      : 0;
 
   /// Fragments for one chip at [level]: reaching +N uses up at least N
   /// extra copies, and those count too.
@@ -861,6 +873,41 @@ class GameState extends ChangeNotifier {
       )
       .length;
 
+  // ---- お気に入り (favorites) ---------------------------------------------------
+
+  /// Cards marked with a star. All copies of such a card are kept: they are
+  /// never analyzed and never used up as fusion material. They can still be
+  /// raised themselves, and the star moves up with them.
+  final _favorites = <CardKind>{};
+
+  bool isFavorite(CardKind c) => _favorites.contains(c);
+
+  /// Puts the star on [c], or takes it off.
+  void toggleFavorite(CardKind c) {
+    if (!_favorites.remove(c)) {
+      if (ownedCountAt(c.type, c.level) == 0) return;
+      _favorites.add(c);
+    }
+    notifyListeners();
+  }
+
+  /// After a copy of [from] was raised to +[to]: a star goes along, and stays
+  /// on [from] only while there are copies left.
+  void _raiseFavorite(CardKind from, int to) {
+    if (!isFavorite(from)) return;
+    _favorites.add((type: from.type, level: to));
+    if (ownedCountAt(from.type, from.level) == 0) _favorites.remove(from);
+  }
+
+  /// Whether the only duplicates that could raise the card [t] +[level] are
+  /// favorites, which are never used up.
+  bool favoritesBlockFusion(BlockType t, int level) {
+    final target = cardFusionTarget(t, level);
+    if (target == null || level >= levelCapOf(t)) return false;
+    return _fusionMaterials(t, target).isEmpty &&
+        _spareCopies(t, target).isNotEmpty;
+  }
+
   // ---- 強化合成 (fusion) -------------------------------------------------------
 
   /// Highest fusion level of [t]: +[maxBlockLevel], and once 無限 is open
@@ -895,7 +942,14 @@ class GameState extends ChangeNotifier {
   /// Every copy of [t] that fusion could use up for [target], lowest first.
   /// It may be stronger than [target] (+0 and +2 make +3), but a copy at the
   /// highest level is never used up: it could only make another one like it.
-  List<OwnedBlock> _fusionMaterials(BlockType t, OwnedBlock target) {
+  /// Neither is a favorite.
+  List<OwnedBlock> _fusionMaterials(BlockType t, OwnedBlock target) => [
+    for (final b in _spareCopies(t, target))
+      if (!isFavorite((type: t, level: b.level))) b,
+  ];
+
+  /// [_fusionMaterials] with the favorites.
+  List<OwnedBlock> _spareCopies(BlockType t, OwnedBlock target) {
     final used = {for (final f in files) ...f.blockIds};
     final cap = levelCapOf(t);
     return [
@@ -930,8 +984,17 @@ class GameState extends ChangeNotifier {
     if (fileUsing(material.id) != null) {
       return tr('素材がファイルで使用中です', 'The material is used in a file');
     }
+    if (isFavorite((type: material.type, level: material.level))) {
+      return favoriteMaterialText;
+    }
     return null;
   }
+
+  /// Why a favorite is not used up.
+  static String get favoriteMaterialText => tr(
+    'お気に入りのチップは素材にできません。星を外すと使えます。',
+    'Favorites cannot be material. Remove the star to use them.',
+  );
 
   /// Levels a copy at +[level] gives when it is used up: the number of cards
   /// in it. A single card is +0, so +1 is two cards and +2 is three, and
@@ -943,8 +1006,10 @@ class GameState extends ChangeNotifier {
   String? fuse(OwnedBlock target, OwnedBlock? material) {
     final error = fuseError(target, material);
     if (error != null) return error;
+    final from = (type: target.type, level: target.level);
     inventory.remove(material);
     target.level = fusedLevel(target.type, target.level, {material!.level: 1});
+    _raiseFavorite(from, target.level);
     notifyListeners();
     return null;
   }
@@ -1019,6 +1084,7 @@ class GameState extends ChangeNotifier {
     final to = fusedLevel(t, level, picks);
     inventory.removeWhere(spent.contains);
     target.level = to;
+    _raiseFavorite((type: t, level: level), to);
     notifyListeners();
     return null;
   }
@@ -1320,6 +1386,10 @@ class GameState extends ChangeNotifier {
       for (final b in inventory)
         {'id': b.id, 'type': b.type.name, if (b.level > 0) 'level': b.level},
     ],
+    'favorites': [
+      for (final c in _favorites)
+        {'type': c.type.name, if (c.level > 0) 'level': c.level},
+    ],
     'files': [
       for (final f in files)
         {
@@ -1458,6 +1528,15 @@ class GameState extends ChangeNotifier {
     inventory
       ..clear()
       ..addAll(blocks);
+    // Older saves have no favorites.
+    final owned = cardKinds.toSet();
+    _favorites.clear();
+    for (final e in (json['favorites'] as List? ?? const []).cast<Map>()) {
+      if (types[e['type']] case final t?) {
+        final card = (type: t, level: (e['level'] as int?) ?? 0);
+        if (owned.contains(card)) _favorites.add(card);
+      }
+    }
     files
       ..clear()
       ..addAll(loadedFiles);

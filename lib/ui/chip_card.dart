@@ -253,6 +253,7 @@ class ChipCard extends StatelessWidget {
     this.count,
     this.selected = false,
     this.raised = false,
+    this.favorite = false,
     this.onTap,
   });
 
@@ -267,6 +268,9 @@ class ChipCard extends StatelessWidget {
 
   /// Raised finish shared by the inventory and pull results.
   final bool raised;
+
+  /// Marked with a star (お気に入り).
+  final bool favorite;
   final VoidCallback? onTap;
 
   static const Color _window = Color(0xFF0B1016);
@@ -368,22 +372,38 @@ class ChipCard extends StatelessWidget {
                       ],
                     ),
                     Expanded(
-                      child: Center(
-                        child: LayoutBuilder(
-                          builder: (context, c) {
-                            final d = c.biggest.shortestSide.clamp(10.0, 52.0);
-                            return _Emblem(
-                              size: d,
-                              raised: raised,
-                              ring: rare,
-                              fill: type.secret
-                                  ? const Color(0xffc4fff9)
-                                  : chipBodyColors[type.category]!,
-                              ink: type.secret ? Colors.black : Colors.white,
-                              glyph: chipGlyph(type),
-                            );
-                          },
-                        ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Center(
+                            child: LayoutBuilder(
+                              builder: (context, c) {
+                                final d = c.biggest.shortestSide.clamp(
+                                  10.0,
+                                  52.0,
+                                );
+                                return _Emblem(
+                                  size: d,
+                                  raised: raised,
+                                  ring: rare,
+                                  fill: type.secret
+                                      ? const Color(0xffc4fff9)
+                                      : chipBodyColors[type.category]!,
+                                  ink: type.secret
+                                      ? Colors.black
+                                      : Colors.white,
+                                  glyph: chipGlyph(type),
+                                );
+                              },
+                            ),
+                          ),
+                          if (favorite)
+                            const Positioned(
+                              top: 1,
+                              left: 0,
+                              child: FavoriteMark(),
+                            ),
+                        ],
                       ),
                     ),
                     Row(
@@ -502,6 +522,26 @@ class ChipCard extends StatelessWidget {
       child: card,
     );
   }
+}
+
+/// The star on the chips marked as お気に入り.
+class FavoriteMark extends StatelessWidget {
+  const FavoriteMark({super.key, this.size = 20});
+  final double size;
+
+  static const color = Color(0xffffd54a);
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    Icons.star,
+    size: size,
+    color: color,
+    semanticLabel: tr('お気に入り', 'Favorite'),
+    shadows: const [
+      Shadow(color: Colors.black, blurRadius: 2),
+      Shadow(color: Colors.black, blurRadius: 4),
+    ],
+  );
 }
 
 // A dark upper lip and a reflected lower edge seat the glass and GB plate.
