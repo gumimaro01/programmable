@@ -47,8 +47,8 @@ class _FusionPreviewState extends State<_FusionPreview> {
   late final Map<int, int> _materials;
 
   /// The other copies, which only show why they cannot be used: those in a
-  /// file, and spare ones at the highest level.
-  final _inUse = <int, int>{}, _maxed = <int, int>{};
+  /// file, favorites, and spare ones at the highest level.
+  final _inUse = <int, int>{}, _favorites = <int, int>{}, _maxed = <int, int>{};
 
   /// The copy to raise is in a file.
   late final bool _targetInUse;
@@ -72,6 +72,8 @@ class _FusionPreviewState extends State<_FusionPreview> {
       if (b == target) continue;
       final group = game.fileUsing(b.id) != null
           ? _inUse
+          : game.isFavorite((type: type, level: b.level))
+          ? _favorites
           : b.level >= cap
           ? _maxed
           : null;
@@ -86,8 +88,12 @@ class _FusionPreviewState extends State<_FusionPreview> {
     final to = game.fusedLevel(type, level, _picks);
     final full = to >= game.levelCapOf(type);
     final inUse = tr('使用中', 'In use');
-    final levels = {..._materials.keys, ..._inUse.keys, ..._maxed.keys}.toList()
-      ..sort();
+    final levels = {
+      ..._materials.keys,
+      ..._inUse.keys,
+      ..._favorites.keys,
+      ..._maxed.keys,
+    }.toList()..sort();
     return AlertDialog(
       key: const Key('fusion-preview'),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -144,6 +150,15 @@ class _FusionPreviewState extends State<_FusionPreview> {
                           level: l,
                           labels: [inUse],
                           color: Colors.white70,
+                          count: 'x$n',
+                        ),
+                      if (_favorites[l] case final n?)
+                        _PickCard(
+                          key: Key('fuse-favorite-$l'),
+                          type: type,
+                          level: l,
+                          labels: [tr('お気に入り', 'Favorite')],
+                          color: FavoriteMark.color,
                           count: 'x$n',
                         ),
                       if (_maxed[l] case final n?)
