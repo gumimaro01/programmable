@@ -9,6 +9,7 @@ class FakeRevenueCat implements RevenueCatApi {
   Set<String> active = {};
   PlatformException? error;
   String? boughtProduct;
+  Map<String, String> storePrices = {};
 
   void _check() {
     if (error != null) throw error!;
@@ -37,6 +38,12 @@ class FakeRevenueCat implements RevenueCatApi {
     _check();
     return active;
   }
+
+  @override
+  Future<Map<String, String>> prices(List<String> productIds) async {
+    _check();
+    return {for (final id in productIds) id: ?storePrices[id]};
+  }
 }
 
 void main() {
@@ -62,6 +69,26 @@ void main() {
     expect(await service.buy(StoreItem.removeAds), isFalse);
     expect(await service.restore(), isEmpty);
     expect(await service.active(), isNull);
+  });
+
+  test('prices come from the store, by product id', () async {
+    final api = FakeRevenueCat()
+      ..storePrices = {'no_ads': r'$2.99', 'double_gold': '3,49 €'};
+    final service = RevenueCatPurchaseService(
+      const RevenueCatConfig(
+        apiKey: 'k',
+        productIds: {StoreItem.removeAds: 'no_ads'},
+      ),
+      api: api,
+    );
+    expect(await service.prices(), {
+      StoreItem.removeAds: r'$2.99',
+      StoreItem.doubleGold: '3,49 €',
+    });
+    api.storePrices.remove('no_ads'); // not registered in the store
+    expect(await service.prices(), {StoreItem.doubleGold: '3,49 €'});
+    api.error = PlatformException(code: '10', message: 'offline');
+    expect(await service.prices(), isEmpty);
   });
 
   test('a different entitlement does not remove ads', () async {

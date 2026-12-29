@@ -16,8 +16,11 @@ import '../l10n/l10n.dart';
 /// Text on the gold banner of the new stock.
 const _onGold = Color(0xff101629);
 
-class ShopScreen extends StatelessWidget {
-  const ShopScreen({super.key});
+class ShopScreen extends StatefulWidget {
+  const ShopScreen({super.key, this.active = true});
+
+  /// Whether this tab is showing. The tab bar keeps every screen built.
+  final bool active;
 
   static String _name(StoreItem item) => switch (item) {
     StoreItem.removeAds => tr('広告除去', 'Remove Ads'),
@@ -73,6 +76,54 @@ class ShopScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  @override
+  State<ShopScreen> createState() => _ShopScreenState();
+}
+
+class _ShopScreenState extends State<ShopScreen> {
+  PurchaseService? _store;
+
+  /// Prices from the store. Empty until they arrive.
+  Map<StoreItem, String> _prices = const {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = ServicesScope.of(context).purchases;
+    if (store == _store) return;
+    _store = store;
+    _prices = const {};
+    _loadPrices(store);
+  }
+
+  /// Tries again for prices that were missing (offline at launch) when the
+  /// tab is opened.
+  @override
+  void didUpdateWidget(ShopScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.active &&
+        !old.active &&
+        _prices.length < StoreItem.values.length) {
+      _loadPrices(_store!);
+    }
+  }
+
+  Future<void> _loadPrices(PurchaseService store) async {
+    final prices = await store.prices();
+    if (mounted && store == _store) {
+      setState(() => _prices = {..._prices, ...prices});
+    }
+  }
+
+  /// "¥500（買い切り）". Without a price from the store no amount is shown,
+  /// so it never differs from what the store charges.
+  String _priceNote(StoreItem item) {
+    final price = _prices[item];
+    return price == null
+        ? tr('買い切り。', 'One-time purchase. ')
+        : tr('$price（買い切り）', '$price (one-time). ');
   }
 
   @override
@@ -200,14 +251,14 @@ class ShopScreen extends StatelessWidget {
                         'The ad banner is gone, dive rewards double by themselves, and other ad rewards come without ads',
                       )
                     : tr(
-                        '${StoreItem.removeAds.priceLabel}（買い切り）'
+                        '${_priceNote(StoreItem.removeAds)}'
                             '広告バーを消し、ダイブの報酬を自動で2倍に。ほかの広告の報酬も広告なしで受け取れます',
-                        '${StoreItem.removeAds.priceLabel} (one-time). '
+                        '${_priceNote(StoreItem.removeAds)}'
                             'Removes the ad banner, doubles dive rewards automatically, and gives other ad rewards without ads',
                       ),
                 onTap: game.adsRemoved
                     ? null
-                    : () => buy(context, game, StoreItem.removeAds),
+                    : () => ShopScreen.buy(context, game, StoreItem.removeAds),
               ),
               const SizedBox(height: 8),
               _ShopItem(
@@ -222,20 +273,20 @@ class ShopScreen extends StatelessWidget {
                         'Gold from dives and the daily bonus is doubled for good',
                       )
                     : tr(
-                        '${StoreItem.doubleGold.priceLabel}（買い切り）'
+                        '${_priceNote(StoreItem.doubleGold)}'
                             'ダイブとデイリーボーナスのゴールドがずっと2倍になります',
-                        '${StoreItem.doubleGold.priceLabel} (one-time). '
+                        '${_priceNote(StoreItem.doubleGold)}'
                             'Doubles gold from dives and the daily bonus for good',
                       ),
                 onTap: game.doubleGold
                     ? null
-                    : () => buy(context, game, StoreItem.doubleGold),
+                    : () => ShopScreen.buy(context, game, StoreItem.doubleGold),
               ),
               const SizedBox(height: 4),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () => restorePurchases(context, game),
+                  onPressed: () => ShopScreen.restorePurchases(context, game),
                   child: Text(tr('購入を復元', 'Restore purchases')),
                 ),
               ),
