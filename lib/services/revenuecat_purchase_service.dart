@@ -100,6 +100,10 @@ abstract class RevenueCatApi {
   Future<Set<String>> purchase(String productId);
   Future<Set<String>> restore();
   Future<Set<String>> activeEntitlements();
+
+  /// Localized price by product id. Products the store does not know are
+  /// left out.
+  Future<Map<String, String>> prices(List<String> productIds);
 }
 
 /// [RevenueCatApi] backed by the `purchases_flutter` SDK.
@@ -129,6 +133,15 @@ class PurchasesFlutterApi implements RevenueCatApi {
   @override
   Future<Set<String>> activeEntitlements() async =>
       (await Purchases.getCustomerInfo()).entitlements.active.keys.toSet();
+
+  @override
+  Future<Map<String, String>> prices(List<String> productIds) async => {
+    for (final product in await Purchases.getProducts(
+      productIds,
+      productCategory: ProductCategory.nonSubscription,
+    ))
+      product.identifier: product.priceString,
+  };
 }
 
 /// Purchases through RevenueCat. The entitlements decide what is owned, so
@@ -180,6 +193,23 @@ class RevenueCatPurchaseService implements PurchaseService {
     } on PlatformException catch (e) {
       debugPrint('RevenueCat status unknown: ${e.code} ${e.message}');
       return null;
+    }
+  }
+
+  @override
+  Future<Map<StoreItem, String>> prices() async {
+    try {
+      await _ready();
+      final byId = await _api.prices([
+        for (final item in StoreItem.values) config.productId(item),
+      ]);
+      return {
+        for (final item in StoreItem.values)
+          item: ?byId[config.productId(item)],
+      };
+    } on PlatformException catch (e) {
+      debugPrint('RevenueCat prices unknown: ${e.code} ${e.message}');
+      return {};
     }
   }
 }

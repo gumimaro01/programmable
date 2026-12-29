@@ -175,6 +175,63 @@ void main() {
       expect(state.gold, dailyBonusGold * 2);
     });
 
+    testWidgets('the shop shows the price the store gives', (tester) async {
+      Future<void> openShop(Map<StoreItem, String> prices) async {
+        await tester.pumpWidget(
+          ProgrammableApp(
+            key: UniqueKey(),
+            state: GameState(),
+            services: AppServices(
+              purchases: StubPurchaseService(priceLabels: prices),
+            ),
+          ),
+        );
+        await openTab(tester, 'ショップ');
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('shop-double-gold')),
+          100,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await openShop({
+        StoreItem.removeAds: r'$2.99',
+        StoreItem.doubleGold: r'$3.99',
+      });
+      expect(find.textContaining(r'$2.99（買い切り）'), findsOneWidget);
+      expect(find.textContaining(r'$3.99（買い切り）'), findsOneWidget);
+      expect(find.textContaining('¥'), findsNothing);
+
+      // No price from the store: no amount, instead of a wrong one.
+      await openShop({});
+      expect(find.textContaining('買い切り。'), findsNWidgets(2));
+      expect(find.textContaining('¥'), findsNothing);
+    });
+
+    testWidgets('prices missing at launch are read when the shop opens', (
+      tester,
+    ) async {
+      final store = StubPurchaseService(priceLabels: {});
+      await tester.pumpWidget(
+        ProgrammableApp(
+          state: GameState(),
+          services: AppServices(purchases: store),
+        ),
+      );
+      await tester.pumpAndSettle();
+      store.priceLabels = {
+        StoreItem.removeAds: r'$2.99',
+        StoreItem.doubleGold: r'$2.99',
+      };
+      await openTab(tester, 'ショップ');
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('shop-double-gold')),
+        100,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining(r'$2.99（買い切り）'), findsNWidgets(2));
+    });
+
     testWidgets('restore brings both purchases back', (tester) async {
       final state = GameState();
       await tester.pumpWidget(

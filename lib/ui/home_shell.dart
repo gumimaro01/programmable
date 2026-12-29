@@ -126,7 +126,7 @@ class _HomeShellState extends State<HomeShell>
                 enabled: _tab == MainTab.code,
                 child: CodeListScreen(active: _tab == MainTab.code),
               ),
-              const ShopScreen(),
+              ShopScreen(active: _tab == MainTab.shop),
             ],
           ),
         ),
