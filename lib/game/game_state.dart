@@ -768,31 +768,6 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Copies of each chip that [unlockAllChips] makes sure of.
-  static const testCopies = 50;
-
-  /// For testing (全チップ解放): finds every chip there is, hidden ones too,
-  /// and fills each up to [testCopies] copies at +[maxBlockLevel]. Copies at
-  /// other levels stay as they are and do not count.
-  void unlockAllChips() {
-    for (final t in BlockType.values) {
-      final missing = testCopies - ownedCountAt(t, maxBlockLevel);
-      for (var i = 0; i < missing; i++) {
-        _addOwned(t).level = maxBlockLevel;
-      }
-    }
-    notifyListeners();
-  }
-
-  /// Gold that [setTestGold] leaves in hand.
-  static const testGold = 1000000000;
-
-  /// For testing (ゴールドを10億に): sets the gold to [testGold].
-  void setTestGold() {
-    gold = testGold;
-    notifyListeners();
-  }
-
   int _nextId = 1;
 
   OwnedBlock _addOwned(BlockType t) {
