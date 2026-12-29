@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -155,8 +156,17 @@ class AdMobAdService implements AdService {
       _AdMobBanner(key: const Key('adBanner'), service: this);
 }
 
+/// How long to wait before loading the banner again after [failures] failed
+/// loads in a row: 30 seconds, doubling up to 5 minutes. The wait keeps the
+/// app from flooding AdMob with requests while offline or without an ad to
+/// serve.
+@visibleForTesting
+Duration bannerRetryDelay(int failures) =>
+    Duration(seconds: math.min(30 << math.min(failures - 1, 4), 300));
+
 /// Adaptive banner as wide as the screen and at most [adSlotHeight] tall.
-/// Takes no space until an ad loads, and none if it fails.
+/// Takes no space until an ad loads. After a failed load it tries again by
+/// itself, see [bannerRetryDelay].
 class _AdMobBanner extends StatefulWidget {
   const _AdMobBanner({super.key, required this.service});
   final AdMobAdService service;
@@ -170,6 +180,8 @@ class _AdMobBannerState extends State<_AdMobBanner> {
   bool _loaded = false;
   AdSize? _served;
   int? _width;
+  Timer? _retry;
+  int _failures = 0;
 
   @override
   void didChangeDependencies() {
@@ -182,6 +194,7 @@ class _AdMobBannerState extends State<_AdMobBanner> {
   }
 
   Future<void> _load(int width) async {
+    _retry?.cancel();
     if (!await widget.service.start()) return;
     // An adaptive banner capped at the slot height. The large anchored
     // adaptive size lets Google serve banners about twice as tall, which
@@ -198,6 +211,7 @@ class _AdMobBannerState extends State<_AdMobBanner> {
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (loaded) async {
+          _failures = 0;
           // Size the view to the ad actually served, so no empty (white)
           // part of the native view shows around it.
           final served = await (loaded as BannerAd).getPlatformAdSize();
@@ -211,7 +225,15 @@ class _AdMobBannerState extends State<_AdMobBanner> {
         onAdFailedToLoad: (ad, error) {
           debugPrint('AdMob banner failed to load: $error');
           ad.dispose();
-          if (mounted) setState(() => _loaded = false);
+          // An ad replaced since (the screen width changed) is not retried.
+          if (!mounted || !identical(ad, _ad)) return;
+          setState(() {
+            _ad = null;
+            _loaded = false;
+          });
+          _failures++;
+          _retry?.cancel();
+          _retry = Timer(bannerRetryDelay(_failures), () => _load(width));
         },
       ),
     );
@@ -225,6 +247,7 @@ class _AdMobBannerState extends State<_AdMobBanner> {
 
   @override
   void dispose() {
+    _retry?.cancel();
     _ad?.dispose();
     super.dispose();
   }
