@@ -71,6 +71,23 @@ void main() {
     expect(await service.active(), isNull);
   });
 
+  test('a failed purchase says why, a cancelled one does not', () async {
+    final api = FakeRevenueCat();
+    final service = RevenueCatPurchaseService(config, api: api);
+    api.error = PlatformException(code: 'product_not_found');
+    await service.buy(StoreItem.removeAds);
+    expect(service.lastError, 'product_not_found');
+    api.error = PlatformException(code: '23');
+    await service.buy(StoreItem.removeAds);
+    expect(service.lastError, 'configurationError');
+    api.error = PlatformException(code: '1');
+    await service.buy(StoreItem.removeAds);
+    expect(service.lastError, isNull);
+    api.error = null;
+    expect(await service.buy(StoreItem.removeAds), isTrue);
+    expect(service.lastError, isNull);
+  });
+
   test('prices come from the store, by product id', () async {
     final api = FakeRevenueCat()
       ..storePrices = {'no_ads': r'$2.99', 'double_gold': '3,49 €'};

@@ -42,12 +42,13 @@ class ShopScreen extends StatefulWidget {
     if (bought) _grant(game, item);
     Sound.fx(bought ? Sfx.buy : Sfx.error);
     if (!context.mounted) return;
+    final reason = store.lastError == null ? '' : ' (${store.lastError})';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           bought
               ? tr('${_name(item)}を購入しました', '${_name(item)} purchased')
-              : tr('購入できませんでした', 'Purchase failed'),
+              : tr('購入できませんでした$reason', 'Purchase failed$reason'),
         ),
       ),
     );

@@ -154,6 +154,9 @@ class RevenueCatPurchaseService implements PurchaseService {
   final RevenueCatApi _api;
   Future<void>? _configured;
 
+  @override
+  String? lastError;
+
   Future<void> _ready() => _configured ??= _api.configure(config.apiKey);
 
   Set<StoreItem> _owned(Set<String> active) => {
@@ -163,13 +166,22 @@ class RevenueCatPurchaseService implements PurchaseService {
 
   @override
   Future<bool> buy(StoreItem item) async {
+    lastError = null;
     try {
       await _ready();
       final active = await _api.purchase(config.productId(item));
-      return _owned(active).contains(item);
+      final bought = _owned(active).contains(item);
+      // Paid, but the product is not attached to the entitlement.
+      if (!bought) lastError = 'entitlement_not_active';
+      return bought;
     } on PlatformException catch (e) {
       // Cancelled, not allowed, offline or product missing: not bought.
       debugPrint('RevenueCat purchase failed: ${e.code} ${e.message}');
+      final code = PurchasesErrorHelper.getErrorCode(e);
+      if (code != PurchasesErrorCode.purchaseCancelledError) {
+        // The SDK's codes are numbers; the app's own are already names.
+        lastError = num.tryParse(e.code) == null ? e.code : code.name;
+      }
       return false;
     }
   }

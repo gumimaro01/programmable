@@ -35,6 +35,10 @@ abstract class PurchaseService {
   /// store account ("¥500", "$2.99"). Items whose price is unknown (offline,
   /// not registered in the store) are left out.
   Future<Map<StoreItem, String>> prices();
+
+  /// Short reason why the last [buy] failed, shown with the failure message
+  /// so a report says what went wrong. Null after a success or a cancel.
+  String? get lastError;
 }
 
 /// No store connected (an Android or iOS build without a RevenueCat key):
@@ -51,6 +55,9 @@ class UnavailablePurchaseService implements PurchaseService {
 
   @override
   Future<Map<StoreItem, String>> prices() async => {};
+
+  @override
+  String? get lastError => 'no_store_key';
 }
 
 /// Placeholder store for the web build and tests: every purchase succeeds and is remembered for the
@@ -89,4 +96,7 @@ class StubPurchaseService implements PurchaseService {
 
   @override
   Future<Map<StoreItem, String>> prices() async => priceLabels;
+
+  @override
+  String? lastError;
 }
